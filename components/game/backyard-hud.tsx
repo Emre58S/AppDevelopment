@@ -16,9 +16,15 @@ export function BackyardHud({
   attempt,
   stars,
   onExit,
+  total,
+  streak = 0,
 }: {
   title: string;
   attempt: number;
+  /** Serie (Test-Level 2): Zahl der Würfe insgesamt – statt „höchstens 3 Versuche“. */
+  total?: number;
+  /** Treffer in Folge; ab 2 als Flammen-Schild unter dem Titel. */
+  streak?: number;
   /** Erreichte Sterne dieses Versuchs (0 solange offen). */
   stars: number;
   onExit: () => void;
@@ -46,14 +52,21 @@ export function BackyardHud({
           {title}
         </Text>
       </View>
+      {streak >= 2 && (
+        <View pointerEvents="none" style={styles.streak}>
+          <Text allowFontScaling={false} style={styles.streakText}>
+            {`🔥 ${t("juice.streak", { n: streak })}`}
+          </Text>
+        </View>
+      )}
       <View style={styles.side}>
         <View style={styles.tries}>
           <Text allowFontScaling={false} style={styles.triesLabel}>
-            {t("trick.tries")}
+            {total ? t("juice.throws") : t("trick.tries")}
           </Text>
           {/* Bis zum 3. Versuch zählt der Stern „höchstens 3“, danach nur noch die Zahl */}
           <Text allowFontScaling={false} style={styles.triesValue}>
-            {shown <= 3 ? `${shown} / 3` : shown}
+            {total ? `${shown} / ${total}` : shown <= 3 ? `${shown} / 3` : shown}
           </Text>
         </View>
         <Text allowFontScaling={false} style={styles.stars}>
@@ -122,6 +135,18 @@ const styles = StyleSheet.create({
   },
   titleText: { fontFamily: "Fredoka_600SemiBold", fontSize: 18, color: "#FFFFFF", textAlign: "center" },
   side: { alignItems: "center" },
+  streak: {
+    position: "absolute",
+    left: 0,
+    top: 62,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 16,
+    backgroundColor: NAVY,
+    borderBottomWidth: 4,
+    borderColor: NAVY_DARK,
+  },
+  streakText: { fontFamily: "Fredoka_700Bold", fontSize: 16, color: "#FFFFFF" },
   tries: {
     minWidth: 82,
     alignItems: "center",

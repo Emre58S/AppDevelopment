@@ -161,11 +161,13 @@ function player(name: SfxName): Voice {
 
 /** Einstellung „Töne“ neu einlesen (beim Start einer Runde / des Menüs). */
 export async function refreshSfxSetting() {
-  enabled = await getBoolean(StorageKeys.SOUND_ENABLED, true);
+  setSfxEnabled(await getBoolean(StorageKeys.SOUND_ENABLED, true));
 }
 
 export function setSfxEnabled(value: boolean) {
   enabled = value;
+  // Aus heißt sofort still – auch Töne, die gerade noch klingen
+  if (!value) players.forEach((pool) => pool.list.forEach((v) => v.p.pause()));
 }
 
 export function sfx(name: SfxName, opts: { rate?: number; volume?: number } = {}) {

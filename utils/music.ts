@@ -1,101 +1,58 @@
 // Datei: utils/music.ts
-// Hintergrundmusik (Schleifen aus scripts/generate-music.mjs): Menü ruhig,
-// Runde lebendiger, Endspurt schneller. Wechsel blenden sanft über. Leise
-// gemischt, damit die Effekte vorn bleiben. Eigener Schalter in den
-// Einstellungen („Musik“), unabhängig von „Töne“.
+// Hintergrundmusik: überall dieselbe Schleife (Menü-Stück aus
+// scripts/generate-music.mjs), die durchläuft – auch in den Runden. So gibt es nie
+// zwei Stücke übereinander. Eigener Schalter in den Einstellungen („Musik“),
+// unabhängig von „Töne“: aus = sofort still, an = weiter an derselben Stelle.
 
 import { type AudioPlayer, createAudioPlayer } from "expo-audio";
+import { Platform } from "react-native";
 
 import { getBoolean, StorageKeys } from "@/utils/storage";
 
-const TRACKS = {
-  menu: require("../assets/sounds/music/menu.wav"),
-  game: require("../assets/sounds/music/game.wav"),
-  endspurt: require("../assets/sounds/music/endspurt.wav"),
-} as const;
+/** Orte, an denen Musik gewünscht wird – alle bekommen dieselbe Schleife. */
+export type Track = "menu" | "game" | "endspurt";
 
-export type Track = keyof typeof TRACKS;
-
-/** Lautstärke je Stück (Effekte liegen bei 0,3–0,5). */
-const VOLUME: Record<Track, number> = { menu: 0.28, game: 0.22, endspurt: 0.26 };
-/** Überblenden (ms) und Schrittweite. */
-const FADE_MS = 700;
-const STEP_MS = 50;
+const SOURCE = require("../assets/sounds/music/menu.wav");
+/** Leise gemischt (Effekte liegen bei 0,3–0,5). */
+const VOLUME = 0.26;
 
 let enabled = true;
-/** Was gerade laufen soll (auch wenn die Musik aus ist – für das Einschalten). */
-let wanted: Track | null = null;
-let current: { name: Track; player: AudioPlayer } | null = null;
-const players = new Map<Track, AudioPlayer>();
-const fades = new Map<AudioPlayer, ReturnType<typeof setInterval>>();
+/** Soll Musik laufen (auch wenn der Schalter aus ist – für das Einschalten)? */
+let wanted = false;
+let player: AudioPlayer | null = null;
 
-function playerFor(name: Track): AudioPlayer {
-  let p = players.get(name);
-  if (!p) {
-    p = createAudioPlayer(TRACKS[name], { keepAudioSessionActive: true, updateInterval: 5000 });
-    p.loop = true;
-    p.volume = 0;
-    players.set(name, p);
-  }
-  return p;
-}
-
-/** Lautstärke weich auf `to` bringen; bei 0 danach anhalten. */
-function fade(p: AudioPlayer, to: number) {
-  const running = fades.get(p);
-  if (running) clearInterval(running);
-  const from = p.volume;
-  const steps = Math.max(1, Math.round(FADE_MS / STEP_MS));
-  let k = 0;
-  const timer = setInterval(() => {
-    k += 1;
-    p.volume = from + (to - from) * (k / steps);
-    if (k >= steps) {
-      clearInterval(timer);
-      fades.delete(p);
-      if (to === 0) p.pause();
-    }
-  }, STEP_MS);
-  fades.set(p, timer);
-}
-
-/** Stück spielen (bzw. weiterlaufen lassen, wenn es schon läuft). */
-export function playMusic(name: Track) {
-  wanted = name;
-  if (!enabled) return;
-  if (current?.name === name) return;
+function start() {
   try {
-    if (current) fade(current.player, 0);
-    const p = playerFor(name);
-    p.seekTo(0);
-    p.play();
-    fade(p, VOLUME[name]);
-    current = { name, player: p };
+    if (!player) {
+      player = createAudioPlayer(SOURCE, { keepAudioSessionActive: true, updateInterval: 5000 });
+      player.loop = true;
+    }
+    if (player.playing) return;
+    player.volume = VOLUME;
+    player.play();
   } catch {
     // Musik ist Bonus – Spiel läuft weiter.
   }
 }
 
-/** Musik ausblenden (z. B. beim Verlassen). */
-export function stopMusic() {
-  wanted = null;
-  if (current) fade(current.player, 0);
-  current = null;
+/** Musik spielen bzw. weiterlaufen lassen (kein Neustart, kein zweites Stück). */
+export function playMusic(_where: Track) {
+  wanted = true;
+  if (enabled) start();
 }
 
-/** Schalter „Musik“: sofort aus- bzw. wieder einblenden. */
+/** Schalter „Musik“: sofort still bzw. weiterspielen. */
 export function setMusicEnabled(value: boolean) {
-  if (value === enabled) return;
   enabled = value;
-  if (!value) {
-    const keep = wanted;
-    stopMusic();
-    wanted = keep;
-  } else if (wanted) {
-    const next = wanted;
-    current = null;
-    playMusic(next);
-  }
+  if (!value) player?.pause();
+  else if (wanted) start();
+}
+
+// Browser spielen erst nach dem ersten Antippen – dann nachholen
+if (Platform.OS === "web" && typeof document !== "undefined") {
+  document.addEventListener("pointerdown", () => {
+    if (enabled && wanted) start();
+  });
 }
 
 /** Einstellung neu einlesen (beim Start von Menü bzw. Runde). */

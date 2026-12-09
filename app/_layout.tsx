@@ -14,12 +14,14 @@ import { type ErrorBoundaryProps, Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
-import { Pressable, StyleSheet, Text, useColorScheme, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "react-native-reanimated";
 
 import { AppSettingsProvider, useAppSettings } from "@/providers/app-settings";
 import { installDevErrorReporter } from "@/utils/dev-error-reporter";
+import { playMusic, refreshMusicSetting } from "@/utils/music";
+import { refreshSfxSetting } from "@/utils/sfx";
 import { silenceKnownWarnings } from "@/utils/silence-warnings";
 
 // Filter zuletzt einhängen: er liegt dann außen und hält harmlose
@@ -29,16 +31,15 @@ silenceKnownWarnings();
 SplashScreen.preventAutoHideAsync();
 
 /** Fehlerseite: statt eines Absturzes eine freundliche Meldung mit „Nochmal“. Steht außerhalb der
- *  App-Einstellungen (Sprache/Farben), deshalb zweisprachig und mit Systemfarben. */
+ *  App-Einstellungen (Sprache/Farben), deshalb zweisprachig (und wie die App immer hell). */
 export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
-  const dark = useColorScheme() === "dark";
   // Startbild wegnehmen, falls der Fehler schon beim Start kam (sonst bliebe es über der Fehlerseite stehen)
   useEffect(() => {
     SplashScreen.hideAsync().catch(() => undefined);
   }, []);
-  const fg = dark ? "#EEF3F0" : "#1B2420";
+  const fg = "#1B2420";
   return (
-    <View style={[styles.error, { backgroundColor: dark ? "#101614" : "#F6F4EE" }]}>
+    <View style={[styles.error, { backgroundColor: "#F6F4EE" }]}>
       <Text style={styles.errorEmoji}>🗑️</Text>
       <Text accessibilityRole="header" style={[styles.errorTitle, { color: fg }]}>
         Hoppla – da ist etwas schiefgelaufen
@@ -53,12 +54,18 @@ export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
 }
 
 function RootStack({ fontsDone }: { fontsDone: boolean }) {
-  const { ready, colors, scheme, reduceMotion } = useAppSettings();
+  const { ready, colors, reduceMotion } = useAppSettings();
   const done = fontsDone && ready;
 
   useEffect(() => {
     if (done) SplashScreen.hideAsync();
   }, [done]);
+
+  // Schalter „Töne“ und „Musik“ gleich beim Start lesen (egal welche Seite zuerst kommt)
+  useEffect(() => {
+    refreshSfxSetting();
+    refreshMusicSetting().then(() => playMusic("menu"));
+  }, []);
 
   if (!done) return null;
 
@@ -74,12 +81,13 @@ function RootStack({ fontsDone }: { fontsDone: boolean }) {
         }}
       >
         {/* Vom Startschirm (Farbwelle) blendet der Bereich weich ein */}
+        <Stack.Screen name="trickmodus" options={{ animation: "fade", animationDuration: 320 }} />
         <Stack.Screen name="bereiche" options={{ animation: "fade", animationDuration: 320 }} />
         {/* Nach dem Wurf in die Menü-Tonne blendet die Runde weich ein statt
             seitlich zu schieben (hier gesetzt, damit es schon beim ersten Mal gilt) */}
         <Stack.Screen name="runde" options={{ animation: "fade", animationDuration: 280 }} />
       </Stack>
-      <StatusBar style={scheme === "dark" ? "light" : "dark"} />
+      <StatusBar style="dark" />
     </>
   );
 }

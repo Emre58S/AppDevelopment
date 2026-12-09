@@ -4,13 +4,14 @@
 // andere (Runden, Freunde, Rangliste, Sammelbuch …) öffnet darüber und führt mit
 // „Zurück“ wieder hierher, in denselben Bereich. Das ist der Start der App.
 
-import { useFocusEffect, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AREA_BAR_HEIGHT, AreaBar } from "@/components/nav/area-bar";
 import { AreaPager } from "@/components/nav/area-pager";
+import { IconButton } from "@/components/ui/icon-button";
 import { ShellHeader } from "@/components/nav/shell-header";
 import { type Shell, ShellContext } from "@/components/nav/shell-context";
 import { AREA_ORDER, type AreaKey } from "@/constants/areas";
@@ -138,22 +139,25 @@ export default function BereicheScreen() {
           onPress: () => goArea(toOnline ? "online" : "pfad"),
         };
 
+  // Auf dem Pfad nur die Karte: keine Kopfleiste, keine untere Leiste
+  const onPath = AREA_ORDER[index] === "pfad";
   const shell = useMemo(
     () => ({
       inShell: true,
-      bottomInset: AREA_BAR_HEIGHT + insets.bottom,
+      bottomInset: onPath ? insets.bottom : AREA_BAR_HEIGHT + insets.bottom,
       goArea,
       tabs,
       topSignal: tops,
       chestWaiting,
       setChestWaiting,
     }),
-    [insets.bottom, goArea, tabs, tops, chestWaiting],
+    [insets.bottom, goArea, tabs, tops, chestWaiting, onPath],
   );
 
   return (
     <ShellContext.Provider value={shell}>
       <View style={[styles.root, { backgroundColor: colors.bg }]}>
+        {!onPath && (
         <ShellHeader
           loaded={loaded}
           level={level}
@@ -165,6 +169,7 @@ export default function BereicheScreen() {
           stars={starTotal}
           hint={hint}
         />
+        )}
         <AreaPager index={index} onIndexChange={select} reduceMotion={reduceMotion} swipeEnabled={AREA_ORDER[index] !== "regal"}>
           {[
             () => <KampagneScreen />,
@@ -172,12 +177,19 @@ export default function BereicheScreen() {
             () => <SammlungScreen />,
           ]}
         </AreaPager>
+        {!onPath && (
         <AreaBar
           active={AREA_ORDER[index]}
           wiggles={wiggles}
           dots={{ pfad: loaded && !dailyDone, online: friend !== null, regal: chestWaiting }}
           onSelect={goArea}
         />
+        )}
+        {onPath && (
+          <View style={[styles.floating, { bottom: insets.bottom + 12 }]}>
+            <IconButton icon="home" label={t("home.start")} onPress={() => router.dismissTo("/start")} />
+          </View>
+        )}
       </View>
     </ShellContext.Provider>
   );
@@ -185,4 +197,5 @@ export default function BereicheScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  floating: { position: "absolute", left: 12 },
 });

@@ -135,6 +135,8 @@ export type TrickLevel = {
   task: TranslationKey;
   /** Kulisse der Runde (Standard: Hauswand). Die Küche ist eine eigene Welt. */
   scene?: "haus" | "kueche" | "buero" | "hof" | "strasse" | "hinterhof";
+  /** Serie (Test-Level 2): so viele Würfe hintereinander, jeder Gegenstand in seine eigene Tonne. */
+  series?: number;
 };
 
 /** Windrad mit 4 Flügeln; Nabe seitlich der Wurfbahn, die Flügel kreuzen sie. */
@@ -248,6 +250,19 @@ export const BACKYARD_PREVIEW: TrickLevel = {
   bonus: "swish",
   task: "trick.task.backyard",
   scene: "hinterhof",
+};
+
+/** Test-Level 2 (Hinterhof): 10 Würfe hintereinander, jeder Gegenstand in „seine“ Tonne – nur per Link
+ *  /runde?mode=trick&level=98. Siehe JUICE.md. */
+export const BACKYARD_SERIES: TrickLevel = {
+  id: 98,
+  target: 0,
+  props: [],
+  requires: [],
+  bonus: "swish",
+  task: "trick.task.backyard",
+  scene: "hinterhof",
+  series: 10,
 };
 
 export const TRICK_LEVELS: TrickLevel[] = [

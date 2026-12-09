@@ -10,7 +10,9 @@ import { BACKYARD_BINS, type BinDef, getItemsForBins, STANDARD_BINS } from "@/ga
 import { addSample, createSwirl, curveOf, flickSegment, MIN_FLICK, type Swirl } from "@/game/curve-throw";
 import { computeLayout, shotLanding } from "@/game/layout";
 import {
+  adaptiveIdeal,
   type FreeShot,
+  flickShot,
   FULL_SWIPE_SHARE,
   pickItem,
   recentLimit,
@@ -55,6 +57,7 @@ import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ResultScreen } from "@/components/game/result-screen";
+import { setPreviewBest } from "@/game/preview-best";
 
 import { cancelSlowMotion, createFx, hitStop, shake } from "./fx";
 import { SceneCanvas } from "./game-round";
@@ -68,6 +71,8 @@ import {
 } from "./hud";
 import { fingerPoint } from "./finger-point";
 import { BackyardHud, HitSign, ItemPill } from "./backyard-hud";
+import { type AimGrade, AimRing, HitRings, type HitTier, hitTier, MissRing } from "./hit-juice";
+import { JUICE_AIM_RING, JUICE_HIT_TIERS } from "@/game/juice";
 import { useLater } from "./round-hooks";
 import { useTips } from "./tips";
 import {
@@ -125,8 +130,8 @@ export function TrickRound({
   const bins: BinDef[] = backyard ? BACKYARD_BINS : STANDARD_BINS;
   // Entwurfs-Level: Deckel zu, bis der Finger zum Wurf ansetzt (offen wie sonst beim Werfen)
   const [lidsUp, setLidsUp] = useState(false);
-  const target = bins[level.target];
-  const pool = useMemo(() => getItemsForBins([target]), [target]);
+  const series = level.series ?? 0;
+  const pool = useMemo(() => getItemsForBins(series > 0 ? bins : [bins[level.target]]), [series, bins, level.target]);
   const { width: screenW, height: screenH } = useWindowDimensions();
   const layout = useMemo(
     // Entwurfs-Level: Kamera weiter weg, damit man die Kulisse sieht
@@ -163,11 +168,16 @@ export function TrickRound({
     return item;
   }, [pool, recent]);
   const [item, setItemState] = useState<Item | null>(draw);
+  // Serie: Zieltonne ist die des aktuellen Gegenstands (bleibt bis zum nächsten Gegenstand stehen)
+  const [lastItem, setLastItem] = useState<Item | null>(item);
+  const targetIdx = series > 0 && lastItem ? Math.max(0, bins.findIndex((b) => b.category === lastItem.category)) : level.target;
+  const target = bins[targetIdx];
   // Alle Modelle vorab aufbauen (sonst ruckelt der erste)
   const [warmItems] = useState(() => pool);
   const itemRef = useRef<Item | null>(item);
   const setItem = useCallback((next: Item | null) => {
     itemRef.current = next;
+    if (next) setLastItem(next);
     setPreview(bus.current, next);
     setItemState(next);
   }, []);
@@ -196,10 +206,17 @@ export function TrickRound({
   const thrownCurve = useRef(0);
   const sparkAt = useRef(0);
   const attemptsRef = useRef(0);
+  /** Serie (Test-Level 2): Würfe, Treffer, Serie und beste Serie. */
+  const seriesRef = useRef({ thrown: 0, hits: 0, streak: 0, best: 0 });
+  const [streak, setStreak] = useState(0);
+  const [hitId, setHitId] = useState(0);
   /** Angezeigter Versuch: der laufende bzw. der nächste nach einem Fehlwurf. */
   const [attempt, setAttempt] = useState(1);
   const [floats, setFloats] = useState<FloatText[]>([]);
   const [hit, setHit] = useState(false);
+  const [tier, setTier] = useState<HitTier | null>(null);
+  const [aimRing, setAimRing] = useState<{ bin: number; grade: AimGrade }>({ bin: 0, grade: 0 });
+  const [miss, setMiss] = useState<{ id: number; x: number; y: number; near: boolean } | null>(null);
   const [result, setResult] = useState<{
     stars: number;
     attempts: number;
@@ -286,7 +303,10 @@ export function TrickRound({
     busy.current = true;
     thrownRef.current = current;
     // Versuch zählt nur für Gegenstände der Zieltonne (falsch Sortiertes zählt bei der Landung)
-    if (current.category === target.category) {
+    if (series > 0) {
+      seriesRef.current.thrown += 1;
+      setAttempt(seriesRef.current.thrown);
+    } else if (current.category === target.category) {
       attemptsRef.current += 1;
       setAttempt(attemptsRef.current);
     }
@@ -314,15 +334,73 @@ export function TrickRound({
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
   };
 
+  /** Serie: nach dem letzten Wurf Ergebnis zeigen, sonst nächster Gegenstand. */
+  const endOrNext = () => {
+    const s = seriesRef.current;
+    if (s.thrown < series) {
+      next();
+      return;
+    }
+    done.current = true;
+    const stars = s.hits >= 9 ? 3 : s.hits >= 7 ? 2 : s.hits >= 5 ? 1 : 0;
+    setResult({ stars, attempts: s.hits, bonus: s.best >= 3 });
+  };
+
+  /** Treffer in der Serie: gleiche Effekte wie beim Level-Ende, aber es geht weiter. */
+  const seriesHit = (clean: boolean, banked: boolean, via?: string | null) => {
+    const s = seriesRef.current;
+    s.hits += 1;
+    s.streak += 1;
+    s.best = Math.max(s.best, s.streak);
+    setStreak(s.streak);
+    setAttempt(Math.min(s.thrown + 1, series));
+    const tr = hitTier({ clean, curved: !!thrownCurve.current, banked, via });
+    const idx = ["hit", "clean", "swish", "wow"].indexOf(tr);
+    setTier(tr);
+    setHitId((n) => n + 1);
+    setHit(true);
+    queueBinEvent(bus.current, targetIdx, tr === "wow" ? "wow" : "perfect");
+    queueBurst(bus.current, {
+      id: ++ids.current,
+      x: layout.bins[targetIdx].x,
+      y: 1.75,
+      z: layout.bins[targetIdx].z + 0.1,
+      colors: ["#FFD54A", "#FFFFFF", target.colorLight, "#FFB300"],
+      count: tr === "hit" ? 16 : 32,
+      power: tr === "hit" ? 1 : 1.3,
+      ring: true,
+    });
+    hitStop(fx.current, tr === "hit" ? 40 : 90);
+    shake(fx.current, 0.015 + 0.01 * idx);
+    // Je besser der Treffer und je länger die Serie, desto höher der Ton
+    sfx("perfect", { rate: 1 + 0.07 * idx + Math.min(0.2, s.streak * 0.02) });
+    if (clean) sfx("swish");
+    if (thrownRef.current) {
+      sfxMaterial(itemMaterial(thrownRef.current));
+      sfxTrail(bus.current.trail, "hit");
+    }
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+    later(() => {
+      setHit(false);
+      endOrNext();
+    }, 900);
+  };
+
   /** Geschafft; `clean` = ohne jede Berührung hinein (Swish), `banked` = übers Schild. */
-  const succeed = (clean: boolean, banked: boolean) => {
+  const succeed = (clean: boolean, banked: boolean, via?: string | null) => {
+    if (series > 0) {
+      seriesHit(clean, banked, via);
+      return;
+    }
     done.current = true;
     setHit(true);
+    if (JUICE_HIT_TIERS && backyard) setTier(hitTier({ clean, curved: !!thrownCurve.current, banked, via }));
     const attempts = attemptsRef.current;
     const bonus = bonusMet(level.bonus, { attempts, clean, banked });
     const stars = starsFor(attempts, bonus);
     // Beispiel-Level (Hinterhof) zählt nicht für Sterne und Belohnungen
     const preview = level.scene === "hinterhof";
+    if (preview) setPreviewBest(stars);
     if (!random && !preview) (daily ? saveTrickDaily(stars) : saveTrickStars(level.id, stars)).catch(() => undefined);
     // Tages-Trick: Rangliste (mehr Sterne, dann weniger Versuche)
     if (daily && !random) submitScore(dailyBoard("tagestrick"), trickScore(stars, attempts)).catch(() => undefined);
@@ -330,13 +408,14 @@ export function TrickRound({
     const before = rewardProgress.current;
     const gained = daily || random || preview ? 0 : Math.max(0, stars - levelStars.current);
     const unlocked = newlyUnlocked(before, { ...before, stars: before.stars + gained })[0];
-    const top = layout.binTops[level.target];
-    queueBinEvent(bus.current, level.target, "perfect");
+    const top = layout.binTops[targetIdx];
+    const tierNow = JUICE_HIT_TIERS && backyard ? hitTier({ clean, curved: !!thrownCurve.current, banked, via }) : null;
+    queueBinEvent(bus.current, targetIdx, tierNow === "wow" ? "wow" : "perfect");
     queueBurst(bus.current, {
       id: ++ids.current,
-      x: layout.bins[level.target].x,
+      x: layout.bins[targetIdx].x,
       y: 1.75,
-      z: layout.bins[level.target].z + 0.1,
+      z: layout.bins[targetIdx].z + 0.1,
       colors: ["#FFD54A", "#FFFFFF", target.colorLight, "#FFB300"],
       count: 32,
       power: 1.3,
@@ -344,7 +423,8 @@ export function TrickRound({
     });
     hitStop(fx.current, 90);
     shake(fx.current, 0.035);
-    sfx("perfect");
+    // Je besserer Treffer, desto höher der Ton (Stufen: Treffer < Sauber < Swish < Krass)
+    sfx("perfect", tierNow ? { rate: 1 + 0.07 * ["hit", "clean", "swish", "wow"].indexOf(tierNow) } : {});
     sfx("swish");
     if (thrownRef.current) {
       sfxMaterial(itemMaterial(thrownRef.current));
@@ -366,6 +446,17 @@ export function TrickRound({
     );
   };
 
+  /** Zielring: wohin ginge der Wurf, wenn man jetzt losließe? (ändert den State nur bei Wechsel) */
+  const updateAimRing = (s: Swirl, now: number) => {
+    const fl = flickSegment(s, now);
+    const sh = -fl.vy < MIN_FLICK ? null : flickShot(fl.dx, fl.dy, fl.vy, layout.binAngles, binXs, { ideal: adaptiveIdeal(input.current.flicks) });
+    const bin = sh ? (sh.binIndex ?? sh.rimIndex) : null;
+    // Serie: der Ring darf nicht verraten, welche Tonne richtig ist – nur wie mittig der Wurf ginge
+    const right = series > 0 ? sh?.binIndex != null : sh?.binIndex === targetIdx;
+    const grade: AimGrade = !sh || bin === null ? 0 : right ? (sh.perfect ? 3 : 2) : 1;
+    setAimRing((a) => (a.grade === grade && (grade === 0 || a.bin === bin) ? a : { bin: bin ?? a.bin, grade }));
+  };
+
   /** Nächster Wurf: neuer Gegenstand der Zieltonne. */
   const next = () => {
     if (!done.current) {
@@ -378,11 +469,15 @@ export function TrickRound({
     busy.current = false;
     const bin = outcome?.bin ?? null;
     const y = layout.binTops[0].y;
-    if (bin === level.target && meetsRequirement(level, outcome?.props ?? [])) {
-      succeed(!!outcome?.clean, bankedOff(level, outcome?.props ?? []));
+    if (bin === targetIdx && meetsRequirement(level, outcome?.props ?? [])) {
+      succeed(!!outcome?.clean, bankedOff(level, outcome?.props ?? []), outcome?.via);
       return;
     }
-    if (bin === level.target) {
+    if (series > 0) {
+      seriesRef.current.streak = 0;
+      setStreak(0);
+    }
+    if (bin === targetIdx) {
       // In der richtigen Tonne – aber ohne den verlangten Trick
       const needsSign = level.requires.some((i) => level.props[i]?.kind === "sign");
       const passed = outcome?.props ?? [];
@@ -413,20 +508,22 @@ export function TrickRound({
       sfx("plop");
     } else if (bin !== null) {
       queueBinEvent(bus.current, bin, "reject");
+      if (JUICE_HIT_TIERS && backyard) setMiss({ id: ++ids.current, x: screenX(binXs[bin]), y: layout.binTops[bin].y, near: false });
       // Abgeprallt oder verfehlt in eine andere Tonne: sagen, wohin es gehört,
       // und die Zieltonne kurz hüpfen lassen (Sortier-Lernmoment)
       float(t("trick.belongsIn", { bin: t(target.labelKey) }), screenX(binXs[bin]), y);
-      later(() => queueBinEvent(bus.current, level.target, "peek"), 250);
+      later(() => queueBinEvent(bus.current, targetIdx, "peek"), 250);
       sfx("plop");
     } else {
       const text = outcome?.near ? t("game.near") : t("game.miss");
+      if (JUICE_HIT_TIERS && backyard) setMiss({ id: ++ids.current, x: screenX(outcome?.x ?? 0), y, near: !!outcome?.near });
       float(text, screenX(outcome?.x ?? 0), y);
       sfx("plop");
     }
-    setAttempt(attemptsRef.current + 1);
+    setAttempt(series > 0 ? Math.min(seriesRef.current.thrown + 1, series) : attemptsRef.current + 1);
     // Zweimal daneben, nie gehalten: zeigen, dass Halten die Flugbahn zeigt
     if (!backyard && !heldEver.current && ++missesNoHold.current >= 2) tips.show("hold");
-    later(next, 350);
+    later(series > 0 ? endOrNext : next, 350);
   };
 
   // Gesten-Handler (aktuell halten, ohne die Geste neu zu bauen)
@@ -480,6 +577,7 @@ export function TrickRound({
         const point = fingerPoint(layout, screenW, screenH, x, y);
         holdAt.current = { x, y };
         setHeld(bus.current, { ...point, curve });
+        if (JUICE_AIM_RING) updateAimRing(s, now);
         if (curve && !had) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
         // Funkeln zeigt: jetzt hat er Drall
         if (curve && now - sparkAt.current > 140) {
@@ -493,6 +591,7 @@ export function TrickRound({
         swirl.current = null;
         stopHold();
         setHeld(bus.current, null);
+        if (JUICE_AIM_RING) setAimRing((a) => (a.grade ? { bin: a.bin, grade: 0 } : a));
         const last = s.samples[s.samples.length - 1];
         const flick = flickSegment(s, Date.now());
         const shot = -flick.vy < MIN_FLICK ? null : releaseShot(input.current, flick.dx, flick.dy, flick.vy, throwCtx());
@@ -615,7 +714,15 @@ export function TrickRound({
         )}
         {ready && (
           <>
-            {backyard && hit && !finished && <HitSign />}
+            {backyard && hit && !finished && (JUICE_HIT_TIERS && tier ? (
+              <HitRings key={hitId} tier={tier} x={layout.binTops[targetIdx].x} y={layout.binTops[targetIdx].y} text={t(`juice.${tier}`)} />
+            ) : (
+              <HitSign />
+            ))}
+            {JUICE_AIM_RING && backyard && !hit && aimRing.grade > 0 && (
+              <AimRing x={layout.binTops[aimRing.bin].x} y={layout.binTops[aimRing.bin].y} grade={aimRing.grade} />
+            )}
+            {JUICE_HIT_TIERS && backyard && miss && !hit && <MissRing key={miss.id} x={miss.x} y={miss.y} near={miss.near} />}
             {floats.map((f) => (
               <FloatingText key={f.id} item={f} onDone={onFloatDone} />
             ))}
@@ -624,7 +731,14 @@ export function TrickRound({
               style={[styles.top, { paddingTop: insets.top + Spacing.sm }]}
             >
               {backyard ? (
-                finished ? null : <BackyardHud title={t("trick.title.backyard")} attempt={attempt} stars={0} onExit={onExit} />
+                finished ? null : <BackyardHud
+                  title={series > 0 ? t("juice.series.title") : t("trick.title.backyard")}
+                  attempt={attempt}
+                  total={series > 0 ? series : undefined}
+                  streak={streak}
+                  stars={0}
+                  onExit={onExit}
+                />
               ) : (
                 <>
               <IconButton icon="x" label={t("common.close")} onPress={onExit} />
@@ -657,13 +771,21 @@ export function TrickRound({
           <ResultScreen
             title={t("result.levelDone")}
             stars={result.stars}
-            scoreLabel={t("result.yourTries")}
-            score={String(result.attempts)}
-            rows={[
-              { done: true, text: t("result.hit") },
-              { done: result.attempts <= 3, text: result.attempts <= 3 ? t("result.fewTries", { n: result.attempts }) : t("trick.goal.tries") },
-              { done: result.bonus, text: t("trick.goal.swish") },
-            ]}
+            scoreLabel={series > 0 ? t("juice.series.hits") : t("result.yourTries")}
+            score={series > 0 ? `${result.attempts} / ${series}` : String(result.attempts)}
+            rows={
+              series > 0
+                ? [
+                    { done: result.attempts >= 5, text: t("juice.series.five") },
+                    { done: result.attempts >= 9, text: t("juice.series.nine") },
+                    { done: result.bonus, text: t("juice.series.run") },
+                  ]
+                : [
+                    { done: true, text: t("result.hit") },
+                    { done: result.attempts <= 3, text: result.attempts <= 3 ? t("result.fewTries", { n: result.attempts }) : t("trick.goal.tries") },
+                    { done: result.bonus, text: t("trick.goal.swish") },
+                  ]
+            }
             pill={result.fact ? `💡 ${result.fact.text}` : undefined}
             onHome={onExit}
             homeLabel={t("game.end.menu")}

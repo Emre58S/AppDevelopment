@@ -314,7 +314,7 @@ export default function StartScreen() {
           onPress={() => {
             sfx("tap");
             tapHaptic();
-            router.push("/runde?mode=trick&level=99");
+            router.push("/trickmodus");
           }}
           style={({ pressed }) => [
             styles.test,

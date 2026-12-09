@@ -9,7 +9,7 @@
 // „Zu zweit an einem Handy“ gibt es nicht mehr (Nutzer, 4.11.).
 
 import { router, useFocusEffect } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { AppText } from "@/components/ui/app-text";
@@ -17,6 +17,8 @@ import { Avatar } from "@/components/areas/people";
 import { Button } from "@/components/ui/button";
 import { cardEdge } from "@/components/ui/chunky";
 import { ModeRow } from "@/components/areas/mode-cards";
+import { ModeCard, OnlineFrame, OnlinePanel, OnlineTabs } from "@/components/online/online-look";
+import { NEW_ONLINE_LOOK } from "@/game/juice";
 import { HubScreen } from "@/components/ui/hub";
 import { press, tapHaptic } from "@/components/ui/press";
 import { Segmented } from "@/components/ui/segmented";
@@ -42,6 +44,19 @@ function parcoursOfDay(day: string) {
 type Tab = "duel" | "friends" | "rank";
 /** Modi, die man gegen einen Zufallsgegner oder einen Freund spielen kann. */
 type Versus = "sprint" | "survival" | "parcours" | "ghost";
+
+/** Rahmen des Bereichs: neuer Look (Wiese, Holzschild) oder der bisherige Hub. */
+function Frame({ title, subtitle, tab, children }: { title: string; subtitle: string; tab: string; children: ReactNode }) {
+  return NEW_ONLINE_LOOK ? (
+    <OnlineFrame title={title} subtitle={subtitle} scrollKey={tab} area="online">
+      {children}
+    </OnlineFrame>
+  ) : (
+    <HubScreen title={title} subtitle={subtitle} emoji="🌍" area={AREAS.online} scrollKey={tab}>
+      {children}
+    </HubScreen>
+  );
+}
 
 export default function OnlineScreen() {
   const { t } = useI18n();
@@ -132,25 +147,32 @@ export default function OnlineScreen() {
   const randomTitle = lastMode === "ghost" ? t("duel.ghostTitle") : t("duel.random");
   const randomDesc = lastMode === "ghost" ? t("duel.randomGhost") : t("duel.randomDesc");
   const best = (n: number | null) => (n == null ? "–" : String(n));
+  // Neuer Look (Test): dicke Karten auf der Wiese; sonst die bisherigen Zeilen
+  const Row = NEW_ONLINE_LOOK ? ModeCard : ModeRow;
+  const tabOptions: { value: Tab; label: string }[] = [
+    { value: "duel", label: `⚔️ ${t("online.tab.duel")}` },
+    { value: "friends", label: `👥 ${t("friends.title")}` },
+    { value: "rank", label: `🏆 ${t("home.rank")}` },
+  ];
 
   return (
-    <HubScreen title={t("hub.online.title")} subtitle={t("hub.online.subtitle")} emoji="🌍" area={AREAS.online} scrollKey={tab}>
+    <Frame title={t("hub.online.title")} subtitle={t("hub.online.subtitle")} tab={tab}>
+      {NEW_ONLINE_LOOK ? (
+        <OnlineTabs<Tab> value={tab} onChange={setTab} options={tabOptions} />
+      ) : (
       <Segmented<Tab>
         value={tab}
         onChange={setTab}
         color={AREAS.online.fill}
         onColor={AREAS.online.on}
-        options={[
-          { value: "duel", label: `⚔️ ${t("online.tab.duel")}` },
-          { value: "friends", label: `👥 ${t("friends.title")}` },
-          { value: "rank", label: `🏆 ${t("home.rank")}` },
-        ]}
+        options={tabOptions}
       />
+      )}
 
       {tab === "duel" && (
         <>
           {/* Vier gleiche Zeilen: Farbe nur im Symbol, der Stand von heute rechts */}
-          <ModeRow
+          <Row
             index={0}
             emphasize
             emoji="🎯"
@@ -164,7 +186,7 @@ export default function OnlineScreen() {
             }
             onPress={() => openSheet("parcours")}
           />
-          <ModeRow
+          <Row
             index={1}
             emoji="⏱️"
             accent="#1E8A57"
@@ -173,7 +195,7 @@ export default function OnlineScreen() {
             stand={sprintToday === null ? null : t("online.today", { n: sprintToday })}
             onPress={() => openSheet("sprint")}
           />
-          <ModeRow
+          <Row
             index={2}
             emoji="🛡️"
             accent="#C9433A"
@@ -182,7 +204,7 @@ export default function OnlineScreen() {
             stand={survivalToday === null ? null : t("online.today", { n: survivalToday })}
             onPress={() => openSheet("survival")}
           />
-          <ModeRow
+          <Row
             index={3}
             emoji="👻"
             accent="#2C70C4"
@@ -193,9 +215,9 @@ export default function OnlineScreen() {
         </>
       )}
 
-      {tab === "friends" && <FriendsPanel />}
+      {tab === "friends" && (NEW_ONLINE_LOOK ? <OnlinePanel><FriendsPanel /></OnlinePanel> : <FriendsPanel />)}
 
-      {tab === "rank" && <RankingPanel />}
+      {tab === "rank" && (NEW_ONLINE_LOOK ? <OnlinePanel><RankingPanel /></OnlinePanel> : <RankingPanel />)}
 
       <Sheet visible={picked !== null} title={pickedTitle} onClose={() => setPicked(null)}>
         <AppText variant="caption" tone="textSecondary">
@@ -295,7 +317,7 @@ export default function OnlineScreen() {
           </ScrollView>
         )}
       </Sheet>
-    </HubScreen>
+    </Frame>
   );
 }
 

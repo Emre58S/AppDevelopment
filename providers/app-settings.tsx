@@ -1,6 +1,6 @@
 // Datei: providers/app-settings.tsx
-// Zentrale Einstellungen: Aussehen (System/Hell/Dunkel), Sprache und
-// „Weniger Bewegung“. Werden gespeichert und sind überall per Hook verfügbar.
+// Zentrale Einstellungen: Sprache und „Weniger Bewegung“. Die App ist immer hell.
+// Werden gespeichert und sind überall per Hook verfügbar.
 
 import { useLocales } from "expo-localization";
 import {
@@ -12,7 +12,7 @@ import {
   useMemo,
   useState,
 } from "react";
-import { AccessibilityInfo, useColorScheme } from "react-native";
+import { AccessibilityInfo } from "react-native";
 
 import {
   type ColorScheme,
@@ -38,14 +38,11 @@ import {
   StorageKeys,
 } from "@/utils/storage";
 
-export type ThemeMode = "system" | ColorScheme;
 export type LanguageSetting = "system" | Language;
 
 type AppSettings = {
   ready: boolean;
 
-  themeMode: ThemeMode;
-  setThemeMode: (mode: ThemeMode) => void;
   scheme: ColorScheme;
   colors: ThemeColors;
 
@@ -65,16 +62,10 @@ type AppSettings = {
 
 const AppSettingsContext = createContext<AppSettings | null>(null);
 
-function isThemeMode(value: string | null): value is ThemeMode {
-  return value === "system" || value === "light" || value === "dark";
-}
-
 export function AppSettingsProvider({ children }: { children: ReactNode }) {
-  const systemScheme = useColorScheme();
   const [primaryLocale] = useLocales();
 
   const [ready, setReady] = useState(false);
-  const [themeMode, setThemeModeState] = useState<ThemeMode>("system");
   const [languageSetting, setLanguageState] =
     useState<LanguageSetting>("system");
   const [reduceMotionSetting, setReduceMotionState] = useState(false);
@@ -85,14 +76,12 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
     let active = true;
 
     (async () => {
-      const [storedTheme, storedLang, storedMotion, storedReason] = await Promise.all([
-        getItem(StorageKeys.THEME_MODE),
+      const [storedLang, storedMotion, storedReason] = await Promise.all([
         getItem(StorageKeys.LANGUAGE),
         getBoolean(StorageKeys.REDUCE_MOTION, false),
         getBoolean(StorageKeys.LEARN_REASON, true),
       ]);
       if (!active) return;
-      if (isThemeMode(storedTheme)) setThemeModeState(storedTheme);
       if (isLanguage(storedLang)) setLanguageState(storedLang);
       setReduceMotionState(storedMotion);
       setLearnReasonState(storedReason);
@@ -113,11 +102,6 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const setThemeMode = useCallback((mode: ThemeMode) => {
-    setThemeModeState(mode);
-    setItem(StorageKeys.THEME_MODE, mode);
-  }, []);
-
   const setLanguage = useCallback((value: LanguageSetting) => {
     setLanguageState(value);
     setItem(StorageKeys.LANGUAGE, value);
@@ -133,12 +117,7 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
     setBoolean(StorageKeys.LEARN_REASON, value);
   }, []);
 
-  const scheme: ColorScheme =
-    themeMode === "system"
-      ? systemScheme === "dark"
-        ? "dark"
-        : "light"
-      : themeMode;
+  const scheme: ColorScheme = "light";
 
   const lang: Language =
     languageSetting === "system"
@@ -148,8 +127,6 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AppSettings>(
     () => ({
       ready,
-      themeMode,
-      setThemeMode,
       scheme,
       colors: Palettes[scheme],
       languageSetting,
@@ -163,8 +140,6 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
     }),
     [
       ready,
-      themeMode,
-      setThemeMode,
       scheme,
       languageSetting,
       setLanguage,

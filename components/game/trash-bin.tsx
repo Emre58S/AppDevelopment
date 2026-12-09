@@ -173,7 +173,7 @@ export const TrashBin = memo(function TrashBin({
   const starRef = useRef<THREE.Group>(null);
   const heartRef = useRef<THREE.Group>(null);
   const dotsRef = useRef<THREE.Group>(null);
-  const anim = useRef({ hit: 0, reject: 0, lift: 0, peek: 0, shut: 0, bump: 0 });
+  const anim = useRef({ hit: 0, reject: 0, lift: 0, peek: 0, shut: 0, bump: 0, big: 0 });
   // Platzwechsel (Boss: Tonnen tauschen): gleitet von `from` nach `to`, p = 0…1
   const placeRef = useRef<THREE.Group>(null);
   const move = useRef({ from: x, to: x, p: 1 });
@@ -270,7 +270,8 @@ export const TrashBin = memo(function TrashBin({
     else if (event === "peek") a.peek = f.calm ? 0 : 1;
     else if (event === "bump") a.bump = f.calm ? 0 : 1;
     else if (event) {
-      a.hit = event === "perfect" ? 1.3 : 1;
+      a.hit = event === "perfect" || event === "wow" ? 1.3 : 1;
+      a.big = event === "wow" ? 1 : 0; // Krass-Treffer (Juice-Test): Tonne federt stärker
       if (openLid) a.shut = 1;
     }
 
@@ -288,7 +289,8 @@ export const TrashBin = memo(function TrashBin({
 
     // Treffer: einmal weich federn
     const wave = a.hit > 0 ? Math.sin((1 - a.hit / 1.3) * Math.PI * 2) * a.hit : 0;
-    root.scale.set(1 + wave * 0.04, 1 - wave * 0.06, 1 + wave * 0.04);
+    const k = 1 + a.big * 1.2;
+    root.scale.set(1 + wave * 0.04 * k, 1 - wave * 0.06 * k, 1 + wave * 0.04 * k);
     // Fehler: kurzes Kopfschütteln
     root.rotation.z = a.reject > 0 && !f.calm ? Math.sin(t * 28) * 0.1 * a.reject : 0;
     // Angestoßen (Zielwurf): kurzes Wackeln

@@ -1,63 +1,63 @@
-// Datei: app/einstellung.tsx — Design v2
+// Datei: app/einstellung.tsx — Einstellungen im neuen Entwurfs-Look
 //
-// Aussehen und Sprache stehen oben: Wer kein Deutsch kann, muss die
-// Sprache sofort finden. Sprachen werden in ihrer eigenen Schrift gezeigt.
+// Wie die Figma-Frames „60 Einstellungen“ und „61 Online-Daten löschen?“:
+// unscharfes Dorf, Creme-Karten, große Schalter; Rückfragen als eigenes Fenster.
+// Sprachen werden in ihrer eigenen Schrift gezeigt.
 
 import { Feather } from "@expo/vector-icons";
 import Constants from "expo-constants";
+import { Image } from "expo-image";
 import { router } from "expo-router";
-import { type ComponentProps, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import * as WebBrowser from "expo-web-browser";
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { AppText } from "@/components/ui/app-text";
-import { Card } from "@/components/ui/card";
 import { tapHaptic } from "@/components/ui/press";
-import { Segmented } from "@/components/ui/segmented";
-import { PageHeader } from "@/components/ui/page-header";
 import { legalUrl } from "@/constants/legal";
-import { Radius, Spacing, TOUCH_MIN } from "@/constants/theme";
 import { LANGUAGES } from "@/i18n";
-import {
-  type LanguageSetting,
-  type ThemeMode,
-  useAppSettings,
-  useAppTheme,
-  useI18n,
-} from "@/providers/app-settings";
-import {
-  getBoolean,
-  removeItems,
-  resetProgress,
-  resetSeenTips,
-  setBoolean,
-  StorageKeys,
-} from "@/utils/storage";
+import { useAppSettings, useI18n } from "@/providers/app-settings";
 import { deleteOnlineData } from "@/utils/leaderboard";
-import { setSfxEnabled } from "@/utils/sfx";
 import { setMusicEnabled } from "@/utils/music";
+import { goHome } from "@/utils/nav";
+import { setSfxEnabled, sfx } from "@/utils/sfx";
+import { getBoolean, removeItems, resetProgress, resetSeenTips, setBoolean, StorageKeys } from "@/utils/storage";
 
-type IconName = ComponentProps<typeof Feather>["name"];
+const BACKGROUND = require("../assets/book/hintergrund.png");
+
+const NAVY = "#3E4D72";
+const NAVY_DARK = "#232E4B";
+const INK = "#33303F";
+const CREAM = "#FFF8E6";
+const SAND = "#F2E2B8";
+const GREEN = "#56C23F";
+const RED = "#E5453A";
+const YELLOW = "#FFC83A";
+
+const HIGHSCORE_KEYS = [StorageKeys.HIGHSCORE_RUNDEN, StorageKeys.HIGHSCORE_ZEIT, StorageKeys.HIGHSCORE_ENDLOS, StorageKeys.HIGHSCORE_ZIELWURF];
+
+/** Rückfrage (mit `confirm`) oder Meldung (ohne). */
+type Dialog = { icon: string; title: string; message?: string; confirm?: { label: string; run: () => Promise<Dialog | null> } };
+
+/** Weiße Schrift mit dunkelblauem Rand: dieselbe Zeile ringsum versetzt, darüber weiß. */
+const OUTLINE = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((deg) => [Math.cos((deg * Math.PI) / 180) * 4, Math.sin((deg * Math.PI) / 180) * 4]);
+
+const tap = (action: () => void) => () => {
+  sfx("tap");
+  tapHaptic();
+  action();
+};
 
 export default function EinstellungenScreen() {
   const insets = useSafeAreaInsets();
-  const { colors } = useAppTheme();
   const { t } = useI18n();
-  const {
-    scheme,
-    setThemeMode,
-    lang,
-    setLanguage,
-    reduceMotionSetting,
-    setReduceMotion,
-    learnReason,
-    setLearnReason,
-  } = useAppSettings();
+  const { lang, setLanguage, reduceMotionSetting, setReduceMotion, learnReason, setLearnReason } = useAppSettings();
   const privacyUrl = legalUrl("privacy", lang);
   const imprintUrl = legalUrl("imprint", lang);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [musicEnabled, setMusicEnabledState] = useState(true);
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -84,371 +84,333 @@ export default function EinstellungenScreen() {
     setBoolean(StorageKeys.MUSIC_ENABLED, value);
   };
 
-  const confirmDelete = (
-    title: string,
-    message: string,
-    remove: () => Promise<void>,
-  ) => {
-    Alert.alert(title, message, [
-      { text: t("common.cancel"), style: "cancel" },
-      {
-        text: t("settings.reset.button"),
-        style: "destructive",
-        onPress: async () => {
-          await remove();
-          Alert.alert(t("settings.done"));
-        },
-      },
-    ]);
+  const done: Dialog = { icon: "✅", title: t("settings.done") };
+  const askDelete = (icon: string, title: string, message: string, remove: () => Promise<Dialog>) =>
+    setDialog({ icon, title: `${title}?`, message, confirm: { label: t("settings.reset.button"), run: remove } });
+
+  const confirm = async (run: () => Promise<Dialog | null>) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      setDialog(await run());
+    } catch {
+      setDialog({ icon: "⚠️", title: t("settings.deleteOnline.fail") });
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const highscoreKeys = [
-    StorageKeys.HIGHSCORE_RUNDEN,
-    StorageKeys.HIGHSCORE_ZEIT,
-    StorageKeys.HIGHSCORE_ENDLOS,
-    StorageKeys.HIGHSCORE_ZIELWURF,
-  ];
-
-  const languageOptions: { value: LanguageSetting; label: string; flag: string }[] = LANGUAGES.map((l) => ({
-    value: l.code,
-    label: l.nativeName,
-    flag: l.flag,
-  }));
+  const goBack = () => (router.canGoBack() ? router.back() : goHome());
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.bg }]}>
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={[
-          styles.content,
-          {
-            paddingTop: Math.max(insets.top + Spacing.md, Spacing.lg),
-            paddingBottom: insets.bottom + Spacing.lg,
-          },
-        ]}
-      >
-        <PageHeader title={t("settings.title")} subtitle={t("settings.subtitle")} emoji="⚙️" />
+    <View style={styles.screen}>
+      <Image source={BACKGROUND} contentFit="cover" blurRadius={8} style={StyleSheet.absoluteFill} />
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.content, { paddingTop: insets.top + 10, paddingBottom: insets.bottom + 24 }]}>
+        <View style={styles.header}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t("common.back")} onPress={tap(goBack)} style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
+            <Feather name="chevron-left" size={32} color={NAVY} />
+          </Pressable>
+          <Outlined text={t("settings.title")} />
+          <View style={styles.backSpace} />
+        </View>
 
-        {/* Sprache */}
-        <SectionLabel text={t("settings.language")} />
-        <Card style={styles.group}>
-          {languageOptions.map((opt, i) => {
-            const selected = opt.value === lang;
-            return (
-              <Pressable
-                key={opt.value}
-                accessibilityRole="radio"
-                accessibilityState={{ selected }}
-                accessibilityLabel={opt.label}
-                onPress={() => {
-                  tapHaptic();
-                  setLanguage(opt.value);
-                }}
-                style={({ pressed }) => [
-                  styles.row,
-                  i > 0 && { borderTopWidth: 1, borderTopColor: colors.border },
-                  pressed && { backgroundColor: colors.surfaceAlt },
-                ]}
-              >
-                <AppText style={styles.flag}>{opt.flag}</AppText>
-                <AppText variant="bodyStrong" style={styles.flex}>
-                  {opt.label}
-                </AppText>
-                {selected && (
-                  <Feather name="check-circle" size={24} color={colors.primary} />
-                )}
-              </Pressable>
-            );
-          })}
+        <Card>
+          <SwitchRow icon="🔊" title={t("settings.sound")} value={soundEnabled} onChange={toggleSound} />
+          <SwitchRow icon="🎵" title={t("settings.music")} value={musicEnabled} onChange={toggleMusic} />
+          <SwitchRow icon="🌀" title={t("settings.reduceMotion")} hint={t("settings.reduceMotion.desc")} value={reduceMotionSetting} onChange={setReduceMotion} />
+          <SwitchRow icon="💡" title={t("settings.learnReason")} hint={t("settings.learnReason.desc")} value={learnReason} onChange={setLearnReason} />
         </Card>
 
-        {/* Aussehen */}
-        <SectionLabel text={t("settings.appearance")} />
-        <Segmented<ThemeMode>
-          value={scheme}
-          onChange={setThemeMode}
-          options={[
-            { value: "light", label: t("settings.theme.light") },
-            { value: "dark", label: t("settings.theme.dark") },
-          ]}
-        />
-
-        {/* Allgemein */}
-        <SectionLabel text={t("settings.general")} />
-        <Card style={styles.group}>
-          <SwitchRow
-            icon={soundEnabled ? "volume-2" : "volume-x"}
-            title={t("settings.sound")}
-            subtitle={t(soundEnabled ? "settings.sound.on" : "settings.sound.off")}
-            value={soundEnabled}
-            onChange={toggleSound}
-          />
-          <SwitchRow
-            icon="music"
-            title={t("settings.music")}
-            subtitle={t(musicEnabled ? "settings.music.on" : "settings.music.off")}
-            value={musicEnabled}
-            onChange={toggleMusic}
-            divider
-          />
-          <SwitchRow
-            icon="wind"
-            title={t("settings.reduceMotion")}
-            subtitle={t("settings.reduceMotion.desc")}
-            value={reduceMotionSetting}
-            onChange={setReduceMotion}
-            divider
-          />
-          <SwitchRow
-            icon="book-open"
-            title={t("settings.learnReason")}
-            subtitle={t("settings.learnReason.desc")}
-            value={learnReason}
-            onChange={setLearnReason}
-          />
+        <Card>
+          <Choice icon="🌍" label={t("settings.language")} value={lang} onChange={setLanguage} options={LANGUAGES.map((l) => ({ value: l.code, label: l.nativeName }))} />
         </Card>
 
-        {/* Daten */}
-        <SectionLabel text={t("settings.data")} />
-        <Card style={styles.group}>
+        <Card>
+          <LinkRow
+            icon="🗑️"
+            title={t("settings.deleteOnline")}
+            danger
+            onPress={() =>
+              askDelete("🗑️", t("settings.deleteOnline"), t("settings.deleteOnline.short"), async () => {
+                const ok = await deleteOnlineData();
+                return ok ? { icon: "✅", title: t("settings.deleteOnline.done") } : { icon: "⚠️", title: t("settings.deleteOnline.fail") };
+              })
+            }
+          />
+          <LinkRow
+            icon="🔄"
+            title={t("settings.resetAll")}
+            danger
+            divider
+            onPress={() =>
+              askDelete("🔄", t("settings.resetAll"), t("settings.resetAll.confirm"), async () => {
+                await resetProgress();
+                return done;
+              })
+            }
+          />
+          {/* Rechtliches muss in der App erreichbar sein (Apple, Impressumspflicht);
+              die Zeilen erscheinen, sobald die Adressen in constants/legal.ts stehen */}
+          <LinkRow icon="📄" title={t("settings.licenses.short")} divider onPress={() => router.push("/lizenzen")} />
+          {privacyUrl ? <LinkRow icon="🔒" title={t("settings.privacy")} divider onPress={() => void WebBrowser.openBrowserAsync(privacyUrl)} /> : null}
+          {imprintUrl ? <LinkRow icon="ℹ️" title={t("settings.imprint")} divider onPress={() => void WebBrowser.openBrowserAsync(imprintUrl)} /> : null}
+          <LinkRow
+            icon="🏆"
+            title={t("settings.resetScores")}
+            divider
+            onPress={() =>
+              askDelete("🏆", t("settings.resetScores"), t("settings.resetScores.confirm"), async () => {
+                await removeItems(HIGHSCORE_KEYS);
+                return done;
+              })
+            }
+          />
           {/* Harmlos, daher ohne Rückfrage: Tipps erscheinen im Spiel erneut */}
-          <ActionRow
-            icon="help-circle"
+          <LinkRow
+            icon="❓"
             title={t("settings.showTips")}
-            subtitle={t("settings.showTips.desc")}
+            divider
             onPress={async () => {
               await resetSeenTips();
-              Alert.alert(t("settings.done"));
+              setDialog(done);
             }}
           />
-          <ActionRow
-            icon="trash-2"
-            title={t("settings.resetScores")}
-            subtitle={t("settings.resetScores.desc")}
-            divider
-            onPress={() =>
-              confirmDelete(
-                t("settings.resetScores"),
-                t("settings.resetScores.confirm"),
-                () => removeItems(highscoreKeys),
-              )
-            }
-          />
-          <ActionRow
-            icon="alert-triangle"
-            title={t("settings.resetAll")}
-            subtitle={t("settings.resetAll.desc")}
-            danger
-            divider
-            onPress={() =>
-              confirmDelete(t("settings.resetAll"), t("settings.resetAll.confirm"), resetProgress)
-            }
-          />
         </Card>
 
-        {/* Datenschutz: Rechtstexte (erscheinen, sobald die Adressen in constants/legal.ts stehen) und
-            Online-Daten löschen (Pflicht für die Stores: der Spieler muss seine Daten selbst entfernen können) */}
-        <SectionLabel text={t("settings.privacy")} />
-        <Card style={styles.group}>
-          {privacyUrl ? (
-            <ActionRow
-              icon="shield"
-              title={t("settings.privacyPolicy")}
-              subtitle={t("settings.privacyPolicy.desc")}
-              onPress={() => void WebBrowser.openBrowserAsync(privacyUrl)}
-            />
-          ) : null}
-          {imprintUrl ? (
-            <ActionRow
-              icon="info"
-              title={t("settings.imprint")}
-              subtitle={t("settings.imprint.desc")}
-              divider={!!privacyUrl}
-              onPress={() => void WebBrowser.openBrowserAsync(imprintUrl)}
-            />
-          ) : null}
-          <ActionRow
-            icon="file-text"
-            title={t("settings.licenses")}
-            subtitle={t("settings.licenses.desc")}
-            divider={!!privacyUrl || !!imprintUrl}
-            onPress={() => router.push("/lizenzen")}
-          />
-          <ActionRow
-            icon="cloud-off"
-            title={t("settings.deleteOnline")}
-            subtitle={t("settings.deleteOnline.desc")}
-            danger
-            divider
-            onPress={() =>
-              Alert.alert(t("settings.deleteOnline"), t("settings.deleteOnline.confirm"), [
-                { text: t("common.cancel"), style: "cancel" },
-                {
-                  text: t("settings.reset.button"),
-                  style: "destructive",
-                  onPress: async () => {
-                    const ok = await deleteOnlineData();
-                    Alert.alert(ok ? t("settings.deleteOnline.done") : t("settings.deleteOnline.fail"));
-                  },
-                },
-              ])
-            }
-          />
-        </Card>
-
-        {/* Über die App: Version (für Rückfragen und Store-Prüfung) */}
-        <AppText variant="caption" tone="textMuted" center style={styles.version}>
-          {t("settings.version", { v: Constants.expoConfig?.version ?? "1.0.0" })}
-        </AppText>
-
+        <Text style={styles.version}>{t("settings.version", { v: Constants.expoConfig?.version ?? "1.0.0" })}</Text>
       </ScrollView>
+
+      <Modal visible={dialog !== null} transparent animationType="fade" onRequestClose={() => {
+        if (!busy) setDialog(null);
+      }}>
+        {dialog && (
+          <View style={styles.scrim}>
+            <View style={styles.dialog} accessibilityViewIsModal>
+              <View style={[styles.circle, !dialog.confirm && styles.circleCalm]}>
+                <Text allowFontScaling={false} style={styles.circleIcon}>
+                  {dialog.icon}
+                </Text>
+              </View>
+              <ScrollView style={styles.dialogScroll} contentContainerStyle={styles.dialogText} bounces={false}>
+                <Text accessibilityRole="header" style={styles.dialogTitle}>
+                  {dialog.title}
+                </Text>
+                {dialog.message ? <Text style={styles.dialogMessage}>{dialog.message}</Text> : null}
+              </ScrollView>
+              {dialog.confirm ? (
+                <>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: busy, busy }}
+                    onPress={tap(() => confirm(dialog.confirm!.run))}
+                    style={({ pressed }) => [styles.button, styles.danger, busy && styles.faded, pressed && styles.pressed]}
+                  >
+                    <Text style={styles.buttonText}>{dialog.confirm.label}</Text>
+                  </Pressable>
+                  <Pressable accessibilityRole="button" disabled={busy} onPress={tap(() => setDialog(null))} style={({ pressed }) => [styles.cancel, pressed && styles.pressed]}>
+                    <Text style={styles.cancelText}>{t("common.cancel")}</Text>
+                  </Pressable>
+                </>
+              ) : (
+                <Pressable accessibilityRole="button" onPress={tap(() => setDialog(null))} style={({ pressed }) => [styles.button, styles.ok, pressed && styles.pressed]}>
+                  <Text style={styles.buttonText}>{t("settings.ok")}</Text>
+                </Pressable>
+              )}
+            </View>
+          </View>
+        )}
+      </Modal>
     </View>
   );
 }
 
-function SectionLabel({ text }: { text: string }) {
-  return (
-    <AppText
-      variant="overline"
-      tone="textMuted"
-      accessibilityRole="header"
-      style={styles.sectionLabel}
+function Outlined({ text }: { text: string }) {
+  const line = (color: string, x: number, y: number, key?: number) => (
+    <Text
+      key={key}
+      numberOfLines={1}
+      adjustsFontSizeToFit
+      accessible={false}
+      importantForAccessibility="no"
+      style={[styles.title, styles.titleLayer, { color, transform: [{ translateX: x }, { translateY: y }] }]}
     >
-      {text.toUpperCase()}
-    </AppText>
+      {text}
+    </Text>
   );
-}
-
-function RowIcon({ icon, danger }: { icon: IconName; danger?: boolean }) {
-  const { colors } = useAppTheme();
   return (
-    <View
-      style={[
-        styles.iconChip,
-        { backgroundColor: danger ? colors.warningSoft : colors.surfaceAlt },
-      ]}
-    >
-      <Feather name={icon} size={20} color={danger ? colors.danger : colors.text} />
+    <View style={styles.titleBox} accessible accessibilityRole="header" accessibilityLabel={text}>
+      {line(NAVY_DARK, 0, 7)}
+      {OUTLINE.map(([x, y], i) => line(NAVY_DARK, x, y, i))}
+      {line("#FFFFFF", 0, 0)}
     </View>
   );
 }
 
-function SwitchRow({
-  icon,
-  title,
-  subtitle,
-  value,
-  onChange,
-  divider,
-}: {
-  icon: IconName;
-  title: string;
-  subtitle: string;
-  value: boolean;
-  onChange: (value: boolean) => void;
-  divider?: boolean;
-}) {
-  const { colors } = useAppTheme();
-  return (
-    <View
-      style={[
-        styles.row,
-        divider && { borderTopWidth: 1, borderTopColor: colors.border },
-      ]}
-    >
-      <RowIcon icon={icon} />
-      <View style={styles.flex}>
-        <AppText variant="bodyStrong">{title}</AppText>
-        <AppText variant="caption" tone="textMuted">
-          {subtitle}
-        </AppText>
-      </View>
-      <Switch
-        accessibilityLabel={title}
-        accessibilityHint={subtitle}
-        value={value}
-        onValueChange={onChange}
-        trackColor={{ false: colors.border, true: colors.primary }}
-        thumbColor="#FFFFFF"
-      />
-    </View>
-  );
+function Card({ children }: { children: ReactNode }) {
+  return <View style={styles.card}>{children}</View>;
 }
 
-function ActionRow({
-  icon,
-  title,
-  subtitle,
-  danger,
-  divider,
-  onPress,
-}: {
-  icon: IconName;
-  title: string;
-  subtitle: string;
-  danger?: boolean;
-  divider?: boolean;
-  onPress: () => void;
-}) {
-  const { colors } = useAppTheme();
+function SwitchRow({ icon, title, hint, value, onChange }: { icon: string; title: string; hint?: string; value: boolean; onChange: (value: boolean) => void }) {
+  const { reduceMotion } = useAppSettings();
+  const [slide] = useState(() => new Animated.Value(value ? 1 : 0));
+  useEffect(() => {
+    Animated.timing(slide, { toValue: value ? 1 : 0, duration: reduceMotion ? 0 : 160, useNativeDriver: true }).start();
+  }, [slide, value, reduceMotion]);
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole="switch"
       accessibilityLabel={title}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.row,
-        divider && { borderTopWidth: 1, borderTopColor: colors.border },
-        pressed && { backgroundColor: colors.surfaceAlt },
-      ]}
+      accessibilityHint={hint}
+      accessibilityState={{ checked: value }}
+      aria-checked={value}
+      onPress={tap(() => onChange(!value))}
+      style={styles.row}
     >
-      <RowIcon icon={icon} danger={danger} />
-      <View style={styles.flex}>
-        <AppText variant="bodyStrong" tone={danger ? "danger" : "text"}>
-          {title}
-        </AppText>
-        <AppText variant="caption" tone="textMuted">
-          {subtitle}
-        </AppText>
+      <Text allowFontScaling={false} style={styles.icon}>
+        {icon}
+      </Text>
+      <Text style={styles.label}>{title}</Text>
+      <View style={[styles.track, value && styles.trackOn]}>
+        <Animated.View style={[styles.knob, { transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [0, 22] }) }] }]} />
       </View>
-      <Feather name="chevron-right" size={20} color={colors.textMuted} />
+    </Pressable>
+  );
+}
+
+function Choice<T extends string>({
+  icon,
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  icon: string;
+  label: string;
+  value: T;
+  onChange: (value: T) => void;
+  options: { value: T; label: string }[];
+}) {
+  return (
+    <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel={label}>
+      <Text allowFontScaling={false} style={styles.icon}>
+        {icon}
+      </Text>
+      <View style={styles.segments}>
+        {options.map((o) => {
+          const selected = o.value === value;
+          return (
+            <Pressable
+              key={o.value}
+              accessibilityRole="radio"
+              accessibilityLabel={o.label}
+              accessibilityState={{ selected, checked: selected }}
+              aria-checked={selected}
+              onPress={tap(() => onChange(o.value))}
+              style={[styles.segment, selected && styles.segmentOn]}
+            >
+              <Text numberOfLines={1} adjustsFontSizeToFit style={styles.segmentText}>
+                {o.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+function LinkRow({ icon, title, danger, divider, onPress }: { icon: string; title: string; danger?: boolean; divider?: boolean; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={tap(onPress)} style={({ pressed }) => [styles.row, styles.linkRow, pressed && styles.faded]}>
+      <Text allowFontScaling={false} style={styles.icon}>
+        {icon}
+      </Text>
+      <View style={[styles.linkBody, divider && styles.divider]}>
+        <Text style={[styles.label, danger && styles.dangerText]}>{title}</Text>
+        <Feather name="chevron-right" size={24} color="#9EA3B0" />
+      </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  content: { paddingHorizontal: Spacing.md + 4 },
-  flex: { flex: 1 },
-  version: { marginTop: Spacing.lg },
-
-  header: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: Spacing.md,
-    marginBottom: Spacing.md,
-  },
-
-  sectionLabel: {
-    marginTop: Spacing.lg,
-    marginBottom: Spacing.sm,
-    marginLeft: Spacing.xs,
-  },
-  group: { padding: 0, overflow: "hidden" },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.md,
-    minHeight: TOUCH_MIN + 16,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm + 2,
-  },
-  flag: { fontSize: 24, lineHeight: 30 },
-  iconChip: {
-    width: 40,
-    height: 40,
-    borderRadius: Radius.md,
+  screen: { flex: 1, backgroundColor: "#4F8FCB" },
+  content: { width: "100%", maxWidth: 430, alignSelf: "center", paddingHorizontal: 20, gap: 12 },
+  header: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 4, marginHorizontal: -4 },
+  back: {
+    width: 54,
+    height: 58,
+    borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
+    backgroundColor: CREAM,
+    borderBottomWidth: 6,
+    borderColor: "#CFBB8C",
   },
+  backSpace: { width: 54 },
+  titleBox: { flex: 1, height: 52, justifyContent: "center" },
+  titleLayer: { position: "absolute", left: 6, right: 6 },
+  title: { fontFamily: "Fredoka_700Bold", fontSize: 30, lineHeight: 40, textAlign: "center" },
+  card: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 28,
+    backgroundColor: CREAM,
+    borderBottomWidth: 9,
+    borderColor: "#CFBB8C",
+  },
+  row: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 56 },
+  linkRow: { minHeight: 52 },
+  linkBody: { flex: 1, alignSelf: "stretch", flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 8 },
+  divider: { borderTopWidth: 2, borderTopColor: SAND },
+  icon: { width: 30, fontSize: 22, textAlign: "center", color: NAVY_DARK },
+  label: { flex: 1, fontFamily: "Fredoka_700Bold", fontSize: 18, color: INK },
+  dangerText: { color: RED },
+  track: { width: 54, height: 32, padding: 3, borderRadius: 16, backgroundColor: "#D3D6DF" },
+  trackOn: { backgroundColor: GREEN },
+  knob: { width: 26, height: 26, borderRadius: 13, backgroundColor: "#FFFFFF" },
+  segments: { flex: 1, flexDirection: "row", padding: 4, borderRadius: 22, backgroundColor: SAND },
+  segment: { flex: 1, minHeight: 36, justifyContent: "center", paddingHorizontal: 4, borderRadius: 18 },
+  segmentOn: { backgroundColor: YELLOW },
+  segmentText: { fontFamily: "Fredoka_700Bold", fontSize: 15, color: INK, textAlign: "center" },
+  version: { marginTop: 8, fontFamily: "Fredoka_600SemiBold", fontSize: 13, color: "#FFFFFF", textAlign: "center", textShadowColor: NAVY_DARK, textShadowRadius: 4 },
+  pressed: { transform: [{ scale: 0.95 }] },
+  faded: { opacity: 0.6 },
+  scrim: { flex: 1, alignItems: "center", justifyContent: "center", padding: 32, backgroundColor: "rgba(24,30,55,0.62)" },
+  dialog: {
+    width: "100%",
+    maxWidth: 340,
+    maxHeight: "100%",
+    alignItems: "center",
+    gap: 12,
+    padding: 24,
+    borderRadius: 28,
+    backgroundColor: CREAM,
+    borderBottomWidth: 9,
+    borderColor: "#CFBB8C",
+  },
+  circle: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: RED,
+    borderWidth: 5,
+    borderBottomWidth: 9,
+    borderColor: "#FFFFFF",
+    borderBottomColor: NAVY_DARK,
+  },
+  circleCalm: { backgroundColor: SAND },
+  circleIcon: { fontSize: 44, color: "#FFFFFF" },
+  dialogScroll: { alignSelf: "stretch", flexGrow: 0, flexShrink: 1 },
+  dialogText: { gap: 6 },
+  dialogTitle: { fontFamily: "Fredoka_700Bold", fontSize: 22, color: NAVY_DARK, textAlign: "center" },
+  dialogMessage: { fontFamily: "Fredoka_600SemiBold", fontSize: 15, color: "#6F6B7D", textAlign: "center" },
+  button: { alignSelf: "stretch", minHeight: 52, alignItems: "center", justifyContent: "center", borderRadius: 26, borderBottomWidth: 7, marginTop: 4 },
+  danger: { backgroundColor: RED, borderColor: NAVY_DARK },
+  ok: { backgroundColor: GREEN, borderColor: "#2F8F2A" },
+  buttonText: { fontFamily: "Fredoka_700Bold", fontSize: 19, color: "#FFFFFF" },
+  cancel: { alignSelf: "stretch", minHeight: 44, alignItems: "center", justifyContent: "center" },
+  cancelText: { fontFamily: "Fredoka_700Bold", fontSize: 17, color: "#6F6B7D" },
 });

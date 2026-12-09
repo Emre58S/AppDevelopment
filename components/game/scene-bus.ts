@@ -14,7 +14,7 @@ import { type Item } from "@/constants/items";
 import { type Burst } from "./effects";
 import { type BinSkinId, type TrailId } from "@/game/rewards";
 
-export type BinEventType = "hit" | "perfect" | "reject" | "peek" | "bump";
+export type BinEventType = "hit" | "perfect" | "wow" | "reject" | "peek" | "bump";
 
 /** Ergebnis eines physikalischen Wurfs (Zielwurf): in welcher Tonne er
  *  gelandet ist (oder null), ob ohne Anstoßen, und wo er liegt (Welt-x). */
