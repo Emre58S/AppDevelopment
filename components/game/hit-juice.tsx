@@ -146,7 +146,55 @@ export function HitRings({ tier, x, y, text }: { tier: HitTier; x: number; y: nu
   );
 }
 
+/** Spin-Stufe 0–3 aus dem Drall (−1…1): 1 ab ¾ Kreis, 2 ab 2 Kreisen, 3 = voll (3 Kreise). */
+export function spinStage(curve: number): 0 | 1 | 2 | 3 {
+  const c = Math.abs(curve);
+  if (c >= 0.97) return 3;
+  if (c >= 0.62) return 2;
+  return c > 0.01 ? 1 : 0;
+}
+
+const SPIN_COLOR = ["rgba(255,255,255,0.35)", "#FFF3B0", "#FFC12E", "#FF6A2E"] as const;
+
+/** Spin-Anzeiger über dem Gegenstand: drei Felder füllen sich (1, 2, 3 Kreise), Farbe weiß → gold → orange,
+ *  jede Stufe „poppt“; der Pfeil zeigt die Kurvenrichtung. */
+export function SpinMeter({ x, y, stage, dir, left }: { x: number; y: number; stage: 1 | 2 | 3; dir: 1 | -1; left: Animated.Value }) {
+  const [pop] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    pop.setValue(0);
+    Animated.spring(pop, { toValue: 1, friction: 4, tension: 260, useNativeDriver: true }).start();
+  }, [stage, pop]);
+  const scale = pop.interpolate({ inputRange: [0, 1], outputRange: [1.5, 1] });
+  return (
+    <View pointerEvents="none" style={[styles.anchor, { left: x, top: y }]}>
+      <Animated.View style={{ alignItems: "center", transform: [{ scale }] }}>
+        <Text style={[styles.spinArrow, { color: SPIN_COLOR[stage] }]}>{dir > 0 ? "↻" : "↺"}</Text>
+        <View style={styles.spinRow}>
+          {[1, 2, 3].map((n) => (
+            <View
+              key={n}
+              style={[
+                styles.spinPip,
+                { backgroundColor: n <= stage ? SPIN_COLOR[stage] : SPIN_COLOR[0], width: 22 + n * 8, borderColor: n <= stage ? "rgba(0,0,0,0.25)" : "transparent" },
+              ]}
+            />
+          ))}
+        </View>
+        {/* Timing: schrumpft, sobald man aufhört zu kreisen – dann schnell werfen */}
+        <View style={styles.spinTime}>
+          <Animated.View style={[styles.spinTimeFill, { backgroundColor: SPIN_COLOR[stage], width: left.interpolate({ inputRange: [0, 1], outputRange: [0, 76] }) }]} />
+        </View>
+      </Animated.View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  spinTime: { width: 76, height: 6, borderRadius: 3, marginTop: 6, backgroundColor: "rgba(0,0,0,0.3)", overflow: "hidden" },
+  spinTimeFill: { height: 6, borderRadius: 3 },
+  spinArrow: { fontSize: 34, fontWeight: "900", textShadowColor: "rgba(0,0,0,0.35)", textShadowRadius: 4, lineHeight: 38 },
+  spinRow: { flexDirection: "row", alignItems: "flex-end", gap: 5 },
+  spinPip: { height: 12, borderRadius: 6, borderWidth: 2 },
   anchor: { position: "absolute", width: 0, height: 0, alignItems: "center", justifyContent: "center" },
   ring: { position: "absolute", borderWidth: 6 },
   inner: { borderWidth: 5 },

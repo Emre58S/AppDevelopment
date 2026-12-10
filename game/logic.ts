@@ -200,6 +200,26 @@ function shotFrom(
   };
 }
 
+/** Wurf, dessen Landestelle der Drall um `driftX` (Welt-x) seitlich versetzt: Tonne neu bestimmen. */
+export function driftShot(shot: FreeShot, driftX: number, binXs: number[]): FreeShot {
+  const x = shot.x + driftX;
+  let best = 0;
+  binXs.forEach((bx, i) => {
+    if (Math.abs(x - bx) < Math.abs(x - binXs[best])) best = i;
+  });
+  const ox = Math.abs(x - binXs[best]);
+  const oz = Math.abs(shot.depth);
+  const inside = ox <= OPENING.halfW && oz <= OPENING.halfD;
+  const onRim = !inside && ox <= OPENING.halfW + OPENING.rim && oz <= OPENING.halfD + OPENING.rim;
+  return {
+    ...shot,
+    x,
+    binIndex: inside ? best : null,
+    rimIndex: onRim ? best : null,
+    perfect: inside && ox < 0.12 && oz < 0.12,
+  };
+}
+
 /** Wurfrichtung (Grad, 0 = gerade nach oben) eines Wischs – null, wenn er
  *  zu kurz ist oder nicht nach oben geht. */
 function swipeAngle(dx: number, dy: number): number | null {

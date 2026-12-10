@@ -7,10 +7,11 @@
 // welcher Wurf was ausgelöst hat. Kein Zufall in der Physik: gleicher Wurf,
 // gleiches Ergebnis. Beim Halten zeigt eine Vorschau die ersten ~60 % des Flugs.
 import { BACKYARD_BINS, type BinDef, getItemsForBins, STANDARD_BINS } from "@/game/bins";
-import { addSample, createSwirl, curveOf, flickSegment, MIN_FLICK, type Swirl } from "@/game/curve-throw";
+import { CURVE_STEER_REACH, addSample, createSwirl, curveOf, flickSegment, MIN_FLICK, spinBoost, type Swirl } from "@/game/curve-throw";
 import { computeLayout, shotLanding } from "@/game/layout";
 import {
   adaptiveIdeal,
+  driftShot,
   type FreeShot,
   flickShot,
   FULL_SWIPE_SHARE,
@@ -52,7 +53,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { AccessibilityInfo, Share, StyleSheet, useWindowDimensions, View } from "react-native";
+import { AccessibilityInfo, Animated, Share, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -71,8 +72,8 @@ import {
 } from "./hud";
 import { fingerPoint } from "./finger-point";
 import { BackyardHud, HitSign, ItemPill } from "./backyard-hud";
-import { type AimGrade, AimRing, HitRings, type HitTier, hitTier, MissRing } from "./hit-juice";
-import { JUICE_AIM_RING, JUICE_HIT_TIERS } from "@/game/juice";
+import { type AimGrade, AimRing, SpinMeter, spinStage, HitRings, type HitTier, hitTier, MissRing } from "./hit-juice";
+import { JUICE_AIM_RING, JUICE_HIT_TIERS, JUICE_SPIN_STEERS } from "@/game/juice";
 import { useLater } from "./round-hooks";
 import { useTips } from "./tips";
 import {
@@ -204,6 +205,22 @@ export function TrickRound({
   };
   useEffect(() => stopHold, []);
   const thrownCurve = useRef(0);
+  // Spin-Anzeiger (Stufe 0–3 + Richtung), nur bei Stufenwechsel neu gezeichnet
+  const [spin, setSpin] = useState<{ stage: 0 | 1 | 2 | 3; dir: 1 | -1 }>({ stage: 0, dir: 1 });
+  const spinStageRef = useRef(0);
+  const spinPeak = useRef(0);
+  const [spinLeft] = useState(() => new Animated.Value(1));
+  const showSpin = (curve: number) => {
+    const stage = spinStage(curve);
+    // Timing-Balken: Anteil des höchsten Dralls dieses Kreisens, der noch da ist
+    spinPeak.current = stage === 0 ? 0 : Math.max(spinPeak.current, Math.abs(curve));
+    spinLeft.setValue(spinPeak.current ? Math.abs(curve) / spinPeak.current : 0);
+    if (stage === spinStageRef.current) return;
+    const up = stage > spinStageRef.current;
+    spinStageRef.current = stage;
+    setSpin({ stage, dir: curve < 0 ? -1 : 1 });
+    if (up && stage > 1) Haptics.impactAsync(stage === 3 ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
+  };
   const sparkAt = useRef(0);
   const attemptsRef = useRef(0);
   /** Serie (Test-Level 2): Würfe, Treffer, Serie und beste Serie. */
@@ -322,7 +339,7 @@ export function TrickRound({
       land: shotLanding(layout, shot),
       strength: shot.strength,
       feel: feelOf(current),
-      free: { accept: bins.map((b) => b.category === current.category), center: shot.perfect },
+      free: { accept: bins.map((b) => b.category === current.category), center: shot.perfect && !spin?.curve },
       ...spin,
     };
     thrownCurve.current = spin?.curve ?? 0;
@@ -449,7 +466,10 @@ export function TrickRound({
   /** Zielring: wohin ginge der Wurf, wenn man jetzt losließe? (ändert den State nur bei Wechsel) */
   const updateAimRing = (s: Swirl, now: number) => {
     const fl = flickSegment(s, now);
-    const sh = -fl.vy < MIN_FLICK ? null : flickShot(fl.dx, fl.dy, fl.vy, layout.binAngles, binXs, { ideal: adaptiveIdeal(input.current.flicks) });
+    const sh0 = -fl.vy < MIN_FLICK ? null : flickShot(fl.dx, fl.dy, fl.vy, layout.binAngles, binXs, { ideal: adaptiveIdeal(input.current.flicks) });
+    // Drall versetzt die Landung: der Ring zeigt, wo er mit dem jetzigen Drall ankäme
+    const drift = JUICE_SPIN_STEERS ? spinBoost(curveOf(s, now), fl.dx, fl.dy) * CURVE_STEER_REACH : 0;
+    const sh = sh0 && drift ? driftShot(sh0, drift, binXs) : sh0;
     const bin = sh ? (sh.binIndex ?? sh.rimIndex) : null;
     // Serie: der Ring darf nicht verraten, welche Tonne richtig ist – nur wie mittig der Wurf ginge
     const right = series > 0 ? sh?.binIndex != null : sh?.binIndex === targetIdx;
@@ -564,7 +584,9 @@ export function TrickRound({
           const sw = swirl.current;
           const at = holdAt.current;
           if (!sw || !at) return;
-          setHeld(bus.current, { ...fingerPoint(layout, screenW, screenH, at.x, at.y), curve: curveOf(sw, Date.now()) });
+          const c = curveOf(sw, Date.now());
+          showSpin(c);
+          setHeld(bus.current, { ...fingerPoint(layout, screenW, screenH, at.x, at.y), curve: c });
         }, 60);
       },
       move: (x, y) => {
@@ -577,6 +599,7 @@ export function TrickRound({
         const point = fingerPoint(layout, screenW, screenH, x, y);
         holdAt.current = { x, y };
         setHeld(bus.current, { ...point, curve });
+        showSpin(curve);
         if (JUICE_AIM_RING) updateAimRing(s, now);
         if (curve && !had) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
         // Funkeln zeigt: jetzt hat er Drall
@@ -590,6 +613,7 @@ export function TrickRound({
         if (!s) return;
         swirl.current = null;
         stopHold();
+        showSpin(0);
         setHeld(bus.current, null);
         if (JUICE_AIM_RING) setAimRing((a) => (a.grade ? { bin: a.bin, grade: 0 } : a));
         const last = s.samples[s.samples.length - 1];
@@ -602,7 +626,7 @@ export function TrickRound({
         }
         // Abwurf dort, wo losgelassen wurde (nicht höher als die Bildmitte)
         const from = fingerPoint(layout, screenW, screenH, last.x, Math.max(last.y, screenH * 0.58));
-        throwShot(shot, { from, curve: curveOf(s, Date.now()) || undefined });
+        throwShot(shot, { from, curve: spinBoost(curveOf(s, Date.now()), flick.dx, flick.dy) || undefined });
       },
       begin: () => {
         if (backyard && !done.current) setLidsUp(true);
@@ -719,6 +743,9 @@ export function TrickRound({
             ) : (
               <HitSign />
             ))}
+            {backyard && !hit && spin.stage > 0 && (
+              <SpinMeter x={layout.item.screen.x} y={layout.item.screen.y - 130} stage={spin.stage as 1 | 2 | 3} dir={spin.dir} left={spinLeft} />
+            )}
             {JUICE_AIM_RING && backyard && !hit && aimRing.grade > 0 && (
               <AimRing x={layout.binTops[aimRing.bin].x} y={layout.binTops[aimRing.bin].y} grade={aimRing.grade} />
             )}

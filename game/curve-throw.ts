@@ -7,7 +7,7 @@
 /** Ab so viel Drehung (Umdrehungen) gibt es Drall. */
 const MIN_TURNS = 0.75;
 /** Ab so viel Drehung ist der Drall voll. */
-const FULL_TURNS = 1.5;
+const FULL_TURNS = 3;
 /** So lange nach dem letzten Kreisen (ms) bleibt der Drall voll … */
 const SPIN_HOLD = 300;
 /** … und so lange (ms) verfliegt er dann ganz: Wer kreist, kurz pausiert und gerade
@@ -21,6 +21,14 @@ const REST = 140;
 export const MIN_FLICK = 350;
 /** Voller Drall versetzt die Landung um so viel (Welt-Einheiten, ≈ eine Tonne). */
 export const CURVE_REACH = 1.28;
+/** Mit Bogen-Wurf (JUICE_CURVE_ARC): so weit buchtet die Bahn bei vollem Drall aus (Landung bleibt am Ziel). */
+export const CURVE_ARC_REACH = 2.6;
+/** Seitentempo beim Ankommen höchstens so viel (Einheiten/s): Kurze Flüge buchten weniger aus, sonst schießt der Ball seitlich weg. */
+export const CURVE_ARRIVE_SPEED = 3.5;
+/** Drall lenkt (JUICE_SPIN_STEERS): voller Drall versetzt die Landung um so viel (Welt-Einheiten) in Drallrichtung. */
+export const CURVE_STEER_REACH = 1.45;
+/** Nach der Ankunft verliert der Ball sein Seitentempo (pro Sekunde, exponentiell), er fällt dann fast gerade. */
+export const CURVE_AFTER_DAMP = 10;
 
 type Sample = { x: number; y: number; t: number };
 export type Swirl = { samples: Sample[]; turn: number; turnedAt: number };
@@ -74,4 +82,44 @@ export function flickSegment(swirl: Swirl, now: number): { dx: number; dy: numbe
   const dy = end.y - samples[i].y;
   const ms = Math.max(end.t - samples[i].t, 16);
   return { dx, dy, vy: now - end.t > REST ? 0 : (dy / ms) * 1000 };
+}
+
+/* ── Bogen-Wurf (JUICE_CURVE_BELL): Ausbuchtung skaliert mit der Flugzeit, läuft am Ziel aus ── */
+
+/** Ausbuchtung bei vollem Drall (Welt-Einheiten) für einen Flug von `BOW_REF_T` Sekunden. */
+const BOW_MAX = 0.8;
+const BOW_REF_T = 0.7;
+/** Kurze Flüge bekommen weniger, lange etwas mehr Bogen (Faktor-Grenzen). */
+const BOW_MIN_K = 0.4;
+const BOW_MAX_K = 1.3;
+/** Anteil „Banane“ (startet seitlich, biegt ein) gegenüber „Glocke“ (startet gerade, buchtet aus, läuft gerade aus). */
+const BOW_BANANA = 0.35;
+
+/** Größte seitliche Abweichung von der Geraden (Welt-Einheiten, mit Vorzeichen: Drall + = Ausbuchtung links). */
+export function bowSize(curve: number, flightT: number): number {
+  const k = Math.min(Math.max(flightT / BOW_REF_T, BOW_MIN_K), BOW_MAX_K);
+  return -curve * BOW_MAX * k;
+}
+
+/** Seitentempo beim Abwurf, damit der Bogen stimmt. */
+export function bowStartVx(curve: number, flightT: number): number {
+  return (bowSize(curve, flightT) * BOW_BANANA * Math.PI) / flightT;
+}
+
+/** Seitliche Beschleunigung nach `t` Sekunden Flug (0 nach der Flugzeit). */
+export function bowAccel(curve: number, flightT: number, t: number): number {
+  if (t >= flightT) return 0;
+  const B = bowSize(curve, flightT);
+  const w = (Math.PI * t) / flightT;
+  const k = Math.PI / flightT;
+  // Abweichung d(t) = B · (BANANA·sin(w) + (1−BANANA)·sin²(w)); hier die 2. Ableitung
+  return B * (-BOW_BANANA * k * k * Math.sin(w) + (1 - BOW_BANANA) * 2 * k * k * Math.cos(2 * w));
+}
+
+/** Seitlich in Drallrichtung geschnippt = mehr Drall (bis ×1,5); dagegen oder gerade = unverändert. */
+export function spinBoost(curve: number, flickDx: number, flickDy: number): number {
+  if (!curve || flickDy >= 0) return curve;
+  const tilt = flickDx / -flickDy; // + = nach rechts
+  if (Math.sign(tilt) !== Math.sign(curve)) return curve;
+  return curve * (1 + 0.5 * Math.min(Math.abs(tilt) / 0.6, 1));
 }

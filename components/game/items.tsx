@@ -11,7 +11,8 @@ import * as Haptics from "expo-haptics";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 
-import { CURVE_REACH } from "@/game/curve-throw";
+import { bowAccel, bowStartVx, CURVE_AFTER_DAMP, CURVE_ARC_REACH, CURVE_ARRIVE_SPEED, CURVE_REACH, CURVE_STEER_REACH } from "@/game/curve-throw";
+import { JUICE_CURVE_ARC, JUICE_CURVE_BELL, JUICE_PARALLEL_THROW, JUICE_SPIN_STEERS } from "@/game/juice";
 import { type Item } from "@/constants/items";
 import {
   arcFor,
@@ -735,6 +736,9 @@ export const ThrowLayer = memo(function ThrowLayer({
     s.arc = throwArc(start, s.target, spec.power ?? 1);
     // Test-Level: Abwurf am Finger statt am festen Startpunkt
     const origin = spec.from ? new THREE.Vector3(spec.from.x, spec.from.y, spec.from.z) : start;
+    // Parallel statt zur Mitte: Wer den Gegenstand seitlich zieht, wirft von dort aus in Wischrichtung
+    // (das Ziel wandert mit), statt zurück zur Mitte gelenkt zu werden
+    if (JUICE_PARALLEL_THROW && spec.from && spec.land) s.target.x += origin.x - start.x;
     s.trail.forEach((v) => v.copy(origin));
     s.head = 0;
     s.trailShown = true;
@@ -761,7 +765,18 @@ export const ThrowLayer = memo(function ThrowLayer({
       s.flightT = lobVelocity(vel, origin, s.target, spec.feel?.loft ?? 1);
       s.ball = freshBall(origin, vel, bus.current.clock, spec.feel?.drift ?? 1);
       // Drall: biegt bis zum Ziel um bis zu CURVE_REACH zur Seite ab
-      if (spec.curve) s.ball.curve = (spec.curve * 2 * CURVE_REACH) / (s.flightT * s.flightT);
+      if (spec.curve) {
+        const reach = JUICE_CURVE_ARC ? Math.min(JUICE_SPIN_STEERS ? CURVE_STEER_REACH : CURVE_ARC_REACH, CURVE_ARRIVE_SPEED * s.flightT) : CURVE_REACH;
+        const accel = (spec.curve * 2 * reach) / (s.flightT * s.flightT);
+        if (JUICE_CURVE_ARC && JUICE_CURVE_BELL) {
+          // Beschleunigung wird je Schritt aus der Flugzeit gerechnet (stepPhysics)
+          s.ball.v.x += bowStartVx(spec.curve, s.flightT);
+        } else {
+          s.ball.curve = accel;
+          // Bogen: seitlich versetzt starten, damit der Ball genau am Ziel ankommt
+          if (JUICE_CURVE_ARC && !JUICE_SPIN_STEERS) s.ball.v.x -= 0.5 * accel * s.flightT;
+        }
+      }
       s.phase = "physics";
     }
 
@@ -779,9 +794,19 @@ export const ThrowLayer = memo(function ThrowLayer({
       c.lid = bus.current.lids[k] ?? 0;
     });
     events.length = 0;
+    // Drall wirkt nur bis zum Ziel; danach fliegt er geradeaus weiter (sonst schiebt die Seitenkraft
+    // verfehlte Würfe immer schneller aus dem Bild)
+    if (JUICE_CURVE_ARC && !JUICE_CURVE_BELL && spec.curve && s.age >= s.flightT) {
+      ball.curve = 0;
+      // Seitentempo klingt ab: verfehlte Würfe fliegen nicht seitlich aus dem Bild
+      if (!ball.touched && ball.inside === null) ball.v.x *= Math.exp(-CURVE_AFTER_DAMP * delta);
+    }
     // Feste Schritte: gleiches Ergebnis wie Vorschau und Tests, egal bei welcher Bildrate
     s.acc += delta;
+    let bowT = s.age - s.acc;
     while (s.acc >= PHYSICS_STEP) {
+      if (JUICE_CURVE_ARC && JUICE_CURVE_BELL && spec.curve) ball.curve = bowAccel(spec.curve, s.flightT, bowT);
+      bowT += PHYSICS_STEP;
       stepBall(ball, PHYSICS_STEP, colliders, events, props);
       s.acc -= PHYSICS_STEP;
     }
