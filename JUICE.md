@@ -97,3 +97,84 @@ Der Zielring (`updateAimRing`) rechnet den aktuellen Drall mit (`driftShot` in `
 Rückgängig: `JUICE_SPIN_STEERS = false` (Bogen landet am Wischpunkt, Ring ohne Drall).
 
 Stand: `JUICE_SPIN_STEERS = false` (Nutzer wollte den Bogen wie vor Abschnitt 11 zurück).
+
+### 12. Bogen nach Wischlänge und -tempo (Schalter `JUICE_CURVE_SNAP`)
+`bendOf`/`bendAccel` in `game/curve-throw.ts`: Länge (220 → 520 px) macht den Bogen weiter (bis ×1,8), Tempo (1200 → 2600 px/s) lenkt früher ein (und etwas weiter, +0,5); zusammen höchstens ×2,3.
+Randschutz: die Ausbuchtung bleibt höchstens 0,5 neben den äußeren Tonnen. Landung bleibt am Wischpunkt; kurze, ruhige Würfe wie zuvor.
+`JUICE_CURVE_DEBUG` blendet Tempo/Länge jedes Drall-Wurfs ein (nur zum Einstellen, vor Release aus).
+Rückgängig: `JUICE_CURVE_SNAP = false`.
+
+### 13. Gegendrall biegt sauber ab (Schalter `JUICE_CURVE_HOOK`)
+Zur einen Seite gewischt, zur anderen gedreht: Der Ball fliegt in Wischrichtung los und biegt gleichmäßig in Drehrichtung ab; die Landung wird bis 90 % der seitlichen Zielweite zurückgeholt (höchstens 2,2; mehr Kreise = mehr; ruhig 75 %, schnell+lang 100 % davon).
+Vorher wurde dieser Fall dreifach gebremst (kein Zusatz-Drall, Randschutz, nur bei kräftigen Würfen). Drall zur Wischseite, gerader Wisch und Würfe ohne Drall: unverändert. Zielring rechnet es mit.
+Rückgängig: `JUICE_CURVE_HOOK = false`.
+
+### 14. Einheitlicher Drall (`JUICE_SPIN_STEERS = true`, aktueller Stand)
+Wisch = Abwurfrichtung, Drall = immer gleiche Seitenkraft (voller Drall versetzt die Landung um 1,45), unabhängig von Wischrichtung, -länge und -tempo; kein Zusatz-Drall (`spinBoost`) in diesem Modus.
+Abschnitte 12 und 13 (Bogen nach Länge/Tempo, Gegendrall) sind damit außer Kraft, solange der Schalter an ist. Folge: Wer gerade auf die Tonne wischt und dreht, dreht daran vorbei.
+Rückgängig: `JUICE_SPIN_STEERS = false` (Stand von Abschnitt 13).
+
+### 15. Wumms beim Abwurf (Schalter `JUICE_THROW_FX`, nur Hinterhof)
+Staubwölkchen am Abwurfpunkt, kurzer Kamera-Ruck, kräftigere Vibration, der Gegenstand streckt sich kurz, die Spur ist dicker.
+Mit Drall wird alles stärker: Stufe 1–2 goldene Spur, Stufe 3 Feuerspur. Flugbahn und Treffer unverändert; „weniger Bewegung“ lässt Staub, Ruck und Strecken weg.
+Rückgängig: `JUICE_THROW_FX = false`.
+
+### 16. Knackiger (Schalter `JUICE_CRISP`, nur Hinterhof)
+Anfassen: kurzes Aufpoppen + Vibration. Rand-Treffer: 40 ms Stopp, Ruck, Funken an der Kontaktstelle. Fehlwurf: wird gemeldet, sobald der Ball
+fallend unter der Tonnenkante ist; nächster Gegenstand nach 150 ms statt 350 ms, der alte rollt nebenbei aus.
+Rückgängig: `JUICE_CRISP = false`.
+
+### 17. Gutmütiger Hinterrand (Schalter `JUICE_SOFT_RIM`, nur Hinterhof)
+Treffer am Rand unter dem Deckel (und ganz unten am Deckel) bekommen einen kleinen Hopser in die Öffnung (`catchBack` in `game/physics.ts`,
+nur wenn `ball.softRim`). Probe am Innenrand: vorher 12/57 drin, jetzt 57/57. Test: `game/__tests__/soft-rim.test.ts`. Alle anderen Level unverändert.
+Rückgängig: `JUICE_SOFT_RIM = false`.
+
+### 18. Belohnungen-Seite neu (`app/belohnungen.tsx`)
+Wiese + Holzschild, Fortschritts-Chips, Vorschau (gewählte Spur fliegt in die Tonne), Spuren und Sticker als schwebende Kugeln.
+Gesperrte zeigen Zeichen + Zahl (★, Lv, 🥇, 🎁); Antippen erklärt, was fehlt. Gilt auch für den Reiter im Regal.
+Rückgängig: `git checkout app/belohnungen.tsx`.
+
+### 19. Weiter knackiger (`JUICE_CRISP`)
+Treffer-Feier wegtippen (ab 250 ms); Tonne „schluckt“ (kurz zusammengedrückt, Deckel klappt zu, neues Ereignis `gulp`);
+in der Serie klingt jeder Treffer in Folge einen Halbton höher (bis +7).
+Rückgängig: `JUICE_CRISP = false`.
+
+### 20. Tagesmissionen neu mit 3D-Truhe (`components/areas/today-panel.tsx`, `components/ui/chest-3d.tsx`)
+Wiese, violette Truhen-Bühne mit drei Edelsteinen, Missions-Karten fliegen ein, Balken füllen sich, Stempel knallt auf Fertiges.
+Öffnen-Fenster (`chest-opening.tsx`) nutzt dieselbe 3D-Truhe (rütteln, Deckel springt auf, Münzen, Strahlen, Funken).
+Rückgängig: `git checkout components/areas/today-panel.tsx components/ui/chest-opening.tsx`.
+
+17b. Fangbereich am Deckel vergrößert (untere Hälfte, volle Deckelbreite): Probe mit echten Spielpositionen, alle Treffer hinten gehen rein.
+
+### 21. Aufgeräumt: eigene Seiten, Icons statt Emojis
+Tagesmissionen (`app/missionen.tsx`) und Belohnungen öffnen ohne die Reiter der Sammlung (`components/ui/plaque-page.tsx`).
+Icons aus MaterialCommunityIcons, ruhigere Karten mit weichem Schatten. Wege: Startschirm-Mission, Pfad-Leiste, Sterne oben.
+
+### 22. Juice in allen Modi (`JUICE_ALL`)
+Abwurf-Staub und Ruck, dickere Spur, Funken beim Rand-Treffer, die Tonne schluckt jeden Treffer und streckt sich
+einem nahen Wurf entgegen (Deckel weiter auf nur ohne Zielwurf/Trickwurf – dort lenkt der Deckel den Ball).
+Nicht übernommen: frühes Melden von Fehlwürfen (Trampolin-Level) und der gutmütige Hinterrand.
+
+### 23. Punkte fliegen nach oben (`JUICE_FLY_POINTS`)
+„+20“ hüpft aus der Tonne und fliegt in die Punkte-Anzeige; der Zähler zählt erst beim Ankommen.
+
+### 24. Material-Treffer
+Metall sprüht Funken (neuer Stil `sparks`); die Trick-Level zeigen jetzt auch die Material-Effekte.
+
+### 25. Großer Moment (`JUICE_BIG_MOMENT`)
+Kurze Zeitlupe mit Kamera-Zoom: letzter Wurf der Runde/Serie, Boss geschafft, Trick-Level ohne Berührung bzw. mit Kurve oder Bande, „Krass“.
+
+### 26. Werfen wie im Testlevel in der Hauptrunde (`GRAB_EVERYWHERE`)
+Üben, Gegen die Zeit, Ohne Fehler, Tagesaufgabe und alle Pfad-Stationen: Hinterhof, Greifen und Schnippen mit Drall,
+Zielring, Deckel erst beim Anfassen, ein Wurf zur Zeit (`components/game/grab-throw.tsx`). Daneben zählt nicht, derselbe
+Gegenstand kommt wieder. Antippen einer Tonne wirft nicht mehr (VoiceOver-Aktivieren schon).
+Noch alt: Sprint, Duell, Ghost, Parcours, Trick-Level 1 bis n.
+
+### 27. Pfad: ohne negative Meldungen, nächster Gegenstand früher, sanftere Töne
+Daneben: keine Meldung (Abpraller von einer Tonne: dieselbe Einblendung, ohne Wertung). Falsche Tonne: nur kurz der Name über der richtigen (`components/game/bin-hint.tsx`).
+Nächster Gegenstand 300 ms nach dem Abwurf; ein verfehlter kommt danach noch einmal.
+Beim Laden: Gegenstand erst mit fertigem Modell, Szene erst nach 24 Bildern aufgedeckt, Namensschild gleichzeitig.
+
+### 28. Pfad (Test): Sternen-Leiste, Stern-Moment, Ziel-Klick
+`components/game/star-meter.tsx`. Neuer Stern: springt auf, Konfetti aus den Tonnen, Ton, Vibration.
+Zielring wird golden: kurzer Klick. Aus: `JUICE_PATH = false` (game/juice.ts).

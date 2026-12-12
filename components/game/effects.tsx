@@ -27,10 +27,10 @@ export type Burst = {
   style?: BurstStyle;
 };
 
-export type BurstStyle = "confetti" | "splash" | "shards" | "flutter";
+export type BurstStyle = "confetti" | "splash" | "shards" | "flutter" | "sparks";
 
 const LIFETIME = 1.3;
-const SLOTS = 6;
+const SLOTS = 8;
 const MAX_PARTS = 32;
 const BOX_GEO = new THREE.BoxGeometry(1, 1, 1);
 const RING_GEO = new THREE.RingGeometry(0.42, 0.5, 40);
@@ -153,7 +153,9 @@ export const BurstLayer = memo(function BurstLayer({
         const a = Math.random() * Math.PI * 2;
         // Spritzer flach und breit, Scherben schnell, Papier sanft
         const up =
-          style === "splash"
+          style === "sparks"
+            ? 1.6 + Math.random() * 2.2
+            : style === "splash"
             ? 1.2 + Math.random() * 1.2
             : style === "shards"
               ? 2.8 + Math.random() * 2.4
@@ -161,7 +163,9 @@ export const BurstLayer = memo(function BurstLayer({
                 ? 1.6 + Math.random() * 1.4
                 : 2.2 + Math.random() * 2.2;
         const out =
-          style === "splash"
+          style === "sparks"
+            ? 2 + Math.random() * 2.2
+            : style === "splash"
             ? 1.2 + Math.random() * 1.6
             : style === "shards"
               ? 1 + Math.random() * 1.8
@@ -220,7 +224,7 @@ export const BurstLayer = memo(function BurstLayer({
       const shrink = life > 0.7 ? 1 - (life - 0.7) / 0.3 : 1;
       const style = s.style;
       // Papier: wenig Schwerkraft, viel Luftwiderstand; Spritzer fallen schwer
-      const gravity = style === "flutter" ? 3 : style === "splash" ? 9.5 : style === "shards" ? 8 : 7.5;
+      const gravity = style === "sparks" ? 11 : style === "flutter" ? 3 : style === "splash" ? 9.5 : style === "shards" ? 8 : 7.5;
       const drag = style === "flutter" ? 3 : 1.2;
       for (let k = 0; k < s.count; k++) {
         const pt = s.parts[k];
@@ -237,7 +241,9 @@ export const BurstLayer = memo(function BurstLayer({
         pt.r.y += pt.spin * 0.7 * delta;
         q.setFromEuler(pt.r);
         // Form: Tropfen-Scheibe, schmale Scherbe, dünnes Blatt oder Konfetti
-        if (style === "splash") sv.set(pt.s, pt.s * 0.35, pt.s);
+        // Funken: dünne, lange Striche (Metall)
+        if (style === "sparks") sv.set(pt.s * 0.22, pt.s * 2.2, pt.s * 0.22);
+        else if (style === "splash") sv.set(pt.s, pt.s * 0.35, pt.s);
         else if (style === "shards") sv.set(pt.s * 0.5, pt.s * 1.4, pt.s * 0.2);
         else if (style === "flutter") sv.set(pt.s, pt.s * 0.75, pt.s * 0.05);
         else sv.set(pt.s, pt.s * 0.6, pt.s * 0.15);

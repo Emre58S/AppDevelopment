@@ -11,8 +11,8 @@ import * as Haptics from "expo-haptics";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 
-import { bowAccel, bowStartVx, CURVE_AFTER_DAMP, CURVE_ARC_REACH, CURVE_ARRIVE_SPEED, CURVE_REACH, CURVE_STEER_REACH } from "@/game/curve-throw";
-import { JUICE_CURVE_ARC, JUICE_CURVE_BELL, JUICE_PARALLEL_THROW, JUICE_SPIN_STEERS } from "@/game/juice";
+import { bendAccel, bendOf, hookAccel, hookOf, powerOf, bowAccel, bowStartVx, CURVE_AFTER_DAMP, CURVE_ARC_REACH, CURVE_ARRIVE_SPEED, CURVE_REACH, CURVE_STEER_REACH } from "@/game/curve-throw";
+import { JUICE_CRISP, JUICE_CURVE_ARC, JUICE_CURVE_BELL, JUICE_CURVE_HOOK, JUICE_CURVE_SNAP, JUICE_PARALLEL_THROW, JUICE_SPIN_STEERS } from "@/game/juice";
 import { type Item } from "@/constants/items";
 import {
   arcFor,
@@ -43,7 +43,9 @@ import {
   easeOutBack,
   flightPoint,
   type FxRef,
+  hitStop,
   setLook,
+  shake,
   trackFlying,
 } from "./fx";
 import { cloneModel, hasModel } from "./model-cache";
@@ -88,6 +90,7 @@ export const PreviewItem = memo(function PreviewItem({
   const lean = useRef(0);
   const pull = useRef(0);
   const spin = useRef(0);
+  const grabbed = useRef(0);
 
   useFrame((state, rawDelta) => {
     const g = ref.current;
@@ -103,10 +106,14 @@ export const PreviewItem = memo(function PreviewItem({
       cur.item = item;
       cur.real = !!item && hasModel(item.name);
     }
-    g.visible = !!item;
-    if (!item) return;
+    if (!item) {
+      g.visible = false;
+      return;
+    }
     const delta = Math.min(rawDelta, 0.05);
     age.current += delta;
+    // Erst zeigen, wenn das richtige Modell fertig ist – kein graues Knäuel (nur zur Not nach 2 s)
+    g.visible = cur.real || age.current > 2;
     const t = state.clock.elapsedTime;
     const calm = fx.current.calm;
     const aimIndex = bus.current.aim;
@@ -124,6 +131,7 @@ export const PreviewItem = memo(function PreviewItem({
     const held = bus.current.held;
     // Losgelassen: Dreh-Winkel vergessen – der nächste Gegenstand liegt wieder gerade in der Hand
     if (!held) spin.current = 0;
+    if (!held) grabbed.current = 0;
     if (held) {
       if (Math.abs(held.curve) > 0.01) spin.current += held.curve * delta * 16;
       else {
@@ -131,7 +139,10 @@ export const PreviewItem = memo(function PreviewItem({
         const home = Math.round(spin.current / (Math.PI * 2)) * Math.PI * 2;
         spin.current = THREE.MathUtils.damp(spin.current, home, 9, delta);
       }
-      g.scale.setScalar(scale * 1.06);
+      // Anfassen: kurz aufpoppen
+      grabbed.current += delta;
+      const poke = JUICE_CRISP && !calm ? Math.max(0, 1 - grabbed.current / 0.16) : 0;
+      g.scale.setScalar(scale * (1.06 + 0.2 * poke));
       g.position.x = THREE.MathUtils.damp(g.position.x, held.x, 30, delta);
       g.position.y = THREE.MathUtils.damp(g.position.y, held.y, 30, delta);
       g.position.z = THREE.MathUtils.damp(g.position.z, held.z, 30, delta);
@@ -566,6 +577,10 @@ type Slot = {
   /** Noch nicht gerechnete Zeit (feste Physik-Schritte). */
   acc: number;
   flightT: number;
+  /** Bogen des laufenden Wurfs (JUICE_CURVE_SNAP). */
+  bend: { size: number; early: number } | null;
+  /** Haken des laufenden Wurfs (seitlicher Versatz der Landung). */
+  hook: number;
 };
 
 function createSlot(): Slot {
@@ -591,6 +606,8 @@ function createSlot(): Slot {
     age: 0,
     acc: 0,
     flightT: 1,
+    bend: null,
+    hook: 0,
   };
 }
 
@@ -758,12 +775,15 @@ export const ThrowLayer = memo(function ThrowLayer({
     s.age = 0;
     s.acc = 0;
     s.flightT = FLIGHT_TIME;
+    s.bend = null;
+    s.hook = 0;
     if (spec.free) {
       // Zielwurf/Trickwürfe: echter Wurf ab dem Loslassen – genau die Bahn der
       // Vorschau, dieselbe Rechnung wie in den Tests (game/physics.ts)
       // Gewicht: schwer = flacher, leicht = höher und windanfällig
       s.flightT = lobVelocity(vel, origin, s.target, spec.feel?.loft ?? 1);
       s.ball = freshBall(origin, vel, bus.current.clock, spec.feel?.drift ?? 1);
+      s.ball.softRim = spec.softRim;
       // Drall: biegt bis zum Ziel um bis zu CURVE_REACH zur Seite ab
       if (spec.curve) {
         const reach = JUICE_CURVE_ARC ? Math.min(JUICE_SPIN_STEERS ? CURVE_STEER_REACH : CURVE_ARC_REACH, CURVE_ARRIVE_SPEED * s.flightT) : CURVE_REACH;
@@ -774,10 +794,37 @@ export const ThrowLayer = memo(function ThrowLayer({
         } else {
           s.ball.curve = accel;
           // Bogen: seitlich versetzt starten, damit der Ball genau am Ziel ankommt
-          if (JUICE_CURVE_ARC && !JUICE_SPIN_STEERS) s.ball.v.x -= 0.5 * accel * s.flightT;
+          if (JUICE_CURVE_ARC && !JUICE_SPIN_STEERS) {
+            if (JUICE_CURVE_SNAP) {
+              // Randschutz: Die Ausbuchtung (Gegenseite der Kurve) bleibt knapp neben den äußeren Tonnen
+              const side = -Math.sign(spec.curve);
+              const power = JUICE_CURVE_HOOK ? powerOf(spec.snap ?? 0, spec.long ?? 0) : 0;
+              const edge = Math.max(...openings.map((o) => Math.abs(o.x - start.x))) + 0.5 + 0.4 * power;
+              const chordX = origin.x + (s.target.x - origin.x) * 0.4 - start.x;
+              s.bend = bendOf(spec.curve, s.flightT, spec.snap ?? 0, spec.long ?? 0, Math.max(edge - side * chordX, 0.25));
+              // Kräftige Würfe holen auch weiter aus (drumherum)
+              s.bend.size *= 1 + 0.35 * power;
+              if (JUICE_CURVE_HOOK) {
+                const aimX = s.target.x - origin.x;
+                s.hook = hookOf(spec.curve, spec.snap ?? 0, spec.long ?? 0, aimX);
+                // Gegendrall: erst in Wischrichtung los, dann sichtbar abbiegen – ohne Gegen-Ausholen
+                // (fließend: bei geradem Wisch bleibt der Bogen wie sonst)
+                if (s.hook) s.bend.size *= Math.max(1 - Math.abs(aimX) / 0.5, 0);
+              }
+              s.ball.v.x -= s.bend.size / s.flightT;
+            } else {
+              s.ball.v.x -= 0.5 * accel * s.flightT;
+            }
+          }
         }
       }
       s.phase = "physics";
+    }
+
+    // Abwurf: kleines Staubwölkchen und ein Ruck (der Hinterhof macht das selbst, mit Drall-Farben)
+    if (spec.juice && !spec.from && !fx.current.calm) {
+      queueBurst(bus.current, { id: spec.id * 1000 + 60, x: origin.x, y: origin.y - 0.15, z: origin.z, colors: ["#FFFFFF", "#E8E0CF"], count: 6, power: 0.35, ring: false });
+      shake(fx.current, 0.006);
     }
 
     trackFlying(fx.current, 1);
@@ -806,6 +853,7 @@ export const ThrowLayer = memo(function ThrowLayer({
     let bowT = s.age - s.acc;
     while (s.acc >= PHYSICS_STEP) {
       if (JUICE_CURVE_ARC && JUICE_CURVE_BELL && spec.curve) ball.curve = bowAccel(spec.curve, s.flightT, bowT);
+      else if (s.bend) ball.curve = bendAccel(s.bend, s.flightT, bowT) + hookAccel(s.hook, s.flightT, bowT);
       bowT += PHYSICS_STEP;
       stepBall(ball, PHYSICS_STEP, colliders, events, props);
       s.acc -= PHYSICS_STEP;
@@ -813,9 +861,10 @@ export const ThrowLayer = memo(function ThrowLayer({
 
     g.position.copy(ball.p);
     if (s.age < s.flightT) setLook(fx.current, ball.p);
-    g.scale.setScalar(
-      THREE.MathUtils.lerp(startScale, endScale, Math.min((s.age / s.flightT) * 1.4, 1)),
-    );
+    const size = THREE.MathUtils.lerp(startScale, endScale, Math.min((s.age / s.flightT) * 1.4, 1));
+    // Abwurf-Wumms: kurz in die Länge gezogen, dann zurück (nur Optik)
+    const kick = spec.juice && !fx.current.calm ? Math.max(0, 1 - s.age / 0.2) : 0;
+    g.scale.set(size * (1 - 0.18 * kick), size * (1 + 0.38 * kick), size * (1 - 0.18 * kick));
     // Drehen passend zur Bewegung (rollt am Boden in Laufrichtung)
     g.rotation.x += (ball.v.z * 2.5 + 2) * delta;
     if (spec.curve) g.rotation.y -= spec.curve * 18 * delta;
@@ -846,6 +895,12 @@ export const ThrowLayer = memo(function ThrowLayer({
         continue;
       }
       if (e.type === "bounce") {
+        // Rand-Treffer knackig: Mini-Stopp, Ruck und Funken genau an der Kontaktstelle
+        if ((spec.crisp || spec.juice) && e.part === "rim" && e.speed > 1.5 && !fx.current.calm) {
+          hitStop(fx.current, 40);
+          shake(fx.current, 0.014);
+          queueBurst(bus.current, { id: spec.id * 1000 + 40, x: ball.p.x, y: ball.p.y, z: ball.p.z, colors: ["#FFFFFF", "#FFD54A"], count: 8, power: 0.5, ring: false });
+        }
         if (e.speed > 1.2) {
           // Klang je Bauteil, Tonhöhe und Lautstärke nach Wucht
           const loud = Math.min(e.speed / 6, 0.9);
@@ -898,6 +953,15 @@ export const ThrowLayer = memo(function ThrowLayer({
       ball.p.y = BIN_SHAPE.top + 0.25;
       ball.v.set(0, 3.8, 1.4);
       break;
+    }
+
+    // Sicher daneben (fällt schon unterhalb der Tonnenkante, außerhalb): gleich melden, der Ball rollt
+    // nebenbei aus und der nächste Gegenstand kommt sofort
+    if (spec.crisp && !s.landed && ball.inside === null && ball.v.y < 0 && ball.p.y < BIN_SHAPE.top - 0.35) {
+      s.landed = true;
+      landThrow(bus.current, spec, { bin: null, clean: false, x: ball.p.x, near: ball.touched, props: s.touched.slice() });
+      markerAt.current.set(s.target.x, 0.03, s.target.z);
+      markerAge.current = 0;
     }
 
     // Daneben: beim ersten Bodenkontakt sofort auflösen („puff“) – kein
@@ -1065,7 +1129,8 @@ export const ThrowLayer = memo(function ThrowLayer({
       const big = s.style === "fire" || s.style === "glow" || s.style === "komet";
       for (let k = 0; k < TRAIL; k++) {
         const idx = (s.head + k) % TRAIL;
-        sv.setScalar(0.03 + (k / TRAIL) * (big ? 0.09 : 0.06));
+        const wide = s.spec.juice ? (big ? 0.15 : 0.085) : big ? 0.09 : 0.06;
+        sv.setScalar(0.03 + (k / TRAIL) * wide);
         m.compose(s.trail[idx], q, sv);
         mesh.setMatrixAt(k, m);
         mesh.setColorAt(k, trailColor(tint, s.style, k / TRAIL, fx.current.calm ? 0 : now, k));

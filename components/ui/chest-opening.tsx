@@ -4,25 +4,21 @@
 // der Deckel klappt auf, Licht und Funken springen heraus, dann zeigt eine Karte den Gewinn.
 // „Weniger Bewegung“: keine Schüttel- und Funken-Bewegung, nur Aufklappen und Karte.
 
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Modal, Pressable, StyleSheet, View } from "react-native";
 
 import { AppText } from "@/components/ui/app-text";
+import { Chest3D } from "@/components/ui/chest-3d";
 import { press, tapHaptic } from "@/components/ui/press";
 import { Radius, Spacing } from "@/constants/theme";
 import { type TrailReward } from "@/game/rewards";
-import { useAppSettings, useAppTheme, useI18n } from "@/providers/app-settings";
+import { useAppSettings, useI18n } from "@/providers/app-settings";
 import { sfx } from "@/utils/sfx";
 
 type Result = { reward: TrailReward | null; xp: number; levelUp: number | null };
 
-const W = 150;
-const LID_H = 58;
-const BODY_H = 62;
-const WOOD = "#9A5B2B";
-const WOOD_DARK = "#6E3F1B";
-const GOLD = "#F2B632";
-const SPARKS = 8;
+const STAGE = "#43307A";
 
 export function ChestOpening({
   visible,
@@ -41,7 +37,6 @@ export function ChestOpening({
   onChoose: () => void;
 }) {
   const { t } = useI18n();
-  const { colors } = useAppTheme();
   const { reduceMotion } = useAppSettings();
   const [shake] = useState(() => new Animated.Value(0));
   const [lid] = useState(() => new Animated.Value(0));
@@ -115,73 +110,37 @@ export function ChestOpening({
     }
   }, [visible]);
 
-  const rotate = shake.interpolate({ inputRange: [-1, 1], outputRange: ["-7deg", "7deg"] });
-  const grow = shake.interpolate({ inputRange: [-1, 0, 1], outputRange: [1.05, 1, 1.05] });
-  // Deckel klappt um die hintere Kante nach oben: Drehpunkt unten links
-  const lidRotate = lid.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "-62deg"] });
   const glowScale = burst.interpolate({ inputRange: [0, 1], outputRange: [0.3, 2.6] });
   const glowOpacity = burst.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 0.9, 0.25] });
-  const sparks = Array.from({ length: SPARKS }, (_, i) => {
-    const a = (i / SPARKS) * Math.PI * 2;
-    const r = 80 + (i % 2) * 36;
-    return {
-      key: i,
-      tx: burst.interpolate({ inputRange: [0, 1], outputRange: [0, Math.cos(a) * r] }),
-      ty: burst.interpolate({ inputRange: [0, 1], outputRange: [0, Math.sin(a) * r - 20] }),
-      opacity: burst.interpolate({ inputRange: [0, 0.15, 0.8, 1], outputRange: [0, 1, 1, 0] }),
-    };
-  });
-  const lidPivot = [{ translateX: -W / 2 }, { translateY: LID_H / 2 }, { rotate: lidRotate }, { translateX: W / 2 }, { translateY: -LID_H / 2 }];
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={phase === "done" ? onClose : undefined}>
       <View style={styles.backdrop}>
         <View style={styles.stage}>
-          {/* Licht hinter der Truhe */}
+          {/* Lichtschein rund um die Bühne, darin die 3D-Truhe */}
           <Animated.View style={[styles.glow, { opacity: glowOpacity, transform: [{ scale: glowScale }] }]} />
-          {sparks.map((s) => (
-            <Animated.Text
-              key={s.key}
-              accessibilityElementsHidden
-              importantForAccessibility="no"
-              style={[styles.spark, { opacity: s.opacity, transform: [{ translateX: s.tx }, { translateY: s.ty }] }]}
-            >
-              ✨
-            </Animated.Text>
-          ))}
-          <Animated.View style={{ width: W, height: LID_H + BODY_H, transform: [{ rotate }, { scale: grow }] }}>
-            {/* Körper */}
-            <View style={[styles.body, { top: LID_H }]}>
-              <View style={[styles.band, { left: 26 }]} />
-              <View style={[styles.band, { right: 26 }]} />
-            </View>
-            {/* Deckel */}
-            <Animated.View style={[styles.lid, { transform: lidPivot }]}>
-              <View style={[styles.band, { left: 26 }]} />
-              <View style={[styles.band, { right: 26 }]} />
-            </Animated.View>
-            {/* Schloss: verschwindet beim Öffnen */}
-            <Animated.View style={[styles.lock, { opacity: lid.interpolate({ inputRange: [0, 0.3], outputRange: [1, 0] }) }]} />
-          </Animated.View>
+          <View style={styles.frame}>
+            {visible && <Chest3D mood={phase === "shake" || !result ? "shake" : "open"} calm={reduceMotion} width={260} height={260} background={STAGE} />}
+          </View>
         </View>
 
         <Animated.View
           pointerEvents={phase === "done" ? "auto" : "none"}
           style={[
             styles.card,
-            { backgroundColor: colors.surface, opacity: card, transform: [{ scale: card.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] },
+            { opacity: card, transform: [{ scale: card.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] },
           ]}
           accessibilityLiveRegion="polite"
         >
           {result && (
             <>
-              <AppText style={styles.big}>{result.reward ? "🎉" : "⭐"}</AppText>
-              <AppText variant="title" center>
+              <MaterialCommunityIcons name={result.reward ? "party-popper" : "star-circle"} size={48} color="#F0A91E" />
+              <AppText variant="title" center color="#33303F">
                 {result.reward ? t("reward.new", { name: t(result.reward.name) }) : t("chest.xp", { xp: result.xp })}
               </AppText>
               {result.levelUp !== null && (
-                <AppText variant="label" tone="textSecondary" center>
-                  ⬆ {t("game.levelUp", { level: result.levelUp })}
+                <AppText variant="label" color="#6B6477" center>
+                  {t("game.levelUp", { level: result.levelUp })}
                 </AppText>
               )}
               {result.reward && (
@@ -192,9 +151,9 @@ export function ChestOpening({
                     tapHaptic();
                     onChoose();
                   }}
-                  style={({ pressed }) => [styles.choose, { borderColor: colors.primary }, pressed && press.pressed]}
+                  style={({ pressed }) => [styles.choose, pressed && press.pressed]}
                 >
-                  <AppText variant="label" color={colors.primary}>
+                  <AppText variant="label" color="#FFFFFF">
                     {t("chest.choose")} ›
                   </AppText>
                 </Pressable>
@@ -223,49 +182,10 @@ export function ChestOpening({
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: "rgba(10,14,24,0.88)", alignItems: "center", justifyContent: "center", padding: Spacing.lg, gap: Spacing.lg },
-  stage: { width: 260, height: 220, alignItems: "center", justifyContent: "center" },
+  stage: { width: 268, height: 268, alignItems: "center", justifyContent: "center" },
   glow: { position: "absolute", width: 160, height: 160, borderRadius: 80, backgroundColor: "#FFD966" },
-  spark: { position: "absolute", fontSize: 22 },
-  body: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    height: BODY_H,
-    backgroundColor: WOOD,
-    borderWidth: 3,
-    borderTopWidth: 0,
-    borderColor: WOOD_DARK,
-    borderBottomLeftRadius: 10,
-    borderBottomRightRadius: 10,
-    overflow: "hidden",
-  },
-  lid: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    width: W,
-    height: LID_H,
-    backgroundColor: WOOD,
-    borderWidth: 3,
-    borderColor: WOOD_DARK,
-    borderTopLeftRadius: W / 2,
-    borderTopRightRadius: W / 2,
-    overflow: "hidden",
-  },
-  band: { position: "absolute", top: 0, bottom: 0, width: 14, backgroundColor: GOLD },
-  lock: {
-    position: "absolute",
-    top: LID_H - 12,
-    left: W / 2 - 15,
-    width: 30,
-    height: 32,
-    borderRadius: 6,
-    backgroundColor: GOLD,
-    borderWidth: 3,
-    borderColor: WOOD_DARK,
-  },
-  card: { width: "100%", maxWidth: 340, borderRadius: Radius.lg, padding: Spacing.lg, alignItems: "center", gap: Spacing.sm },
-  big: { fontSize: 44, lineHeight: 54 },
-  choose: { borderWidth: 2, borderRadius: Radius.pill, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, minHeight: 44, justifyContent: "center" },
-  close: { backgroundColor: "#F5B800", borderRadius: Radius.pill, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm + 2, minHeight: 44, justifyContent: "center", marginTop: Spacing.xs },
+  frame: { width: 268, height: 268, borderRadius: 36, borderWidth: 4, borderColor: "#FFFFFF", backgroundColor: STAGE, overflow: "hidden" },
+  card: { width: "100%", maxWidth: 340, borderRadius: 28, padding: Spacing.lg, alignItems: "center", gap: Spacing.sm, backgroundColor: "#FFF8E6", borderBottomWidth: 7, borderColor: "#CFBB8C" },
+  choose: { backgroundColor: "#3FB45A", borderBottomWidth: 5, borderColor: "#2F8F2A", borderRadius: Radius.pill, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, minHeight: 44, justifyContent: "center" },
+  close: { borderBottomWidth: 5, borderColor: "#C98A00", backgroundColor: "#FFC83A", borderRadius: Radius.pill, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm + 2, minHeight: 44, justifyContent: "center", marginTop: Spacing.xs },
 });

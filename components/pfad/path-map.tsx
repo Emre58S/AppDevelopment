@@ -1,29 +1,33 @@
-// Datei: components/pfad/path-map.tsx — der Lernpfad als ein durchgehendes Bild
+// Datei: components/pfad/path-map.tsx — der Lernpfad als Gipfel-Karte
 //
-// Vier Welt-Bilder (assets/pfad) liegen ohne Naht übereinander (Welt 4 oben, Welt 1 unten, siehe
-// game/path-layout.ts). Schilder und Steine sind im Bild gezeichnet. Angetippt wird nur der Stein:
-// Maus drüber oder Finger drauf → heller Rand, das Schild daneben wippt. Darüber liegen nur kleine
-// Zeichen: Schloss (gesperrt), Sterne, „Los!“ an der aktuellen Station.
+// Sechs gezeichnete Bilder, eines je Welt (game/path-layout.ts): jedes dritte Stück Stein ist ein Level, 1 unten bis 40 am Schloss.
+// Darüber liegen je Stein eine Nummer (gesperrt: dunkel mit Schloss), Sterne, Krone beim Boss und
+// „Los!“ an der aktuellen Station. Die Welt steht im Schild oben (app/kampagne.tsx).
 
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Animated, Easing, Pressable, StyleSheet, View } from "react-native";
 
-import { STONES as STONE_IMAGES } from "@/components/pfad/stone-images";
 import { AppText } from "@/components/ui/app-text";
 import { tapHaptic } from "@/components/ui/press";
 import { type CampaignStars, isUnlocked, type Station, STATIONS, type World, WORLDS } from "@/game/campaign";
-import { BAKED_SIGNS, PATH_BOXES, PATH_HEIGHT, PATH_WIDTH, pathPoint, stonePoint } from "@/game/path-layout";
-import { useAppSettings, useI18n } from "@/providers/app-settings";
+import { PATH_HEIGHT, PATH_WIDTH, type Stone, STONES, TILE_HEIGHTS, WORLD_TOPS } from "@/game/path-layout";
 import type { TranslationKey } from "@/i18n";
+import { useAppSettings, useI18n } from "@/providers/app-settings";
 import { sfx } from "@/utils/sfx";
 
-const IMAGES: Record<number, number> = {
-  1: require("@/assets/pfad/welt1.jpg"),
-  2: require("@/assets/pfad/welt2.jpg"),
-  3: require("@/assets/pfad/welt3.jpg"),
-  4: require("@/assets/pfad/welt4.jpg"),
-};
+/** Die Karte: je Welt ein Bild, von oben (Welt 6) nach unten (Welt 1), siehe game/path-layout.ts. */
+const TILES: number[] = [
+  require("@/assets/pfad/karte-1.jpg"),
+  require("@/assets/pfad/karte-2.jpg"),
+  require("@/assets/pfad/karte-3.jpg"),
+  require("@/assets/pfad/karte-4.jpg"),
+  require("@/assets/pfad/karte-5.jpg"),
+  require("@/assets/pfad/karte-6.jpg"),
+  require("@/assets/pfad/karte-7.jpg"),
+  require("@/assets/pfad/karte-8.jpg"),
+];
 
 /** Schlüssel des Namens der Station (nur für Vorleser): Schwierigkeit bzw. Spielart. */
 function labelKey(world: World, station: Station, index: number): TranslationKey {
@@ -34,18 +38,19 @@ function labelKey(world: World, station: Station, index: number): TranslationKey
   return `path.${station.upTo}` as TranslationKey;
 }
 
-/** Nummer einer Station im ganzen Pfad (1…40), wie auf den Schildern. */
+/** Nummer einer Station im ganzen Pfad (1…40), wie auf den Steinen. */
 export function stationNumber(id: string): number {
   return STATIONS.findIndex((s) => s.id === id) + 1;
 }
 
 /** Höhe einer Station im Pfad (Bildpunkte) – zum Hinscrollen. */
 export function stationY(id: string): number | undefined {
-  for (const world of WORLDS) {
-    const i = world.stations.findIndex((s) => s.id === id);
-    if (i >= 0) return pathPoint(world.index, i)?.y;
-  }
-  return undefined;
+  return STONES[stationNumber(id) - 1]?.y;
+}
+
+/** Oberkante einer Welt (Karten-Einheiten): Oberkante ihres Bildes. */
+export function worldTop(world: World): number {
+  return WORLD_TOPS[world.index] ?? 0;
 }
 
 export const pathScale = (width: number) => width / PATH_WIDTH;
@@ -55,36 +60,33 @@ export function PathMap({
   current,
   width,
   onStation,
-  onWorldY,
 }: {
   stars: CampaignStars;
   current: Station;
   /** Breite der Karte in Punkten (ganzer Bildschirm). */
   width: number;
   onStation: (station: Station) => void;
-  /** Oberkante jeder Welt im Pfad (Punkte, relativ zur Karte). */
-  onWorldY: (index: number, y: number) => void;
 }) {
   const { t } = useI18n();
   const s = pathScale(width);
   return (
-    <View style={{ width, height: PATH_HEIGHT * s }}>
-      {PATH_BOXES.map((box) => (
+    <View style={{ width, height: PATH_HEIGHT * s, overflow: "hidden" }}>
+      {TILES.map((tile, i) => (
         <Image
-          key={box.index}
-          source={IMAGES[box.index]}
+          key={i}
+          source={tile}
           contentFit="fill"
-          style={{ position: "absolute", left: 0, top: box.top * s, width, height: box.height * s + 1 }}
+          // ein Punkt Überlappung, damit zwischen den Kacheln nie eine Naht blitzt
+          style={{ position: "absolute", left: 0, top: TILE_HEIGHTS.slice(0, i).reduce((a, b) => a + b, 0) * s, width, height: TILE_HEIGHTS[i] * s + 1 }}
           accessibilityIgnoresInvertColors
-          onLayout={() => onWorldY(box.index, box.top * s)}
         />
       ))}
-      {WORLDS.map((world) =>
-        world.stations.slice(0, BAKED_SIGNS).map((station, i) => {
-          const sign = pathPoint(world.index, i);
-          const stone = stonePoint(world.index, i);
-          const img = STONE_IMAGES[world.index]?.[i];
-          if (!sign || !stone || !img) return null;
+      {/* Von oben nach unten gezeichnet: untere (nähere) Steine liegen vorn */}
+      {WORLDS.flatMap((world) => world.stations.map((station, i) => ({ world, station, i })))
+        .reverse()
+        .map(({ world, station, i }) => {
+          const stone = STONES[stationNumber(station.id) - 1];
+          if (!stone) return null;
           return (
             <Spot
               key={station.id}
@@ -93,19 +95,13 @@ export function PathMap({
               station={station}
               scale={s}
               stone={stone}
-              sprite={img.image}
-              w={img.box[2]}
-              h={img.box[3]}
-              dx={sign.x - stone.x}
-              dy={sign.y - stone.y}
               stars={stars[station.id] ?? 0}
               unlocked={isUnlocked(stars, station.id)}
               isCurrent={station.id === current.id}
               onPress={() => onStation(station)}
             />
           );
-        }),
-      )}
+        })}
     </View>
   );
 }
@@ -116,11 +112,6 @@ function Spot({
   station,
   scale,
   stone,
-  sprite,
-  w,
-  h,
-  dx,
-  dy,
   stars,
   unlocked,
   isCurrent,
@@ -130,15 +121,7 @@ function Spot({
   label: string;
   station: Station;
   scale: number;
-  /** Mitte des Steins in Pfad-Bildpunkten. */
-  stone: { x: number; y: number };
-  /** Der ausgeschnittene Stein selbst (hebt sich beim Drüberfahren). */
-  sprite: number;
-  w: number;
-  h: number;
-  /** Schild relativ zur Steinmitte. */
-  dx: number;
-  dy: number;
+  stone: Stone;
   stars: number;
   unlocked: boolean;
   isCurrent: boolean;
@@ -152,7 +135,7 @@ function Spot({
     if (!isCurrent || reduceMotion) return;
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(hop, { toValue: -9, duration: 380, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+        Animated.timing(hop, { toValue: -7, duration: 380, easing: Easing.out(Easing.quad), useNativeDriver: true }),
         Animated.timing(hop, { toValue: 0, duration: 380, easing: Easing.in(Easing.quad), useNativeDriver: true }),
         Animated.delay(700),
       ]),
@@ -195,16 +178,15 @@ function Spot({
     ? `${name}, ${t("common.starsOf", { n: stars })}, ${goal}`
     : `${name}, ${t("campaign.locked")}`;
 
-  const cx = w / 2;
-  const cy = h / 2;
-  const k = unlocked ? 1 : 0.5;
+  /** Tippfläche: so groß wie der Stein, aber nie kleiner als ein Finger braucht. */
+  const w = Math.max(stone.w * scale, 38);
+  const h = Math.max(stone.w * scale * 0.62, 28);
+  /** Nummern-Knopf, oben auf dem Stein (überall gleich groß). */
+  const d = Math.min(PATH_WIDTH * scale * 0.082, 46);
   return (
     <View
       pointerEvents="box-none"
-      style={[
-        { position: "absolute", width: w, height: h },
-        { left: stone.x * scale - cx, top: stone.y * scale - cy, transform: [{ scale }], transformOrigin: `${cx}px ${cy}px` },
-      ]}
+      style={{ position: "absolute", width: w, height: h, left: stone.x * scale - w / 2, top: stone.y * scale - h / 2 }}
     >
       <Pressable
         accessibilityRole="button"
@@ -215,113 +197,82 @@ function Spot({
         onPressIn={() => raise(1)}
         onPressOut={() => raise(0)}
         onPress={() => {
-          if (!unlocked) {
-            // Gesperrt: spürbar antworten (Schild wackelt), Grund steht im Vorlese-Text
-            tapHaptic();
-            return;
-          }
-          sfx("tap");
           tapHaptic();
+          if (!unlocked) return;
+          sfx("tap");
           onPress();
         }}
-        style={{ position: "absolute", left: 0, top: 0, width: w, height: h }}
+        style={styles.spot}
       >
-        {/* Leuchten und Schatten unter dem Stein */}
+        {isCurrent && <View pointerEvents="none" style={[styles.glow, { width: w, height: h, borderRadius: h / 2 }]} />}
         <Animated.View
           pointerEvents="none"
-          style={{
-            position: "absolute",
-            left: 6,
-            top: 6,
-            width: w - 12,
-            height: h - 12,
-            borderRadius: h / 2,
-            opacity: lift,
-            boxShadow: unlocked ? "0px 0px 22px 8px rgba(255,225,90,0.95)" : "0px 0px 18px 6px rgba(255,255,255,0.75)",
-          }}
-        />
-        {/* Der Stein selbst: hebt sich, wird größer, federt */}
-        <Animated.View
-          pointerEvents="none"
-          style={{
-            width: w,
-            height: h,
-            transform: [
-              { translateY: Animated.add(lift.interpolate({ inputRange: [0, 1], outputRange: [0, -16 * k] }), hop.interpolate({ inputRange: [-9, 0], outputRange: [-5, 0] })) },
-              { scale: lift.interpolate({ inputRange: [0, 1], outputRange: [1, 1 + 0.1 * k] }) },
-            ],
-          }}
+          style={[
+            styles.knob,
+            { width: d, height: d, borderRadius: d / 2 },
+            boss && styles.knobBoss,
+            !unlocked && styles.knobLocked,
+            boss && !unlocked && styles.knobBossLocked,
+            { transform: [{ translateY: Animated.add(hop, lift.interpolate({ inputRange: [0, 1], outputRange: [0, -6] })) }, { scale: lift.interpolate({ inputRange: [0, 1], outputRange: [1, 1.18] }) }] },
+          ]}
         >
-          <Image source={sprite} contentFit="fill" style={{ width: w, height: h }} accessibilityIgnoresInvertColors />
-          {!unlocked && (
-            <View style={styles.lock}>
-              <AppText style={styles.lockEmoji}>🔒</AppText>
-            </View>
-          )}
+          <AppText maxFontSizeMultiplier={1} style={[styles.number, { fontSize: d * 0.5, lineHeight: d * 0.62 }, !unlocked && styles.numberLocked]}>
+            {number}
+          </AppText>
+          {!unlocked && <MaterialCommunityIcons name="lock" size={d * 0.45} color="#F4E7CC" style={styles.lock} />}
+          {boss && <MaterialCommunityIcons name="crown" size={d * 0.7} color="#FFD23E" style={[styles.crown, { top: -d * 0.52 }]} />}
         </Animated.View>
       </Pressable>
-      {/* Das Schild wippt, wenn man über dem Stein ist */}
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          styles.sign,
-          {
-            left: cx + dx - 50,
-            top: cy + dy - 45,
-            transform: [
-              { translateY: lift.interpolate({ inputRange: [0, 1], outputRange: [0, -8] }) },
-              { rotate: lift.interpolate({ inputRange: [0, 0.5, 1], outputRange: ["0deg", "-3deg", "0deg"] }) },
-            ],
-          },
-        ]}
-      >
-        {isCurrent && unlocked && stars < 3 && (
-          <Animated.View style={[styles.goWrap, { transform: [{ translateY: hop }] }]}>
-            <View style={styles.go}>
-              <AppText variant="label" color="#4A2A00" style={styles.goText}>
-                {t("campaign.go").toUpperCase()}
-              </AppText>
-            </View>
-          </Animated.View>
-        )}
-        {unlocked && (stars > 0 || isCurrent) && (
-          <Animated.View style={[styles.stars, { opacity: pop, transform: [{ scale: pop }] }]}>
-            <AppText style={styles.starText}>
-              {"★".repeat(stars)}
-              <AppText style={styles.starEmpty}>{"★".repeat(3 - stars)}</AppText>
+      {unlocked && stars > 0 && (
+        <Animated.View pointerEvents="none" style={[styles.stars, { top: h / 2 + d / 2 - 5, opacity: pop, transform: [{ scale: pop }] }]}>
+          <View style={styles.starPill}>
+            {[0, 1, 2].map((k) => (
+              <MaterialCommunityIcons key={k} name="star" size={Math.max(d * 0.46, 13)} color={k < stars ? "#FFC400" : "#8C7A5E"} />
+            ))}
+          </View>
+        </Animated.View>
+      )}
+      {isCurrent && unlocked && stars < 3 && (
+        <Animated.View pointerEvents="none" style={[styles.goWrap, { bottom: h / 2 + d / 2 + (boss ? d * 0.5 : 2), transform: [{ translateY: hop }] }]}>
+          <View style={styles.go}>
+            <AppText variant="label" color="#4A2A00" style={styles.goText}>
+              {t("campaign.go").toUpperCase()}
             </AppText>
-          </Animated.View>
-        )}
-      </Animated.View>
+          </View>
+        </Animated.View>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  /** Fläche des gezeichneten Schilds (nur als Bezugspunkt für die Zeichen). */
-  sign: { position: "absolute", width: 100, height: 90 },
-  /** Dezentes Schloss in der Mitte des Steins. */
-  lock: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },
-  lockEmoji: { fontSize: 22, lineHeight: 26, opacity: 0.8 },
-  goWrap: { position: "absolute", top: -42, left: -12, right: -12, alignItems: "center" },
+  spot: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },
+  glow: { position: "absolute", boxShadow: "0px 0px 16px 6px rgba(255,225,90,0.95)" },
+  knob: {
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 2.5,
+    borderColor: "#FFF3D6",
+    backgroundColor: "#2F9E4F",
+    boxShadow: "0px 3px 0px rgba(40,25,10,0.55)",
+  },
+  knobBoss: { backgroundColor: "#C23B2B", borderColor: "#FFD23E" },
+  knobLocked: { backgroundColor: "#5C5A63", borderColor: "#C9C3B6" },
+  knobBossLocked: { backgroundColor: "#7A423B", borderColor: "#FFD23E" },
+  number: { color: "#FFFFFF", fontWeight: "900", textAlign: "center" },
+  numberLocked: { color: "#EDE6D8" },
+  lock: { position: "absolute", right: -6, bottom: -5 },
+  crown: { position: "absolute" },
+  stars: { position: "absolute", left: -12, right: -12, alignItems: "center" },
+  starPill: { flexDirection: "row", paddingHorizontal: 4, borderRadius: 10, backgroundColor: "rgba(52,32,14,0.85)" },
+  goWrap: { position: "absolute", left: -30, right: -30, alignItems: "center" },
   go: {
-    paddingHorizontal: 16,
-    paddingVertical: 3,
-    borderRadius: 16,
-    borderWidth: 3.5,
+    paddingHorizontal: 10,
+    paddingVertical: 1,
+    borderRadius: 12,
+    borderWidth: 2.5,
     borderColor: "#5B3A1D",
     backgroundColor: "#FFE9A6",
   },
-  goText: { fontSize: 19, lineHeight: 23, fontWeight: "900" },
-  stars: { position: "absolute", left: -20, right: -20, top: 76, alignItems: "center" },
-  starText: {
-    fontSize: 26,
-    lineHeight: 30,
-    color: "#FFC400",
-    letterSpacing: 2,
-    textShadowColor: "#4B2E14",
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 2,
-  },
-  starEmpty: { color: "rgba(255,244,220,0.75)" },
+  goText: { fontSize: 14, lineHeight: 18, fontWeight: "900" },
 });

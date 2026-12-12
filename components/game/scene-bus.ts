@@ -10,11 +10,13 @@
 import { useSyncExternalStore } from "react";
 
 import { type Item } from "@/constants/items";
+import { JUICE_ALL } from "@/game/juice";
 
 import { type Burst } from "./effects";
 import { type BinSkinId, type TrailId } from "@/game/rewards";
 
-export type BinEventType = "hit" | "perfect" | "wow" | "reject" | "peek" | "bump";
+/** „gulp“ = Treffer, bei dem die Tonne sichtbar schluckt (Hinterhof). */
+export type BinEventType = "hit" | "perfect" | "wow" | "gulp" | "gulpWow" | "reject" | "peek" | "bump";
 
 /** Ergebnis eines physikalischen Wurfs (Zielwurf): in welcher Tonne er
  *  gelandet ist (oder null), ob ohne Anstoßen, und wo er liegt (Welt-x). */
@@ -63,10 +65,20 @@ export type ThrowSpec = {
   feel?: { loft: number; drift: number };
   /** Zielwurf: echte Physik entscheidet, wo er landet; `accept` = welche
    *  Tonnen richtig wären (falsche spucken ihn wieder aus). */
+  /** Test-Level: Abwurf-Effekte (Strecken, dickere Spur) – rein optisch. */
+  juice?: boolean;
+  /** Test-Level: knackiges Feedback (Rand-Stopp, Fehlwurf früh melden). */
+  crisp?: boolean;
+  /** Test-Level: Hinterrand unter dem Deckel lenkt in die Öffnung. */
+  softRim?: boolean;
   /** Test-Level: Abwurf dort, wo der Finger losgelassen hat. */
   from?: { x: number; y: number; z: number };
   /** Test-Level: Drall −1 … 1 (+ = Kurve nach rechts). */
   curve?: number;
+  /** Test-Level: wie schnell geschnippt wurde, 0 … 1 (schneller = früher eindrehen). */
+  snap?: number;
+  /** Test-Level: wie lang gewischt wurde, 0 … 1 (länger = weiterer Bogen). */
+  long?: number;
   free?: {
     accept: boolean[];
     /** Genau mittig gezielt (nur dann zählt ein sauberer Treffer als „Perfekt“). */
@@ -166,6 +178,7 @@ export function useAim(bus: BusRef): number | null {
 /* ── Würfe ──────────────────────────────────────────────────── */
 
 export function queueThrow(bus: SceneBus, spec: ThrowSpec) {
+  if (JUICE_ALL && !spec.ghost) spec.juice = true;
   bus.throws.push(spec);
   if (spec.hit) bus.incoming[spec.binIndex] = (bus.incoming[spec.binIndex] ?? 0) + 1;
 }

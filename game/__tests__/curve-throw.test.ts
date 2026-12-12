@@ -1,6 +1,7 @@
 import { describe, expect, test } from "@jest/globals";
 
-import { addSample, bowAccel, bowSize, bowStartVx, createSwirl, curveOf, flickSegment, spinBoost } from "../curve-throw";
+import { addSample, bendAccel, bendOf, bowAccel, bowSize, bowStartVx, createSwirl, curveOf, flickSegment, hookAccel, hookOf, longOf, snapOf, spinBoost, strokeLength } from "../curve-throw";
+import { driftShot } from "../logic";
 
 /** Kreist `turns`-mal um (200, 600); direction 1 = im Uhrzeigersinn (y nach unten). */
 function circle(turns: number, direction: 1 | -1) {
@@ -83,8 +84,6 @@ describe("Wurf mit Drall", () => {
   });
 });
 
-import { driftShot } from "../logic";
-
 describe("Drall lenkt", () => {
   const xs = [-2, 0, 2];
   const shot = { x: 0.8, depth: 0, binIndex: null, rimIndex: null, perfect: false, strength: 0.7 };
@@ -93,5 +92,78 @@ describe("Drall lenkt", () => {
     expect(driftShot(shot, -0.8, xs).binIndex).toBe(1);
     expect(driftShot(shot, -0.8, xs).perfect).toBe(true);
     expect(driftShot(shot, 0.3, xs).binIndex).toBe(null);
+  });
+});
+
+describe("Bogen nach Wischlänge und -tempo", () => {
+  const T = 0.8;
+  const fly = (snap: number, long: number, curve = 1, maxOut = Infinity) => {
+    const bend = bendOf(curve, T, snap, long, maxOut);
+    let x = 0;
+    let v = -bend.size / T;
+    let peak = 0;
+    let peakAt = 0;
+    const h = T / 4000;
+    for (let t = 0; t < T - h / 2; t += h) {
+      v += bendAccel(bend, T, t) * h;
+      x += v * h;
+      if (Math.abs(x) > Math.abs(peak)) {
+        peak = x;
+        peakAt = t / T;
+      }
+    }
+    return { x, peak, peakAt };
+  };
+
+  test("kommt immer am Ziel an", () => {
+    for (const [snap, long] of [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0.5]])
+      expect(Math.abs(fly(snap, long).x)).toBeLessThan(0.01);
+  });
+
+  test("länger = weiter, schneller = früher, links/rechts gespiegelt", () => {
+    expect(Math.abs(fly(0, 1).peak)).toBeGreaterThan(Math.abs(fly(0, 0).peak) * 1.3);
+    expect(fly(0, 0).peakAt).toBeCloseTo(0.5, 1);
+    expect(fly(1, 0).peakAt).toBeCloseTo(0.33, 1);
+    expect(fly(0.5, 0.5, -1).peak).toBeCloseTo(-fly(0.5, 0.5, 1).peak, 5);
+  });
+
+  test("Randschutz begrenzt die Ausbuchtung", () => {
+    expect(Math.abs(fly(1, 1, 1, 0.3).peak)).toBeLessThanOrEqual(0.31);
+  });
+
+  test("Schwellen und Wischlänge", () => {
+    expect(snapOf(-800)).toBe(0);
+    expect(snapOf(-4000)).toBe(1);
+    expect(longOf(200)).toBe(0);
+    expect(longOf(370)).toBeCloseTo(0.5, 5);
+    const swirl = createSwirl(200, 800, 0);
+    for (let i = 1; i <= 20; i++) addSample(swirl, 200, 800 - i * 20, i * 20);
+    expect(strokeLength(swirl)).toBe(400);
+  });
+});
+
+describe("Haken bei kräftigen Drall-Würfen", () => {
+  test("holt nur mit Gegendrall zurück, je weiter außen desto mehr, in beide Richtungen gleich", () => {
+    expect(hookOf(1, 1, 1, 2)).toBe(0);
+    expect(hookOf(-1, 1, 1, -2)).toBe(0);
+    expect(hookOf(-1, 1, 1, 0.5)).toBeCloseTo(-0.45, 5);
+    expect(hookOf(-1, 1, 1, 2)).toBeCloseTo(-1.8, 5);
+    expect(hookOf(1, 1, 1, -2)).toBeCloseTo(1.8, 5);
+    // ruhiger Wurf: auch, nur etwas weniger
+    expect(hookOf(-1, 0, 0, 2)).toBeCloseTo(-1.35, 5);
+    expect(hookOf(-0.5, 1, 1, 2)).toBeCloseTo(-0.9, 5);
+    expect(hookOf(-1, 1, 1, 9)).toBeCloseTo(-2.2, 5);
+  });
+
+  test("die Beschleunigung versetzt genau um den Haken", () => {
+    const T = 0.8;
+    const h = T / 4000;
+    let x = 0;
+    let v = 0;
+    for (let t = 0; t < T - h / 2; t += h) {
+      v += hookAccel(1.3, T, t) * h;
+      x += v * h;
+    }
+    expect(x).toBeCloseTo(1.3, 2);
   });
 });

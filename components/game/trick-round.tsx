@@ -7,7 +7,7 @@
 // welcher Wurf was ausgelöst hat. Kein Zufall in der Physik: gleicher Wurf,
 // gleiches Ergebnis. Beim Halten zeigt eine Vorschau die ersten ~60 % des Flugs.
 import { BACKYARD_BINS, type BinDef, getItemsForBins, STANDARD_BINS } from "@/game/bins";
-import { CURVE_STEER_REACH, addSample, createSwirl, curveOf, flickSegment, MIN_FLICK, spinBoost, type Swirl } from "@/game/curve-throw";
+import { CURVE_STEER_REACH, addSample, createSwirl, curveOf, flickSegment, MIN_FLICK, hookOf, longOf, powerOf, snapOf, spinBoost, strokeLength, type Swirl } from "@/game/curve-throw";
 import { computeLayout, shotLanding } from "@/game/layout";
 import {
   adaptiveIdeal,
@@ -60,8 +60,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ResultScreen } from "@/components/game/result-screen";
 import { setPreviewBest } from "@/game/preview-best";
 
-import { cancelSlowMotion, createFx, hitStop, shake } from "./fx";
-import { SceneCanvas } from "./game-round";
+import { cancelSlowMotion, createFx, hitStop, punch, shake } from "./fx";
+import { MATERIAL_BURST, MATERIAL_SPARKS, SceneCanvas } from "./game-round";
 import {
   FloatingText,
   type FloatText,
@@ -73,7 +73,7 @@ import {
 import { fingerPoint } from "./finger-point";
 import { BackyardHud, HitSign, ItemPill } from "./backyard-hud";
 import { type AimGrade, AimRing, SpinMeter, spinStage, HitRings, type HitTier, hitTier, MissRing } from "./hit-juice";
-import { JUICE_AIM_RING, JUICE_HIT_TIERS, JUICE_SPIN_STEERS } from "@/game/juice";
+import { JUICE_AIM_RING, JUICE_CRISP, JUICE_CURVE_DEBUG, JUICE_CURVE_HOOK, JUICE_HIT_TIERS, JUICE_PARALLEL_THROW, JUICE_SOFT_RIM, JUICE_SPIN_STEERS, JUICE_THROW_FX } from "@/game/juice";
 import { useLater } from "./round-hooks";
 import { useTips } from "./tips";
 import {
@@ -205,6 +205,17 @@ export function TrickRound({
   };
   useEffect(() => stopHold, []);
   const thrownCurve = useRef(0);
+  // Hinterhof: Himmelfarbe über der Szene, bis sie steht, dann weich einblenden (kein Aufblitzen)
+  const [cover] = useState(() => new Animated.Value(1));
+  const [covered, setCovered] = useState(backyard);
+  const showScene = useCallback(() => {
+    Animated.timing(cover, { toValue: 0, duration: 260, useNativeDriver: true }).start(() => setCovered(false));
+  }, [cover]);
+  useEffect(() => {
+    // Falls die Meldung der Szene ausbleibt, nie verdeckt hängen bleiben
+    const id = setTimeout(showScene, 1800);
+    return () => clearTimeout(id);
+  }, [showScene]);
   // Spin-Anzeiger (Stufe 0–3 + Richtung), nur bei Stufenwechsel neu gezeichnet
   const [spin, setSpin] = useState<{ stage: 0 | 1 | 2 | 3; dir: 1 | -1 }>({ stage: 0, dir: 1 });
   const spinStageRef = useRef(0);
@@ -314,7 +325,7 @@ export function TrickRound({
     return Math.min(Math.max(first.x + k * (last.x - first.x), 60), screenW - 60);
   };
 
-  const throwShot = (shot: FreeShot, spin?: Pick<ThrowSpec, "from" | "curve">) => {
+  const throwShot = (shot: FreeShot, spin?: Pick<ThrowSpec, "from" | "curve" | "snap" | "long">) => {
     const current = itemRef.current;
     if (!current || busy.current || done.current) return;
     busy.current = true;
@@ -343,12 +354,33 @@ export function TrickRound({
       ...spin,
     };
     thrownCurve.current = spin?.curve ?? 0;
+    // Mehr Wumms (nur Hinterhof, rein optisch): Drall färbt die Spur, am Abwurf Staub und ein kurzer Ruck
+    const juicy = JUICE_THROW_FX && backyard;
+    const stage = juicy ? spinStage(spec.curve ?? 0) : 0;
+    if (juicy) {
+      spec.juice = true;
+      spec.glow = stage === 1 || stage === 2;
+      spec.fire = stage === 3;
+    }
+    spec.crisp = JUICE_CRISP && backyard;
+    spec.softRim = JUICE_SOFT_RIM && backyard;
     queueThrow(bus.current, spec);
+    if (juicy && spec.from && !fx.current.calm) {
+      queueBurst(bus.current, {
+        id: ++ids.current,
+        ...spec.from,
+        colors: stage === 3 ? ["#FF6A2E", "#FFC12E", "#FFFFFF"] : stage > 0 ? ["#FFC12E", "#FFF3B0", "#FFFFFF"] : ["#FFFFFF", "#E8E0CF"],
+        count: 10 + stage * 6,
+        power: 0.55 + stage * 0.15,
+        ring: false,
+      });
+      shake(fx.current, 0.01 + stage * 0.006);
+    }
     // Ein Wurf zur Zeit: der nächste Gegenstand erst nach der Landung
     setItem(null);
     sfx("throw");
     sfxTrail(bus.current.trail, "throw");
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
+    Haptics.impactAsync(stage >= 2 ? Haptics.ImpactFeedbackStyle.Heavy : juicy ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
   };
 
   /** Serie: nach dem letzten Wurf Ergebnis zeigen, sonst nächster Gegenstand. */
@@ -361,6 +393,40 @@ export function TrickRound({
     done.current = true;
     const stars = s.hits >= 9 ? 3 : s.hits >= 7 ? 2 : s.hits >= 5 ? 1 : 0;
     setResult({ stars, attempts: s.hits, bonus: s.best >= 3 });
+  };
+
+  /** Läuft gerade eine Treffer-Feier, die man wegtippen kann? */
+  const skipRef = useRef<{ at: number; go: () => void } | null>(null);
+  /** `run` nach `ms` – oder früher, wenn man tippt (frühestens nach 250 ms, damit man den Treffer sieht). */
+  const afterCheer = (run: () => void, ms: number) => {
+    const cheer = {
+      at: Date.now(),
+      go: () => {
+        if (skipRef.current !== cheer) return;
+        skipRef.current = null;
+        run();
+      },
+    };
+    skipRef.current = cheer;
+    later(cheer.go, ms);
+  };
+
+  /** Dazu je Material: Glas splittert, Papier flattert, Metall sprüht Funken. */
+  const materialBurst = () => {
+    const thrown = thrownRef.current;
+    if (!thrown) return;
+    const material = itemMaterial(thrown);
+    queueBurst(bus.current, {
+      id: ++ids.current,
+      x: layout.bins[targetIdx].x,
+      y: 1.85,
+      z: layout.bins[targetIdx].z + 0.15,
+      colors: MATERIAL_SPARKS[material],
+      count: 16,
+      power: 1,
+      ring: false,
+      style: MATERIAL_BURST[material],
+    });
   };
 
   /** Treffer in der Serie: gleiche Effekte wie beim Level-Ende, aber es geht weiter. */
@@ -376,7 +442,7 @@ export function TrickRound({
     setTier(tr);
     setHitId((n) => n + 1);
     setHit(true);
-    queueBinEvent(bus.current, targetIdx, tr === "wow" ? "wow" : "perfect");
+    queueBinEvent(bus.current, targetIdx, JUICE_CRISP ? (tr === "wow" ? "gulpWow" : "gulp") : tr === "wow" ? "wow" : "perfect");
     queueBurst(bus.current, {
       id: ++ids.current,
       x: layout.bins[targetIdx].x,
@@ -387,17 +453,21 @@ export function TrickRound({
       power: tr === "hit" ? 1 : 1.3,
       ring: true,
     });
+    materialBurst();
+    // Großer Moment: „Krass“ oder der letzte Wurf der Serie sitzt
+    if (tr === "wow" || s.thrown + 1 >= series) punch(fx.current, 550);
     hitStop(fx.current, tr === "hit" ? 40 : 90);
     shake(fx.current, 0.015 + 0.01 * idx);
     // Je besser der Treffer und je länger die Serie, desto höher der Ton
-    sfx("perfect", { rate: 1 + 0.07 * idx + Math.min(0.2, s.streak * 0.02) });
+    // Serie hörbar: je Treffer in Folge ein Halbton höher (bis +7), bessere Treffer noch etwas heller
+    sfx("perfect", { rate: JUICE_CRISP ? 2 ** (Math.min(s.streak - 1, 7) / 12) * (1 + 0.03 * idx) : 1 + 0.07 * idx + Math.min(0.2, s.streak * 0.02) });
     if (clean) sfx("swish");
     if (thrownRef.current) {
       sfxMaterial(itemMaterial(thrownRef.current));
       sfxTrail(bus.current.trail, "hit");
     }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
-    later(() => {
+    afterCheer(() => {
       setHit(false);
       endOrNext();
     }, 900);
@@ -427,7 +497,7 @@ export function TrickRound({
     const unlocked = newlyUnlocked(before, { ...before, stars: before.stars + gained })[0];
     const top = layout.binTops[targetIdx];
     const tierNow = JUICE_HIT_TIERS && backyard ? hitTier({ clean, curved: !!thrownCurve.current, banked, via }) : null;
-    queueBinEvent(bus.current, targetIdx, tierNow === "wow" ? "wow" : "perfect");
+    queueBinEvent(bus.current, targetIdx, JUICE_CRISP && backyard ? (tierNow === "wow" ? "gulpWow" : "gulp") : tierNow === "wow" ? "wow" : "perfect");
     queueBurst(bus.current, {
       id: ++ids.current,
       x: layout.bins[targetIdx].x,
@@ -438,6 +508,9 @@ export function TrickRound({
       power: 1.3,
       ring: true,
     });
+    materialBurst();
+    // Level geschafft ohne Berührung oder mit Kurve/Bande: großer Moment
+    if (clean || banked || !!thrownCurve.current) punch(fx.current, 600);
     hitStop(fx.current, 90);
     shake(fx.current, 0.035);
     // Je besserer Treffer, desto höher der Ton (Stufen: Treffer < Sauber < Swish < Krass)
@@ -457,10 +530,9 @@ export function TrickRound({
     const thrown = thrownRef.current;
     const fact = thrown ? itemFact(thrown) : undefined;
     const tip = thrown && fact ? { name: itemName(thrown), text: fact } : undefined;
-    later(
-      () => setResult({ stars, attempts, bonus, unlocked: unlocked && t(unlockMessageKey(unlocked), { name: t(unlocked.name) }), fact: tip }),
-      1000,
-    );
+    const show = () => setResult({ stars, attempts, bonus, unlocked: unlocked && t(unlockMessageKey(unlocked), { name: t(unlocked.name) }), fact: tip });
+    if (JUICE_CRISP && backyard) afterCheer(show, 1000);
+    else later(show, 1000);
   };
 
   /** Zielring: wohin ginge der Wurf, wenn man jetzt losließe? (ändert den State nur bei Wechsel) */
@@ -468,8 +540,13 @@ export function TrickRound({
     const fl = flickSegment(s, now);
     const sh0 = -fl.vy < MIN_FLICK ? null : flickShot(fl.dx, fl.dy, fl.vy, layout.binAngles, binXs, { ideal: adaptiveIdeal(input.current.flicks) });
     // Drall versetzt die Landung: der Ring zeigt, wo er mit dem jetzigen Drall ankäme
-    const drift = JUICE_SPIN_STEERS ? spinBoost(curveOf(s, now), fl.dx, fl.dy) * CURVE_STEER_REACH : 0;
-    const sh = sh0 && drift ? driftShot(sh0, drift, binXs) : sh0;
+    const spun = JUICE_SPIN_STEERS ? curveOf(s, now) : spinBoost(curveOf(s, now), fl.dx, fl.dy);
+    const aimX = sh0 ? sh0.x - layout.item.position.x : 0;
+    const drift = JUICE_SPIN_STEERS ? spun * CURVE_STEER_REACH : JUICE_CURVE_HOOK ? hookOf(spun, snapOf(fl.vy), longOf(strokeLength(s)), aimX) : 0;
+    // Seitlich gezogen wandert das Ziel mit (Parallelwurf)
+    const last = s.samples[s.samples.length - 1];
+    const shift = JUICE_PARALLEL_THROW ? fingerPoint(layout, screenW, screenH, last.x, last.y).x - layout.item.position.x : 0;
+    const sh = sh0 && (drift || shift) ? driftShot(sh0, drift + shift, binXs) : sh0;
     const bin = sh ? (sh.binIndex ?? sh.rimIndex) : null;
     // Serie: der Ring darf nicht verraten, welche Tonne richtig ist – nur wie mittig der Wurf ginge
     const right = series > 0 ? sh?.binIndex != null : sh?.binIndex === targetIdx;
@@ -543,7 +620,7 @@ export function TrickRound({
     setAttempt(series > 0 ? Math.min(seriesRef.current.thrown + 1, series) : attemptsRef.current + 1);
     // Zweimal daneben, nie gehalten: zeigen, dass Halten die Flugbahn zeigt
     if (!backyard && !heldEver.current && ++missesNoHold.current >= 2) tips.show("hold");
-    later(series > 0 ? endOrNext : next, 350);
+    later(series > 0 ? endOrNext : next, JUICE_CRISP && backyard ? 150 : 350);
   };
 
   // Gesten-Handler (aktuell halten, ohne die Geste neu zu bauen)
@@ -569,11 +646,17 @@ export function TrickRound({
   useLayoutEffect(() => {
     handlers.current = {
       grab: (x, y) => {
+        const cheer = skipRef.current;
+        if (JUICE_CRISP && cheer) {
+          if (Date.now() - cheer.at > 250) cheer.go();
+          return;
+        }
         if (busy.current || done.current || !itemRef.current) return;
         // Wie beim Original: man muss den Gegenstand selbst anfassen
         const at = layout.item.screen;
         if (Math.hypot(x - at.x, y - at.y) > screenW * 0.28) return;
         swirl.current = createSwirl(x, y, Date.now());
+        if (JUICE_CRISP) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
         beginThrow(input.current, Date.now());
         setLidsUp(true);
         setHeld(bus.current, { ...fingerPoint(layout, screenW, screenH, x, y), curve: 0 });
@@ -626,7 +709,14 @@ export function TrickRound({
         }
         // Abwurf dort, wo losgelassen wurde (nicht höher als die Bildmitte)
         const from = fingerPoint(layout, screenW, screenH, last.x, Math.max(last.y, screenH * 0.58));
-        throwShot(shot, { from, curve: spinBoost(curveOf(s, Date.now()), flick.dx, flick.dy) || undefined });
+        // Drall lenkt: gleiche Drehung = gleiche Kurve, egal wohin und wie weit gewischt wird
+        const curve = (JUICE_SPIN_STEERS ? curveOf(s, Date.now()) : spinBoost(curveOf(s, Date.now()), flick.dx, flick.dy)) || undefined;
+        const stroke = strokeLength(s);
+        // Einstell-Hilfe: zeigt die gemessenen Werte des Drall-Wurfs
+        if (curve && JUICE_CURVE_DEBUG) {
+          float(`Tempo ${Math.round(-flick.vy)} · Länge ${Math.round(stroke)} · Haken ${Math.round(powerOf(snapOf(flick.vy), longOf(stroke)) * 100)} %`, screenW / 2, screenH * 0.3, "#FFFFFF");
+        }
+        throwShot(shot, { from, curve, snap: snapOf(flick.vy), long: longOf(stroke) });
       },
       begin: () => {
         if (backyard && !done.current) setLidsUp(true);
@@ -734,8 +824,10 @@ export function TrickRound({
             openLids={!backyard || lidsUp}
             trick={trick}
             warmItems={warmItems}
+            onShown={backyard ? showScene : undefined}
           />
         )}
+        {covered && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: "#8CCBEF", opacity: cover }]} />}
         {ready && (
           <>
             {backyard && hit && !finished && (JUICE_HIT_TIERS && tier ? (

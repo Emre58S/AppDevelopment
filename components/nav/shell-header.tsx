@@ -15,7 +15,6 @@ import { IconButton } from "@/components/ui/icon-button";
 import { press, tapHaptic } from "@/components/ui/press";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { Sheet } from "@/components/ui/sheet";
-import { useShell } from "@/components/nav/shell-context";
 import { Radius, Spacing } from "@/constants/theme";
 import { useAppSettings, useAppTheme, useI18n } from "@/providers/app-settings";
 import type { FlameStatus } from "@/utils/streak";
@@ -62,7 +61,6 @@ export function ShellHeader({
   }, [loaded, level, reduceMotion, pop]);
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
-  const shell = useShell();
   /** Welches Blatt ist offen (Tippen auf Level oder Flamme)? */
   const [info, setInfo] = useState<"level" | "flame" | null>(null);
   const GOLD = "#F2B632";
@@ -123,8 +121,7 @@ export function ShellHeader({
         hitSlop={4}
         onPress={() => {
           tapHaptic();
-          if (shell.inShell) shell.goArea("regal", "rewards");
-          else router.push("/belohnungen");
+          router.push("/belohnungen");
         }}
         style={({ pressed }) => [
           styles.pill,

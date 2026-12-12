@@ -1,7 +1,7 @@
 // Datei: app/kampagne.tsx — Bereich „Kampagne“ (Einzelspieler): der Lernpfad
 //
-// Ein durchgehendes Bild über alle sechs Welten (components/pfad/path-map.tsx) mit einem Schild je
-// Station. Oben hängt ein Holzschild mit der Welt, in der man gerade scrollt. Beim Öffnen springt
+// Die Gipfel-Karte über alle sechs Welten (components/pfad/path-map.tsx) mit einem Stein je
+// Level. Oben hängt ein Holzschild mit der Welt, in der man gerade scrollt. Beim Öffnen springt
 // die Ansicht zur aktuellen Station.
 
 import { Image } from "expo-image";
@@ -17,7 +17,7 @@ import {
   View,
 } from "react-native";
 
-import { PathMap, pathScale, stationY } from "@/components/pfad/path-map";
+import { PathMap, pathScale, stationY, worldTop } from "@/components/pfad/path-map";
 import { AppText } from "@/components/ui/app-text";
 import { useShell } from "@/components/nav/shell-context";
 import { ALL_BINS } from "@/game/bins";
@@ -64,12 +64,13 @@ export default function KampagneScreen() {
   const [shownWorld, setShownWorld] = useState<number | null>(null);
   const shell = useShell();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  const plaqueW = Math.min(width * 0.84, 340);
+  /** Himmel über der Karte, damit das Holzschild oben das Schloss nicht verdeckt. */
+  const sky = insets.top + 6 + plaqueW * (250 / 760);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   // Bereich wieder gewählt (Leiste/Wischen): zur aktuellen Station – nicht beim ersten Aufbau
   const lastTop = useRef(shell.topSignal.pfad);
-  /** Oberkante jeder Welt im Pfad (Punkte, relativ zur Karte). */
-  const worldY = useRef<Record<number, number>>({});
 
   useFocusEffect(
     useCallback(() => {
@@ -95,8 +96,8 @@ export default function KampagneScreen() {
     if (!currentId) return;
     const y = stationY(currentId);
     if (y === undefined) return;
-    scroll.current?.scrollTo({ y: Math.max(0, y * pathScale(width) - 300), animated: false });
-  }, [currentId, width]);
+    scroll.current?.scrollTo({ y: Math.max(0, sky + y * pathScale(width) - height * 0.55), animated: false });
+  }, [currentId, width, height, sky]);
 
   // Einmal zur aktuellen Station scrollen, sobald der Stand da ist
   const scrolledTo = useRef(false);
@@ -115,12 +116,15 @@ export default function KampagneScreen() {
   const plaqueWorld = WORLDS.find((w) => w.index === shownIndex) ?? WORLDS[0];
   /** Das Schild zeigt die Welt, in der man gerade scrollt (Welt 6 liegt oben, Welt 1 unten). */
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const y = e.nativeEvent.contentOffset.y + 200;
+    const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+    // Messpunkt wandert mit: ganz oben nahe am Schild, ganz unten nahe am unteren Rand
+    const p = Math.min(1, Math.max(0, contentOffset.y / Math.max(1, contentSize.height - layoutMeasurement.height)));
+    const y = (contentOffset.y + sky + p * (height * 0.8 - sky) - sky) / pathScale(width);
     let idx = WORLDS[WORLDS.length - 1].index;
     let best = -1;
     for (const w of WORLDS) {
-      const top = worldY.current[w.index];
-      if (top !== undefined && top <= y && top > best) {
+      const top = worldTop(w);
+      if (top <= y && top > best) {
         best = top;
         idx = w.index;
       }
@@ -128,9 +132,8 @@ export default function KampagneScreen() {
     if (idx !== shownIndex) setShownWorld(idx);
   };
 
-  const plaqueW = Math.min(width * 0.84, 340);
   const tricky = plaqueWorld.newBins.length === 0;
-  const title = `${t("campaign.world", { n: plaqueWorld.index })}: ${t(`path.name${plaqueWorld.index}` as "path.name1")}`;
+  const title = `${t("campaign.world", { n: plaqueWorld.index })}: ${t(`path.land${plaqueWorld.index}` as "path.land1")}`;
   const sub = tricky
     ? t("path.sub6")
     : plaqueWorld.bins
@@ -145,17 +148,16 @@ export default function KampagneScreen() {
         ref={scroll}
         onScroll={onScroll}
         scrollEventThrottle={64}
-        contentContainerStyle={{ paddingBottom: shell.inShell ? shell.bottomInset : insets.bottom }}
+        bounces={false}
+        overScrollMode="never"
       >
+        <View style={[styles.sky, { height: sky }]} />
         {stars && current && (
           <PathMap
             stars={stars}
             current={current}
             width={width}
             onStation={startStation}
-            onWorldY={(index, y) => {
-              worldY.current[index] = y;
-            }}
           />
         )}
       </ScrollView>
@@ -178,10 +180,11 @@ export default function KampagneScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "#5B3A1D" },
+  screen: { flex: 1, backgroundColor: "#B26E46" },
+  sky: { backgroundColor: "#3C9AE0" },
   outline: { position: "absolute", left: 0, right: 0, color: "#3A2210", textShadowColor: "transparent", textAlign: "center" },
   plaqueWrap: { position: "absolute", top: 0, left: 0, right: 0, alignItems: "center" },
   plaqueText: { position: "absolute", left: "7%", right: "7%", top: "30%", height: "60%", alignItems: "center", justifyContent: "center" },
-  plaqueTitle: { color: "#FFF3D6", fontSize: 22, lineHeight: 27, fontWeight: "900", textAlign: "center" },
+  plaqueTitle: { color: "#FFF3D6", fontSize: 19, lineHeight: 24, fontWeight: "900", textAlign: "center" },
   plaqueSub: { color: "#FFD98A", fontSize: 13, lineHeight: 17, fontWeight: "800", textAlign: "center" },
 });

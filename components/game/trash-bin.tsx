@@ -14,6 +14,7 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 
 import { type BinDef } from "@/game/bins";
+import { JUICE_ALL } from "@/game/juice";
 import { flapAngle, type LidFlap } from "@/game/physics";
 
 import { type FxRef } from "./fx";
@@ -173,7 +174,7 @@ export const TrashBin = memo(function TrashBin({
   const starRef = useRef<THREE.Group>(null);
   const heartRef = useRef<THREE.Group>(null);
   const dotsRef = useRef<THREE.Group>(null);
-  const anim = useRef({ hit: 0, reject: 0, lift: 0, peek: 0, shut: 0, bump: 0, big: 0 });
+  const anim = useRef({ hit: 0, reject: 0, lift: 0, peek: 0, shut: 0, bump: 0, big: 0, gulp: 0, eager: 0 });
   // Platzwechsel (Boss: Tonnen tauschen): gleitet von `from` nach `to`, p = 0…1
   const placeRef = useRef<THREE.Group>(null);
   const move = useRef({ from: x, to: x, p: 1 });
@@ -270,9 +271,10 @@ export const TrashBin = memo(function TrashBin({
     else if (event === "peek") a.peek = f.calm ? 0 : 1;
     else if (event === "bump") a.bump = f.calm ? 0 : 1;
     else if (event) {
-      a.hit = event === "perfect" || event === "wow" ? 1.3 : 1;
-      a.big = event === "wow" ? 1 : 0; // Krass-Treffer (Juice-Test): Tonne federt stärker
-      if (openLid) a.shut = 1;
+      a.hit = event === "hit" ? 1 : 1.3;
+      a.gulp = (JUICE_ALL || event === "gulp" || event === "gulpWow") && !f.calm ? 1 : 0;
+      a.big = event === "wow" || event === "gulpWow" ? 1 : 0; // Krass-Treffer (Juice-Test): Tonne federt stärker
+      if (openLid || a.gulp) a.shut = 1;
     }
 
     const aimed = isBinActive(bus.current, index);
@@ -282,6 +284,13 @@ export const TrashBin = memo(function TrashBin({
     a.peek = Math.max(0, a.peek - delta * 1.6);
     a.shut = Math.max(0, a.shut - delta * 1.7);
     a.bump = Math.max(0, a.bump - delta * 3);
+    a.gulp = Math.max(0, a.gulp - delta * 3.5);
+    // Mitfiebern: kommt ein fliegender Gegenstand nah, streckt sich die Tonne ihm entgegen
+    const near =
+      JUICE_ALL && !f.calm && f.flying > 0
+        ? Math.max(0, 1 - Math.hypot(f.lookAt.x - (place?.position.x ?? x), f.lookAt.z - z) / 1.8)
+        : 0;
+    a.eager = THREE.MathUtils.damp(a.eager, near, 14, delta);
 
     // Einladen: kleiner Hüpfer (Sinusbogen über die Dauer des Lupfens)
     const hop = a.peek > 0 ? Math.sin((1 - a.peek) * Math.PI) * 0.12 : 0;
@@ -291,6 +300,16 @@ export const TrashBin = memo(function TrashBin({
     const wave = a.hit > 0 ? Math.sin((1 - a.hit / 1.3) * Math.PI * 2) * a.hit : 0;
     const k = 1 + a.big * 1.2;
     root.scale.set(1 + wave * 0.04 * k, 1 - wave * 0.06 * k, 1 + wave * 0.04 * k);
+    // Schlucken: kurz kräftig zusammengedrückt (breiter und flacher), dann federt sie zurück
+    if (a.gulp > 0) {
+      const g = Math.sin((1 - a.gulp) * Math.PI);
+      root.scale.x *= 1 + 0.14 * g;
+      root.scale.y *= 1 - 0.2 * g;
+      root.scale.z *= 1 + 0.14 * g;
+    }
+    root.scale.x *= 1 - 0.04 * a.eager;
+    root.scale.y *= 1 + 0.1 * a.eager;
+    root.scale.z *= 1 - 0.04 * a.eager;
     // Fehler: kurzes Kopfschütteln
     root.rotation.z = a.reject > 0 && !f.calm ? Math.sin(t * 28) * 0.1 * a.reject : 0;
     // Angestoßen (Zielwurf): kurzes Wackeln
@@ -307,10 +326,12 @@ export const TrashBin = memo(function TrashBin({
       if (a.hit > 0.3) lidTarget = LID_OPEN * 0.7;
       if (a.peek > 0.15 && !aimed) lidTarget = LID_OPEN * 0.55 * Math.sin((1 - a.peek) * Math.PI);
     }
+    // Deckel weiter auf – nur wo er die Physik nicht berührt (nicht beim Zielwurf/Trickwurf)
+    if (!openLid && a.eager > 0.05 && a.hit === 0) lidTarget = Math.max(lidTarget, LID_OPEN * (aimed ? 1 : 0.4) + 0.4 * a.eager);
     if (a.reject > 0.2) lidTarget = 0;
     lid.rotation.x = flap
       ? -flapAngle(flap, bus.current.clock)
-      : -THREE.MathUtils.damp(-lid.rotation.x, lidTarget, openLid ? 11 : 16, delta);
+      : -THREE.MathUtils.damp(-lid.rotation.x, lidTarget, a.gulp > 0 ? 28 : openLid ? 11 : 16, delta);
     setLid(bus.current, index, -lid.rotation.x);
 
     if (ringRef.current) {

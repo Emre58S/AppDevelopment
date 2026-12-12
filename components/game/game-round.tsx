@@ -7,7 +7,13 @@
 // gibt es nur noch für das, was im HUD sichtbar ist. Gespeichert wird
 // gebündelt. Lernkarte nur im Üben-Modus.
 import { EndScreen, type Mistake } from "@/components/game/end-screen";
-import { cancelSlowMotion, createFx, hitStop, shake } from "@/components/game/fx";
+import { cancelSlowMotion, createFx, hitStop, punch, shake } from "@/components/game/fx";
+import { GRAB_EVERYWHERE, JUICE_PATH, JUICE_FLY_POINTS, JUICE_SOFT_RIM } from "@/game/juice";
+import { ItemPill } from "./backyard-hud";
+import { GRAB_LAYOUT, type GrabSpin, useGrabThrow, useSkyCover } from "./grab-throw";
+import { MissRing, spinStage } from "./hit-juice";
+import { BinHint, type Hint } from "./bin-hint";
+import { StarMeter } from "./star-meter";
 import { GameScene } from "@/components/game/game-scene";
 import {
   Banner,
@@ -96,7 +102,7 @@ import {
   getBinSkin,
   getTrail,
 } from "@/utils/storage";
-import { Canvas } from "@react-three/fiber/native";
+import { Canvas, useFrame } from "@react-three/fiber/native";
 import * as Haptics from "expo-haptics";
 import {
   type ComponentProps,
@@ -177,7 +183,8 @@ function drawItem(
   stats: ItemStats,
   throws: number,
 ): Item | null {
-  if (dailyList) return dailyList[picker.dailyIndex++] ?? null;
+  // nicht über das Ende hinaus zählen: ein verfehlter Gegenstand wird wieder angehängt
+  if (dailyList) return picker.dailyIndex < dailyList.length ? dailyList[picker.dailyIndex++] : null;
   const now = Date.now();
   const item = pickItem(
     pool,
@@ -193,6 +200,9 @@ function drawItem(
 }
 type Learn = { id: number; item: Item; bin: Mistake["bin"] };
 
+/** Pfad: so kurz nach dem Abwurf liegt der nächste Gegenstand bereit. */
+const NEXT_ITEM_MS = 300;
+
 /** Tonhöhe des Combo-Klangs je Multiplikator (steigt mit jeder Stufe). */
 const COMBO_PITCH: Record<number, number> = { 1.5: 1, 2: 1.12, 3: 1.26 };
 /** Flugart der Einwurf-Teile je Material (Bio spritzt, Glas splittert, Papier flattert). */
@@ -200,7 +210,7 @@ export const MATERIAL_BURST: Record<Material, BurstStyle> = {
   glas: "shards",
   papier: "flutter",
   plastik: "confetti",
-  metall: "confetti",
+  metall: "sparks",
   bio: "splash",
   rest: "confetti",
 };
@@ -285,7 +295,7 @@ export function GameRound({
   const fixedCount = station && counted ? station.total : daily ? DAILY_COUNT : null;
   const { width: screenW, height: screenH } = useWindowDimensions();
   const layout = useMemo(
-    () => computeLayout(screenW, screenH, bins.length),
+    () => computeLayout(screenW, screenH, bins.length, GRAB_EVERYWHERE ? GRAB_LAYOUT : {}),
     [screenW, screenH, bins.length],
   );
   const binXs = useMemo(() => layout.bins.map((b) => b.x), [layout]);
@@ -327,6 +337,10 @@ export function GameRound({
     setPreview(bus.current, itemRef.current);
   }, []);
   const throwMap = useRef(new Map<number, ThrowSpec>());
+  /** Greif-Wurf unterwegs: der nächste Gegenstand kommt erst nach der Landung. */
+  const inAir = useRef<Item | null>(null);
+  const [missRing, setMissRing] = useState<{ id: number; x: number; y: number; near: boolean } | null>(null);
+  const [binHint, setBinHint] = useState<Hint | null>(null);
   // Zielwurf: Fehlwürfe in Folge (Pech-Hilfe) und Wurf-Eingabe (Wischen/Halten)
   const missesInRow = useRef(0);
   const input = useRef(createThrowInput());
@@ -595,10 +609,11 @@ export function GameRound({
     perfect: boolean,
     power = 1,
     shot?: FreeShot,
+    grabbed?: GrabSpin,
   ) => {
     const l = lock.current;
     const item = itemRef.current;
-    if (!item || l.ended || l.swapping || finished) return;
+    if (!item || l.ended || l.swapping || finished || inAir.current) return;
     setAim(bus.current, null);
     setShotGuide(bus.current, null);
     cancelSlowMotion(fx.current);
@@ -621,9 +636,18 @@ export function GameRound({
           trailRef.current === "standard" &&
           medalFor(itemStats.current[item.name]?.correct ?? 0) === "gold"),
       // Zielwurf: ab 3 Treffern in Folge Feuerspur
-      fire: !!shot && liveStats.current.streak >= ON_FIRE_STREAK,
+      fire: !!shot && !grabbed && liveStats.current.streak >= ON_FIRE_STREAK,
       power,
     };
+    if (grabbed) {
+      Object.assign(spec, grabbed);
+      spec.crisp = true;
+      spec.softRim = JUICE_SOFT_RIM;
+      // Drall färbt die Spur
+      const stage = spinStage(grabbed.curve ?? 0);
+      if (stage === 3) spec.fire = true;
+      else if (stage > 0) spec.glow = true;
+    }
     if (shot) {
       spec.land = shotLanding(layout, shot);
       spec.strength = shot.strength;
@@ -631,7 +655,7 @@ export function GameRound({
       spec.feel = MASS_FEEL[itemMass(item)];
       spec.free = {
         accept: bins.map((b) => b.category === item.category),
-        center: shot.perfect,
+        center: shot.perfect && !grabbed?.curve,
       };
     }
     throwMap.current.set(spec.id, spec);
@@ -639,7 +663,16 @@ export function GameRound({
 
     // Nächstes Item: die Szene tauscht im nächsten Frame nur das Modell
     // (Kopie der Vorlage) – gleich schnell bei jedem Wurftempo.
-    setCurrentItem(drawNext());
+    if (grabbed) {
+      inAir.current = item;
+      setCurrentItem(null);
+      // Pfad: nicht auf die Landung warten
+      if (station)
+        later(() => {
+          inAir.current = null;
+          if (!lock.current.ended) setCurrentItem(drawNext());
+        }, NEXT_ITEM_MS);
+    } else setCurrentItem(drawNext());
 
     sfx("throw", { rate: perfect ? 1.1 : 1 });
 
@@ -648,6 +681,19 @@ export function GameRound({
       () => undefined,
     );
   };
+  const grabThrow = useGrabThrow({
+    layout,
+    binXs,
+    width: screenW,
+    height: screenH,
+    bus,
+    enabled: !showEnd,
+    canGrab: () => !!itemRef.current && !inAir.current && !lock.current.ended && !lock.current.swapping,
+    assist: () => missAssist(missesInRow.current),
+    tick: JUICE_PATH && !!station,
+    onThrow: (shot, spin) => throwTo(shot.binIndex ?? 0, false, 1, shot, spin),
+  });
+  const { closeLids } = grabThrow;
   /** Serie gerissen: ab einer echten Combo kurz zeigen, was weg ist. */
   const comboLost = (streakBefore: number) => {
     if (streakBefore < COMBO_MIN) return;
@@ -711,6 +757,47 @@ export function GameRound({
     const l = lock.current;
     if (mode === "survival" && l.over) return;
     let ts = thrown;
+    // Greif-Wurf daneben: zählt nicht (kein Sortierfehler)
+    const grab = thrown.from !== undefined;
+    if (grab) {
+      const again = !outcome || outcome.bin === null;
+      if (again) {
+        missesInRow.current += 1;
+        sfx("plop");
+        // Pfad: daneben wird nicht kommentiert. Nur wenn er an einer Tonne abprallt und auf den Boden fällt,
+        // kommt dieselbe Einblendung wie bei einem Wurf in die Tonne. Gewertet wird nichts.
+        const right = station && outcome?.near ? bins.findIndex((b) => b.category === thrown.item.category) : -1;
+        if (right !== -1) {
+          setBinHint({ id: ++l.id, ...layout.binTops[right], name: t(bins[right].labelKey), color: bins[right].color });
+          queueBinEvent(bus.current, right, "peek");
+        }
+        if (!station) {
+          const top0 = layout.binTops[0];
+          const topN = layout.binTops[layout.binTops.length - 1];
+          const span = binXs[binXs.length - 1] - binXs[0];
+          const k = span ? ((outcome?.x ?? 0) - binXs[0]) / span : 0.5;
+          const x = Math.min(Math.max(top0.x + k * (topN.x - top0.x), 40), screenW - 40);
+          setMissRing({ id: ++l.id, x, y: top0.y, near: !!outcome?.near });
+          setFloats((f) => [...f.slice(-(MAX_FLOATS - 1)), { id: ++l.id, x, y: top0.y, text: t(outcome?.near ? "game.near" : "game.miss"), color: "#FFFFFF" }]);
+        }
+      }
+      if (station) {
+        // Pfad: der nächste Gegenstand liegt schon da. Der verfehlte kommt danach noch einmal.
+        if (throwMap.current.size === 0) closeLids();
+        if (again) {
+          stationList?.splice(picker.dailyIndex, 0, thrown.item);
+          if (!itemRef.current && !inAir.current && !l.ended) setCurrentItem(drawNext());
+          return;
+        }
+      } else {
+        later(() => {
+          inAir.current = null;
+          closeLids();
+          setCurrentItem(again ? thrown.item : drawNext());
+        }, 150);
+        if (again) return;
+      }
+    }
     // Zielwurf: über Deckel oder Rand hineingefallen → Basketball-Lob
     const via = thrown.free ? outcome?.via : null;
     const viaText =
@@ -725,7 +812,8 @@ export function GameRound({
       // Falsche Tonne zählt für die Pech-Hilfe wie ein Fehlwurf
       missesInRow.current = ok ? 0 : missesInRow.current + 1;
       // Perfekt (Swish) = ohne Berührung UND genau mittig gezielt
-      const perfect = ok && outcome.clean && thrown.free.center;
+      // Pfad: jeder saubere Treffer ohne Berührung (Swish) zählt, auch mit Drall oder nicht genau mittig gezielt
+      const perfect = ok && outcome.clean && (thrown.free.center || (!!station && JUICE_PATH));
       ts = { ...thrown, binIndex: outcome.bin, hit: ok, perfect };
     }
     const i = ts.binIndex;
@@ -739,7 +827,7 @@ export function GameRound({
     const before = liveStats.current;
     // Zielwurf: Trickwürfe und Endspurt bringen mehr Punkte (und Zeit)
     const bonus =
-      thrown.free && ts.hit
+      thrown.free && !grab && ts.hit
         ? aimBonus({ perfect: ts.perfect, via }, timeLeftRef.current)
         : null;
     const points = Math.round(
@@ -796,7 +884,8 @@ export function GameRound({
       setAim(bus.current, null);
       // Nach einem Fehler erst die Lernkarte lesen lassen (wie bei „Ohne Fehler“)
       // … auch wenn der letzte Wurf falsch war (Tagesaufgabe, Stationen)
-      later(() => setFinished(true), bossLost || !ts.hit ? learnEndMs(!!learnReason) : 900);
+      // Pfad hat keine Lernkarte – nur so lange warten, bis der Hinweis zu sehen war
+      later(() => setFinished(true), station ? (ts.hit ? 900 : 1500) : bossLost || !ts.hit ? learnEndMs(!!learnReason) : 900);
     }
     // Boss: alle paar Würfe tauschen zwei Nachbar-Tonnen die Plätze – nur nach
     // einem Treffer (keine Lernkarte offen) und wenn nichts mehr fliegt
@@ -830,21 +919,19 @@ export function GameRound({
         setSwapping(false);
       }, 1500);
     }
-    queueBinEvent(
-      bus.current,
-      i,
-      ts.hit ? (ts.perfect ? "perfect" : "hit") : "reject",
-    );
+    // Pfad: die falsche Tonne schüttelt nicht den Kopf
+    if (ts.hit || !station) queueBinEvent(bus.current, i, ts.hit ? (ts.perfect ? "perfect" : "hit") : "reject");
     if (ts.hit) {
       const streakNow = after.streak;
       // Landeklang je Material: Glas klirrt, Papier raschelt, Dose scheppert …
       sfxMaterial(itemMaterial(ts.item));
       sfxTrail(bus.current.trail, "hit");
-      if (ts.perfect) sfx("perfect");
-      else sfxStreak(streakNow);
+      // Pfad: sanfter – leiser „Perfekt“-Ton, die Melodie steigt nicht bis in die schrillen Höhen
+      if (ts.perfect) sfx("perfect", station ? { volume: 0.55 } : {});
+      else sfxStreak(station ? Math.min(streakNow, 5) : streakNow);
       if (ts.perfect && thrown.free) {
         // Swish: „Wumms“ – kurzer Stillstand, Netz-Klang, doppelte Vibration
-        sfx("swish");
+        sfx("swish", station ? { volume: 0.6 } : {});
         hitStop(fx.current, 70);
         later(() => {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => undefined);
@@ -889,8 +976,27 @@ export function GameRound({
             ts.perfect || feverNow || (bonus?.factor ?? 1) > 1
               ? "#FFD54A"
               : "#FFFFFF",
+          // fliegt oben in die Punkte-Anzeige
+          to: JUICE_FLY_POINTS ? { x: screenW / 2, y: insets.top + 36 } : undefined,
         },
       ]);
+      // Pfad: neuer Stern mit diesem Treffer → eigener kleiner Moment, kurz nach dem Treffer
+      const starsNow = station && JUICE_PATH ? stationStars(station, after) : 0;
+      if (station && starsNow > stationStars(station, before)) {
+        later(() => {
+          sfx(`star${starsNow as 1 | 2 | 3}`, { volume: 0.3 });
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+          const praiseId = ++l.id;
+          setPraise({ id: praiseId, text: starsNow === 1 ? t("juice.goal") : t("juice.stars", { n: starsNow }), gold: true });
+          later(() => setPraise((p) => (p?.id === praiseId ? null : p)), 1100);
+          layout.bins.forEach((b, k) => {
+            queueBurst(bus.current, { id: ++l.id, x: b.x, y: BIN_OPENING_Y + 0.3, z: b.z + 0.1, colors: ["#FFD54A", "#FFFFFF", "#3DBB63"], count: 10, power: 1.1, ring: false });
+            queueBinEvent(bus.current, k, "peek");
+          });
+        }, 300);
+      }
+      // Großer Moment, selten: letzter Wurf der Runde sitzt oder der Boss ist geschafft
+      if (bossWon || (fixedCount !== null && after.throws >= fixedCount)) punch(fx.current, 600);
       // Zeitbonus (Zielwurf): „+2 s“ unter der Uhr, Zeit läuft länger
       const extra = bonus?.seconds ?? 0;
       if (extra > 0 && !l.timeUp) {
@@ -922,7 +1028,7 @@ export function GameRound({
       if (comboUp) {
         showTip("combo");
         // Jede Stufe klingt höher (×1,5 → ×2 → ×3)
-        sfx("comboUp", { rate: COMBO_PITCH[getMultiplier(streakNow)] ?? 1 });
+        sfx("comboUp", station ? { volume: 0.6 } : { rate: COMBO_PITCH[getMultiplier(streakNow)] ?? 1 });
         later(() => {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
         }, 120);
@@ -956,20 +1062,23 @@ export function GameRound({
           if (k !== i) queueBinEvent(bus.current, k, "peek");
         });
     } else {
-      comboLost(before.streak);
-      sfx("wrong");
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(
-        () => undefined,
-      );
-      shake(fx.current, 0.022, "x");
+      // Pfad: kein Fehlerton, kein Wackeln, keine „Serie weg“-Meldung
+      if (!station) {
+        comboLost(before.streak);
+        sfx("wrong");
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => undefined);
+        shake(fx.current, 0.022, "x");
+      }
       const correctBin = getBinByCategory(ts.item.category) ?? bin;
       // Dezenter Hinweis in jedem Modus: die richtige Tonne hüpft kurz (nimmt
       // keine Zeit und blockiert nichts) – so lernt man auch unter Zeitdruck
       const correctIndex = bins.findIndex((b) => b.key === correctBin.key);
       if (correctIndex !== -1)
         later(() => queueBinEvent(bus.current, correctIndex, "peek"), 250);
+      if (station && correctIndex !== -1)
+        setBinHint({ id, ...layout.binTops[correctIndex], name: t(correctBin.labelKey), color: correctBin.color });
       // Lernkarte: beim Üben und bei „Ohne Fehler“ (die Runde endet danach ohnehin)
-      if (mode === "endless" || mode === "survival") {
+      if (!station && (mode === "endless" || mode === "survival")) {
         setLearn({ id, item: ts.item, bin: correctBin });
         // Mit Begründung bleibt die Karte etwas länger stehen (zum Lesen)
         later(() => {
@@ -983,7 +1092,7 @@ export function GameRound({
         setAim(bus.current, null);
         later(() => {
           setFinished(true);
-        }, learnEndMs(!!learnReason));
+        }, station ? 1500 : learnEndMs(!!learnReason));
       }
     }
     // XP + Level-Aufstieg lokal berechnen; gespeichert wird gebündelt.
@@ -1189,6 +1298,7 @@ export function GameRound({
     return Gesture.Race(pan, tap);
   }, [onBegin, onAim, onRelease, onCancel, onTap, showEnd]);
   /* eslint-enable react-hooks/refs */
+  const sky = useSkyCover(GRAB_EVERYWHERE);
   const onFloatDone = useCallback((id: number) => {
     setFloats((f) => f.filter((x) => x.id !== id));
   }, []);
@@ -1206,7 +1316,7 @@ export function GameRound({
   const newBest =
     bestBefore !== null && stats.score > bestBefore && stats.score > 0;
   return (
-    <GestureDetector gesture={gesture}>
+    <GestureDetector gesture={GRAB_EVERYWHERE ? grabThrow.gesture : gesture}>
       <View style={[styles.root, { width: screenW, height: screenH }]}>
         {ready && (
           <SceneCanvas
@@ -1220,14 +1330,19 @@ export function GameRound({
             bus={bus}
             calm={reduceMotion}
             lang={lang}
-            scene={scene}
-            guide={mode !== "aim"}
-            openLids={mode === "aim"}
+            scene={GRAB_EVERYWHERE ? "hinterhof" : scene}
+            guide={!GRAB_EVERYWHERE && mode !== "aim"}
+            openLids={mode === "aim" || grabThrow.lidsUp}
+            onShown={GRAB_EVERYWHERE ? sky.onShown : undefined}
             warmItems={warmItems}
           />
         )}
+        {sky.element}
         {ready && !showEnd && (
           <>
+            {GRAB_EVERYWHERE && grabThrow.overlay}
+            {missRing && <MissRing key={missRing.id} x={missRing.x} y={missRing.y} near={missRing.near} />}
+            {binHint && <BinHint key={binHint.id} hint={binHint} />}
             {!swapping && (
               <BinLabels
                 bins={bins}
@@ -1293,6 +1408,12 @@ export function GameRound({
                   <View style={styles.topSpacer} />
                 )}
               </View>
+              {station && JUICE_PATH && sky.revealed && (
+                <StarMeter
+                  value={station.kind === "boss" ? stats.maxStreak >= station.goal ? station.goal : stats.streak : stats.correct}
+                  marks={station.kind === "boss" ? [station.goal] : [station.goal, station.goal + 1, station.total]}
+                />
+              )}
               {isTimed(mode) && (
                 <TimerBar timeLeft={timeLeft} total={ROUND_SECONDS} />
               )}
@@ -1301,7 +1422,7 @@ export function GameRound({
             {banner && (
               <View
                 pointerEvents="none"
-                style={[styles.bannerWrap, { top: insets.top + 96 }]}
+                style={[styles.bannerWrap, { top: insets.top + (station && JUICE_PATH ? 112 : 96) }]}
               >
                 <Banner key={banner.id} text={banner.text} />
               </View>
@@ -1326,7 +1447,10 @@ export function GameRound({
                 />
               </View>
             )}
-            {currentItem && (
+            {GRAB_EVERYWHERE && sky.revealed && currentItem && (
+              <ItemPill text={itemName(currentItem)} hint={hasThrown ? undefined : t("trick.curveHint")} bottom={insets.bottom + Spacing.lg} />
+            )}
+            {!GRAB_EVERYWHERE && currentItem && (
               <View
                 pointerEvents="none"
                 style={[styles.overlayRow, { top: itemTagTop }]}
@@ -1373,11 +1497,22 @@ export function GameRound({
 }
 /** Die 3D-Fläche. Eigene memo-Komponente: Punkte, Lob, „+10“ und Timer
  *  rendern nur das HUD neu – die Canvas (und R3F) bleiben unberührt. */
+/** Meldet einmal, wenn die Szene ein paar Bilder gezeichnet hat (vorher baut sie sich sichtbar auf). */
+function FirstFrames({ onShown }: { onShown: () => void }) {
+  const frames = useRef(0);
+  useFrame(() => {
+    // Erst nach dem Aufbau aufdecken (Shader, erste Modelle) – das Haken passiert dahinter
+    if (frames.current < 24 && ++frames.current === 24) onShown();
+  });
+  return null;
+}
+
 export const SceneCanvas = memo(function SceneCanvas({
   width,
   height,
+  onShown,
   ...scene
-}: { width: number; height: number } & ComponentProps<typeof GameScene>) {
+}: { width: number; height: number; onShown?: () => void } & ComponentProps<typeof GameScene>) {
   return (
     <Canvas
       style={{ position: "absolute", left: 0, top: 0, width, height }}
@@ -1397,6 +1532,7 @@ export const SceneCanvas = memo(function SceneCanvas({
       }
     >
       <GameScene {...scene} />
+      {onShown && <FirstFrames onShown={onShown} />}
     </Canvas>
   );
 });

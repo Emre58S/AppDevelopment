@@ -48,6 +48,7 @@ function CameraRig({
 }) {
   const rig = useRef({
     intro: calm ? 1 : 0,
+    zoom: 0,
     logged: false,
     look: layout.camera.target.clone(),
     pos: layout.camera.position
@@ -85,6 +86,10 @@ function CameraRig({
     );
 
     state.camera.position.copy(rig.current.pos);
+    // Großer Moment: ein Stück zum Blickpunkt heran und sanft zurück
+    const punching = performance.now() < fx.current.punchUntil;
+    rig.current.zoom = THREE.MathUtils.damp(rig.current.zoom, punching ? 1 : 0, punching ? 9 : 5, delta);
+    state.camera.position.lerp(rig.current.look, 0.13 * rig.current.zoom);
 
     if (fx.current.shakeAxis === "x") {
       state.camera.position.x += offset;

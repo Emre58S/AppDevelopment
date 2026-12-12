@@ -10,7 +10,6 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
-import { useShell } from "@/components/nav/shell-context";
 import { AppText } from "@/components/ui/app-text";
 import { ChestIcon } from "@/components/ui/chest-icon";
 import { press, tapHaptic } from "@/components/ui/press";
@@ -32,7 +31,6 @@ const KIND_EMOJI: Record<Mission["kind"], string> = {
 export function MissionSlots({ day, chestsWaiting }: { day: MissionDay; chestsWaiting: number }) {
   const { t } = useI18n();
   const { colors } = useAppTheme();
-  const shell = useShell();
   const done = day.done.length;
   const total = day.missions.length;
   const [open, setOpen] = useState(false);
@@ -72,8 +70,7 @@ export function MissionSlots({ day, chestsWaiting }: { day: MissionDay; chestsWa
           onPress={() => {
             sfx("tap");
             tapHaptic();
-            if (shell.inShell) shell.goArea("regal", "today");
-            else router.push("/sammlung");
+            router.push("/missionen");
           }}
           style={({ pressed }) => pressed && press.pressedLarge}
         >

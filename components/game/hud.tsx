@@ -9,6 +9,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { JUICE_FLY_POINTS } from "@/game/juice";
 import { AppText } from "@/components/ui/app-text";
 import { Button } from "@/components/ui/button";
 import { press, tapHaptic } from "@/components/ui/press";
@@ -65,6 +66,19 @@ function useCountUp(target: number) {
   return shown;
 }
 
+/** `value`, aber erst nach `ms` (ohne Bewegung sofort). */
+function useArrived(value: number, ms: number) {
+  const { reduceMotion } = useAppSettings();
+  const [late, setLate] = useState(value);
+  const wait = reduceMotion ? 0 : ms;
+  useEffect(() => {
+    if (!wait) return;
+    const timer = setTimeout(() => setLate(value), wait);
+    return () => clearTimeout(timer);
+  }, [value, wait]);
+  return wait ? late : value;
+}
+
 function usePulse(value: unknown, amount = 0.18) {
   const { reduceMotion } = useAppSettings();
   const [v] = useState(() => new Animated.Value(1));
@@ -109,8 +123,10 @@ export function ScoreBadge({
 }) {
   const { t, formatNumber } = useI18n();
   const { colors } = useAppTheme();
-  const pulse = usePulse(score, 0.1);
-  const shown = useCountUp(score);
+  // Zählt erst, wenn die fliegenden Punkte oben ankommen
+  const arrived = useArrived(score, JUICE_FLY_POINTS ? FLY_MS - 60 : 0);
+  const pulse = usePulse(arrived, JUICE_FLY_POINTS ? 0.22 : 0.1);
+  const shown = useCountUp(arrived);
   // Multiplikator als eigenes Abzeichen: hüpft, wenn er steigt
   const multPulse = usePulse(multiplier, 0.35);
 
@@ -446,18 +462,32 @@ export function Praise({ text, gold }: { text: string; gold: boolean }) {
   );
 }
 
-export type FloatText = { id: number; x: number; y: number; text: string; color: string };
+export type FloatText = {
+  id: number;
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  /** Fliegt dorthin (Punkte → Anzeige oben) statt nur aufzusteigen. */
+  to?: { x: number; y: number };
+};
+
+/** Flugdauer bis zur Punkte-Anzeige; so lange wartet auch der Zähler. */
+const FLY_MS = 750;
 
 export function FloatingText({ item, onDone }: { item: FloatText; onDone: (id: number) => void }) {
   const [v] = useState(() => new Animated.Value(0));
+  const { reduceMotion } = useAppSettings();
+  const to = reduceMotion ? undefined : item.to;
+  const flies = !!to;
   useEffect(() => {
     Animated.timing(v, {
       toValue: 1,
-      duration: 800,
-      easing: Easing.out(Easing.cubic),
+      duration: flies ? FLY_MS : 800,
+      easing: flies ? Easing.linear : Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start(() => onDone(item.id));
-  }, [v, item.id, onDone]);
+  }, [v, item.id, onDone, flies]);
 
   return (
     <Animated.View
@@ -467,11 +497,18 @@ export function FloatingText({ item, onDone }: { item: FloatText; onDone: (id: n
         {
           left: item.x - 50,
           top: item.y - 16,
-          opacity: v.interpolate({ inputRange: [0, 0.15, 0.7, 1], outputRange: [0, 1, 1, 0] }),
-          transform: [
-            { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -50] }) },
-            { scale: v.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0.6, 1.1, 1] }) },
-          ],
+          opacity: v.interpolate({ inputRange: [0, 0.15, to ? 0.9 : 0.7, 1], outputRange: [0, 1, 1, to ? 0.4 : 0] }),
+          transform: to
+            ? [
+                // erst aus der Tonne hüpfen, kurz stehen, dann beschleunigt nach oben fliegen
+                { translateX: v.interpolate({ inputRange: [0, 0.4, 0.65, 1], outputRange: [0, 0, (to.x - item.x) * 0.3, to.x - item.x] }) },
+                { translateY: v.interpolate({ inputRange: [0, 0.2, 0.4, 0.65, 1], outputRange: [0, -34, -30, -30 + (to.y - item.y) * 0.3, to.y - item.y] }) },
+                { scale: v.interpolate({ inputRange: [0, 0.2, 0.4, 1], outputRange: [0.6, 1.45, 1.25, 0.65] }) },
+              ]
+            : [
+                { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -50] }) },
+                { scale: v.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0.6, 1.1, 1] }) },
+              ],
         },
       ]}
     >

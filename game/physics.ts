@@ -326,6 +326,8 @@ export type Ball = {
   drift: number;
   /** Drall (Test-Level): seitliche Beschleunigung in x, bis er irgendwo anstößt. */
   curve?: number;
+  /** Test-Level: Treffer am Hinterrand unter dem Deckel fallen hinein. */
+  softRim?: boolean;
 };
 
 export type BinPart = "rim" | "wall" | "lid";
@@ -393,6 +395,24 @@ function bounce(ball: Ball, normal: THREE.Vector3, depth: number, restitution: n
   return -vn;
 }
 
+/** Gutmütiger Hinterrand: kleiner Hopser nach vorn in die Öffnung, statt wegzuprallen. */
+function catchBack(ball: Ball, bin: BinCollider) {
+  const s = BIN_SHAPE;
+  const lx = ball.p.x - bin.x;
+  const vy = THREE.MathUtils.clamp(ball.v.y, 0, 1.6);
+  const drop = Math.max(ball.p.y - (s.top - 0.2), 0.05);
+  const t = (vy + Math.sqrt(vy * vy + 2 * GRAVITY * drop)) / GRAVITY;
+  ball.v.set((bin.x + lx * 0.3 - ball.p.x) / t, vy, (bin.z + 0.05 - ball.p.z) / t);
+}
+
+/** Liegt der Ball über dem hinteren Rand (Scharnierseite) der offenen Tonne? */
+function atBackRim(ball: Ball, bin: BinCollider) {
+  const s = BIN_SHAPE;
+  const lx = ball.p.x - bin.x;
+  const lz = ball.p.z - bin.z;
+  return !!ball.softRim && Math.abs(lx) < s.halfW - 0.04 && lz < -0.15 && lz > -s.halfD - 0.1 && ball.p.y > s.top - BALL_R / 2;
+}
+
 function collideBin(ball: Ball, bin: BinCollider, i: number, events: BallEvent[]) {
   const s = BIN_SHAPE;
   const r = BALL_R;
@@ -414,6 +434,7 @@ function collideBin(ball: Ball, bin: BinCollider, i: number, events: BallEvent[]
       if (d < r && d > 1e-6) {
         n.divideScalar(d);
         touch(ball, events, i, "rim", bounce(ball, n, r - d, 0.5));
+        if (atBackRim(ball, bin)) catchBack(ball, bin);
       }
       if (p.y < s.top) ball.inside = i;
       return;
@@ -447,6 +468,10 @@ function collideBin(ball: Ball, bin: BinCollider, i: number, events: BallEvent[]
   const onRim = n.y > 0.5;
   const speed = bounce(ball, n, r - d, 0.42);
   touch(ball, events, i, onRim ? "rim" : "wall", speed);
+  if (open && speed > 0.4 && atBackRim(ball, bin)) {
+    catchBack(ball, bin);
+    return;
+  }
   if (onRim && open && speed > 0.4) {
     // Gutmütiger Rand: knapp daneben → Schubs Richtung Öffnung
     const ox = Math.max(Math.abs(lx) - s.openHalfW, 0);
@@ -480,6 +505,11 @@ function collideLid(ball: Ball, bin: BinCollider, i: number, events: BallEvent[]
   const firstLid = ball.via !== "lid";
   const speed = bounce(ball, n, reach - Math.abs(dist), LID_RESTITUTION);
   touch(ball, events, i, "lid", speed);
+  // Untere Hälfte des Deckels (die „Kante unter dem Deckel“ aus Spielersicht): fällt hinein (Test-Level)
+  if (ball.softRim && side < 0 && speed > 0.4 && lid > LID_OPEN_MIN && along < 0.68 && Math.abs(ball.p.x - bin.x) < s.lidHalfW) {
+    catchBack(ball, bin);
+    return;
+  }
   // Von vorn ans offene Brett: meistens Richtung Öffnung abprallen lassen
   if (firstLid && side < 0 && speed > 0.4 && lid > LID_OPEN_MIN) bankAssist(ball, bin, along);
 }

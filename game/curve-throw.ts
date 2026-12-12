@@ -123,3 +123,79 @@ export function spinBoost(curve: number, flickDx: number, flickDy: number): numb
   if (Math.sign(tilt) !== Math.sign(curve)) return curve;
   return curve * (1 + 0.5 * Math.min(Math.abs(tilt) / 0.6, 1));
 }
+
+/* ── Bogen nach Wischlänge und -tempo (JUICE_CURVE_SNAP) ──
+ * Länge → wie WEIT er ausholt (lange Wischer = weite Würfe brauchen mehr Kurve).
+ * Tempo → vor allem wie FRÜH er eindreht. Die Landung bleibt immer am Wischpunkt. */
+
+/** Wischtempo (px/s): ab hier zählt es, ab hier voll. */
+const SNAP_FROM = 1200;
+const SNAP_FULL = 2600;
+/** Wischlänge (px): ab hier zählt sie, ab hier voll. */
+const LONG_FROM = 220;
+const LONG_FULL = 520;
+/** So viel mehr Bogen bei vollem Tempo bzw. voller Länge (zusammen höchstens ×2,3). */
+const SNAP_GAIN = 0.5;
+const LONG_GAIN = 0.8;
+/** Auch ein langer Wisch lenkt etwas früher ein (Anteil an „früh“). */
+const LONG_EARLY = 0.4;
+
+const unit = (v: number) => Math.min(Math.max(v, 0), 1);
+
+export const snapOf = (vy: number) => unit((-vy - SNAP_FROM) / (SNAP_FULL - SNAP_FROM));
+export const longOf = (length: number) => unit((length - LONG_FROM) / (LONG_FULL - LONG_FROM));
+
+/** Länge des ganzen Aufwärts-Wischs (px). Der Schnipp (flickSegment) misst nur das letzte Stück. */
+export function strokeLength(swirl: Swirl): number {
+  const { samples } = swirl;
+  const end = samples[samples.length - 1];
+  let i = samples.length - 1;
+  while (i > 0 && samples[i - 1].y > samples[i].y && end.t - samples[i - 1].t <= 700) i--;
+  return Math.hypot(end.x - samples[i].x, end.y - samples[i].y);
+}
+
+/** Der Bogen eines Wurfs: `size` = Weite (mit Vorzeichen), `early` 0 … 1 = wie früh er einlenkt.
+ *  Start-Seitentempo ist −size/Flugzeit. `maxOut`: weiter holt er nicht seitlich aus (Bildrand). */
+export function bendOf(curve: number, flightT: number, snap: number, long: number, maxOut = Infinity) {
+  const early = unit(snap + LONG_EARLY * long);
+  const reach = Math.min(CURVE_ARC_REACH, CURVE_ARRIVE_SPEED * flightT);
+  const wanted = Math.abs(curve) * reach * (1 + SNAP_GAIN * snap + LONG_GAIN * long);
+  // größte Ausbuchtung je Einheit Weite: 1/4 (gleichmäßig) … 4/27 (früh)
+  const peak = 0.25 - (0.25 - 4 / 27) * early;
+  return { size: Math.sign(curve) * Math.min(wanted, Math.max(maxOut, 0) / peak), early };
+}
+
+/** Seitliche Beschleunigung nach `t` Sekunden; nach der Flugzeit 0.
+ *  early 0: gleichmäßiger Bogen. early 1: lenkt gleich stark ein und läuft am Ziel gerade aus. */
+export function bendAccel(bend: { size: number; early: number }, flightT: number, t: number): number {
+  if (t >= flightT) return 0;
+  const { size, early } = bend;
+  return (size * (2 * (1 - early) + early * (4 - (6 * t) / flightT))) / (flightT * flightT);
+}
+
+/* ── Gegendrall (JUICE_CURVE_HOOK): zur einen Seite gewischt, zur anderen gedreht ──
+ * Der Ball fliegt in Wischrichtung los und biegt stetig in Drehrichtung ab; die Landung wandert mit. */
+
+/** Anteil der seitlichen Zielweite, den voller Gegendrall zurückholt – und die Obergrenze (Welt-Einheiten). */
+const HOOK_SHARE = 0.9;
+const HOOK_MAX = 2.2;
+/** Anteil bei ruhigem Wurf; schnell und lang gewischt gibt den Rest dazu. */
+const HOOK_CALM = 0.75;
+
+/** Wie kräftig war der Wurf? 0 bei normalen/ruhigen Würfen, 1 bei schnell und lang. */
+export const powerOf = (snap: number, long: number) => unit(snap + long - 0.5);
+
+/** Wie weit der Gegendrall den Ball zurückholt (Welt-x, mit Vorzeichen). `aimX` = wie weit seitlich vom
+ *  Abwurfpunkt gezielt wurde. Je weiter außen, desto mehr; Drall zur selben Seite: 0. */
+export function hookOf(curve: number, snap: number, long: number, aimX: number): number {
+  if (!curve || !aimX || Math.sign(curve) === Math.sign(aimX)) return 0;
+  const back = Math.min(Math.abs(aimX) * HOOK_SHARE, HOOK_MAX);
+  const force = HOOK_CALM + (1 - HOOK_CALM) * powerOf(snap, long);
+  return Math.sign(curve) * back * Math.min(Math.abs(curve), 1) * force;
+}
+
+/** Gleichmäßige Seitenkraft dafür (wie echter Drall); versetzt nach `flightT` genau um `hook`. */
+export function hookAccel(hook: number, flightT: number, t: number): number {
+  if (t >= flightT) return 0;
+  return (2 * hook) / (flightT * flightT);
+}
