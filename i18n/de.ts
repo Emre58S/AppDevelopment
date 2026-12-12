@@ -159,6 +159,8 @@ export const de = {
   "trick.title.backyard": "Level 1 · Hinterhof",
   "trick.tries": "Versuche",
   "start.test": "▶ Trickmodus (Test)",
+  "start.throw": "Werfen",
+  "start.throwHint": "Papierball auf eine Tonne werfen",
   "trick.curve": "Kurvenball!",
   "trick.curveHint": "Hochschnippen · Kreisen = Kurve",
   "trick.hit": "Treffer!",

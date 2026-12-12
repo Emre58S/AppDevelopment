@@ -160,6 +160,8 @@ export const en: Translations = {
   "trick.title.backyard": "Level 1 · Backyard",
   "trick.tries": "Tries",
   "start.test": "▶ Trick mode (test)",
+  "start.throw": "Throw",
+  "start.throwHint": "Throw the paper ball at a bin",
   "trick.curve": "Curveball!",
   "trick.curveHint": "Flick up · Circle = curve",
   "trick.hit": "Hit!",

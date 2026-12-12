@@ -128,3 +128,12 @@ $i.Facets(@(62, 26, 194, 26, 186, 96, 164, 144, 128, 160, 92, 144, 70, 96), (C "
 $i.Facets((N 128 78 20 20 5), (C "#FFF3B0"), $false, 0.05)
 $i.Save("$Out/pokal.png")
 Write-Output "fertig: $Out"
+
+# Papierball (Startschirm: zum Werfen auf die Tonnen)
+$i = [Icon]::new()
+$i.Facets((N 128 132 100 94 9 0.2), (C "#EEF1F4"))
+$i.Facets(@(70, 96, 128, 74, 150, 120, 104, 150), (C "#FFFFFF"), $false, 0.1)
+$i.Facets(@(150, 120, 196, 112, 186, 176, 128, 190), (C "#D9DEE5"), $false, 0.1)
+$i.Facets(@(104, 150, 128, 190, 80, 196, 52, 150), (C "#E3E7EC"), $false, 0.1)
+$i.Save("$Out/ball.png")
+Write-Output "ball fertig"

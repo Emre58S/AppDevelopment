@@ -29,7 +29,7 @@ public class World {
   public double Z = 1, S = 1, X0 = 0, Top, Bot, SA, SB;
   public double[] Up, Down;                  // Naht: {Lsrc, Rsrc, Cout, PW}
   public double[] Mean = new double[3]; public double[,] Inv = new double[3,3];
-  public int Rows; public int Off; public byte[] Out; public int[] Swatch; public double[] SwatchMean, SwatchBlur;
+  public int Rows; public int Off; public byte[] Out; public int[] Swatch; public double[] SwatchMean, SwatchBlur; public List<int[]> Bank; public double[] BankMean;
 }
 
 public static class Karte {
@@ -122,14 +122,31 @@ public static class Karte {
       for (int x = Math.Max(0, x0); x <= Math.Min(w.W4 - 1, x1); x++) {
         double dx = (x - tx * 4) / rx, dy = (y - ty * 4) / ry, r = Math.Sqrt(dx * dx + dy * dy);
         if (r >= 1) continue;
-        double a = r < 0.84 ? 1 : Sm((1 - r) / 0.16);
+        double a = r < 0.9 ? 1 : Sm((1 - r) / 0.1);
         double sx = fx * 4 + (x - tx * 4) / s, sy = fy * 4 + (y - ty * 4) / s;
         int i = (y * w.W4 + x) * 3;
         if (occlude) {
           double front = Sm((y - (ty * 4 - ry * 0.15)) / (ry * 0.3));
           double[] o = { src[i + 2], src[i + 1], src[i] };
           double notPath = Math.Max(0, Math.Min(1, (Dist(w, o) - 2.6) / 1.2));
+          // innerhalb des alten (kleineren) Steins ist nichts „davor“ – sonst scheint sein Rand durch
+          if (r * s < 1.05) notPath = 0;
           a *= 1 - front * notPath;
+        }
+        if (occlude) {
+          // nur den Stein selbst (grau, Rand, Schatten) übernehmen: Weg und Wiese aus der Vorlage nicht mit
+          // vergrößern – sonst wirkt der Stein mit dem Hintergrund verwischt
+          double[] sc = { Sample(src, w.W4, w.H4, sx, sy, 2), Sample(src, w.W4, w.H4, sx, sy, 1), Sample(src, w.W4, w.H4, sx, sy, 0) };
+          double stoneLike = Greenish(sc[0], sc[1], sc[2]) ? 0 : Sm((Dist(w, sc) - 2.8) / 0.6);
+          a *= stoneLike;
+          // vergrößerter Stein: leicht nachschärfen (Unschärfemaske), sonst wirkt er weich
+          for (int c = 0; c < 3; c++) {
+            double v = Sample(src, w.W4, w.H4, sx, sy, c), d = 1.6;
+            double bl = (Sample(src, w.W4, w.H4, sx - d, sy, c) + Sample(src, w.W4, w.H4, sx + d, sy, c) + Sample(src, w.W4, w.H4, sx, sy - d, c) + Sample(src, w.W4, w.H4, sx, sy + d, c)) / 4;
+            double sv = Math.Max(0, Math.Min(255, v + 0.9 * (v - bl)));
+            w.P[i + c] = (byte)Math.Round(w.P[i + c] * (1 - a) + sv * a);
+          }
+          continue;
         }
         for (int c = 0; c < 3; c++) w.P[i + c] = (byte)Math.Round(w.P[i + c] * (1 - a) + Sample(src, w.W4, w.H4, sx, sy, c) * a);
       }
@@ -232,15 +249,14 @@ public static class Karte {
       pts.Add(new[] { x, y });
     }
     if (pts.Count == 0) return;
-    // Füllung: Grundton glatt aus dem umgebenden Weg (nur Weg-Pixel, Wiese zählt nicht), darauf die feine Körnung
-    // eines echten Sandstücks dieser Welt – so bleibt die Stelle scharf und ohne Muster
-    if (w.Swatch == null) FindSwatch(w);
+    // Füllung: Grundton glatt aus dem umgebenden Weg (Laplace), darauf echte Wegstücke dieser Welt als Flicken
+    // (je 56 px, schmale Übergänge) – volle Struktur mit Kieseln und Streifen, nichts weichgezeichnet
+    if (w.Bank == null) BuildBank(w);
     var copy = (byte[])src.Clone();
     int G = 4, gx0 = Math.Max(0, x0), gy0 = Math.Max(0, y0), gw = (Math.Min(w.W4 - 1, x1) - gx0) / G + 1, gh = (Math.Min(w.H4 - 1, y1) - gy0) / G + 1;
-    var inMask = new bool[w.W4 * 0 + (x1 - x0 + 3) * (y1 - y0 + 3)];
+    var inMask = new bool[(x1 - x0 + 3) * (y1 - y0 + 3)];
     Func<int, int, int> mi = (x, y) => (y - y0 + 1) * (x1 - x0 + 3) + (x - x0 + 1);
     foreach (var p in pts) inMask[mi(p[0], p[1])] = true;
-    // Zellen: 0 = Weg bekannt (Randwert), 1 = unbekannt (zu füllen), 2 = kein Weg (ignorieren)
     var kind = new int[gw * gh]; var val = new double[gw * gh, 3];
     for (int gy = 0; gy < gh; gy++) for (int gxx = 0; gxx < gw; gxx++) {
       int m = 0, pth = 0; double[] sum = new double[3];
@@ -248,14 +264,14 @@ public static class Karte {
         bool insideBox = xx >= x0 && xx <= x1 && yy >= y0 && yy <= y1;
         if (insideBox && inMask[mi(xx, yy)]) { m++; continue; }
         int i = (yy * w.W4 + xx) * 3; double[] c = { copy[i + 2], copy[i + 1], copy[i] };
-        if (!Greenish(c[0], c[1], c[2]) && Lum(copy, i) > PathLum(w) * 0.42 && GreyAt(copy, i) >= 30) { pth++; for (int k = 0; k < 3; k++) sum[k] += copy[i + k]; }
+        if (!Greenish(c[0], c[1], c[2]) && GreyAt(copy, i) >= 30 && Dist(w, c) < 3.2) { pth++; for (int k = 0; k < 3; k++) sum[k] += copy[i + k]; }
       }
       int id = gy * gw + gxx;
       if (m > 0) { kind[id] = 1; for (int k = 0; k < 3; k++) val[id, k] = w.Mean[2 - k]; }
       else if (pth > 0) { kind[id] = 0; for (int k = 0; k < 3; k++) val[id, k] = sum[k] / pth; }
       else kind[id] = 2;
     }
-    for (int it = 0; it < 600; it++) {
+    for (int it = 0; it < 700; it++) {
       for (int gy = 0; gy < gh; gy++) for (int gxx = 0; gxx < gw; gxx++) {
         int id = gy * gw + gxx; if (kind[id] != 1) continue;
         double[] sum = new double[3]; int nn = 0;
@@ -264,37 +280,34 @@ public static class Karte {
         if (nn > 0) for (int k = 0; k < 3; k++) val[id, k] = val[id, k] + 1.6 * (sum[k] / nn - val[id, k]);
       }
     }
-    // Körnung: Sandstück minus geglättete Version (nur feine Struktur), in zufälligen Blöcken versetzt
-    int SX = w.Swatch[0], SY = w.Swatch[1], SWW = w.Swatch[2], SWH = w.Swatch[3];
-    var rnd = new Random((int)(st.X * 31 + st.Y * 7)); int offU = rnd.Next(SWW), offV = rnd.Next(SWH);
-    Func<int, int, int> refl = (v, n) => { v = ((v % (2 * n)) + 2 * n) % (2 * n); return v < n ? v : 2 * n - 1 - v; };
+    // Wegstücke aus ähnlicher Bildhöhe (gleiche Perspektive) bevorzugen
+    var bankNear = w.Bank.OrderBy(q2 => Math.Abs(q2[1] - cy)).Take(40).ToList();
+    const int T = 44, O = 8;
+    Func<int, int, int[]> pick = (cxI, cyI) => {
+      uint h = (uint)(cxI * 73856093 ^ cyI * 19349663 ^ w.Num * 83492791 ^ (int)st.X * 2654435761u);
+      h ^= h >> 13; h *= 0x5bd1e995; h ^= h >> 15; return bankNear[(int)(h % (uint)bankNear.Count)]; };
     foreach (var p in pts) {
       int x = p[0], y = p[1];
       double fx = (x - gx0) / (double)G - 0.5, fy = (y - gy0) / (double)G - 0.5;
       int ix = Math.Max(0, Math.Min(gw - 2, (int)Math.Floor(fx))), iy = Math.Max(0, Math.Min(gh - 2, (int)Math.Floor(fy)));
       double tx = Math.Max(0, Math.Min(1, fx - ix)), ty = Math.Max(0, Math.Min(1, fy - iy));
-      int sx = SX + refl(x - (int)cx + offU, SWW), sy = SY + refl(y - (int)cy + offV, SWH);
       double dx = (x - cx) / rx, dy = (y - cy) / ry, r = Math.Sqrt(dx * dx + dy * dy);
-      int i = (y * w.W4 + x) * 3, j = (sy * w.W4 + sx) * 3;
+      int i = (y * w.W4 + x) * 3;
       double[] c2 = { copy[i + 2], copy[i + 1], copy[i] };
       bool rest = GreyAt(copy, i) < 36 || Dist(w, c2) >= 3.2;
-      double a = r < 1 ? 1 : rest ? Sm((2.0 - r) / 0.35) : Sm((1.3 - r) / 0.3);
-      // Körnung: Feinstruktur eines Sandstücks, in 32-px-Blöcken zufällig versetzt und weich überblendet
-      // (keine Spiegelachsen, keine Wiederholung)
-      var gr = new double[3];
-      {
-        const int B = 32; double fbx = x / (double)B - 0.5, fby = y / (double)B - 0.5; int kbx = (int)Math.Floor(fbx), kby = (int)Math.Floor(fby);
-        double ubx = fbx - kbx, uby = fby - kby;
-        for (int bi = 0; bi < 2; bi++) for (int bj = 0; bj < 2; bj++) {
-          int hx = kbx + bi, hy = kby + bj; uint hsh = (uint)(hx * 73856093 ^ hy * 19349663 ^ w.Num * 83492791);
-          hsh ^= hsh >> 13; hsh *= 0x5bd1e995; hsh ^= hsh >> 15;
-          int ox = (int)(hsh % (uint)SWW), oy = (int)((hsh >> 12) % (uint)SWH);
-          int u = ((x + ox) % SWW + SWW) % SWW, v = ((y + oy) % SWH + SWH) % SWH;
-          double wt = (bi == 0 ? 1 - ubx : ubx) * (bj == 0 ? 1 - uby : uby);
-          int jj = ((SY + v) * w.W4 + SX + u) * 3;
-          for (int c = 0; c < 3; c++) gr[c] += wt * (copy[jj + c] - w.SwatchBlur[(v * SWW + u) * 3 + c]);
-        }
-        for (int c = 0; c < 3; c++) gr[c] = Math.Max(-45, Math.Min(45, gr[c]));
+      double a = r < 1.15 ? 1 : rest ? Sm((2.0 - r) / 0.2) : Sm((1.3 - r) / 0.15);
+      // Flicken: Zelle (x/T, y/T), Nachbarzellen nur im schmalen Übergang (O px) dazumischen
+      var tex = new double[3]; double tw = 0;
+      int kx = (int)Math.Floor(x / (double)T), ky = (int)Math.Floor(y / (double)T);
+      if (bankNear.Count > 0) for (int bx = kx - 1; bx <= kx + 1; bx++) for (int by = ky - 1; by <= ky + 1; by++) {
+        double ux = x - bx * T, uy = y - by * T;   // Lage in der Zelle (0..T), Übergang reicht O darüber hinaus
+        if (ux < -O || ux > T + O || uy < -O || uy > T + O) continue;
+        double wx = Sm(Math.Min(ux + O, T + O - ux) / (2.0 * O)), wy = Sm(Math.Min(uy + O, T + O - uy) / (2.0 * O));
+        double wt = wx * wy; if (wt <= 0) continue;
+        var bp = pick(bx, by); int sx = bp[0] + O + (int)ux, sy = bp[1] + O + (int)uy;
+        int j = (sy * w.W4 + sx) * 3;
+        for (int k = 0; k < 3; k++) tex[k] += wt * (copy[j + k] - w.BankMean[bp[2] * 3 + k]);
+        tw += wt;
       }
       for (int k = 0; k < 3; k++) {
         double baseV = 0, wsum = 0;
@@ -302,12 +315,29 @@ public static class Karte {
           int id = (iy + v2) * gw + (ix + u); if (kind[id] == 2) continue;
           double wt = (u == 0 ? 1 - tx : tx) * (v2 == 0 ? 1 - ty : ty) + 1e-6; baseV += val[id, k] * wt; wsum += wt; }
         baseV = wsum > 0 ? baseV / wsum : w.Mean[2 - k];
-        double grain = gr[k];
-        double v = baseV + grain;
+        double v = baseV + (tw > 0 ? tex[k] / tw : 0);
         w.P[i + k] = (byte)Math.Max(0, Math.Min(255, Math.Round(copy[i + k] * (1 - a) + v * a)));
       }
     }
     Log.AppendLine("  Welt " + w.Num + ": Stein bei " + (int)st.X + "," + (int)st.Y + " entfernt");
+  }
+  /// Sammlung sauberer Wegstücke (T + 2·O Kantenlänge): nur Weg-Farbe, keine Steine, keine Wiese
+  static void BuildBank(World w) {
+    const int S = 44 + 16; w.Bank = new List<int[]>(); var means = new List<double>();
+    for (int y = 8; y + S < w.H4 - 8; y += 12) for (int x = 8; x + S < w.W4 - 8; x += 12) {
+      bool ok = true; double[] m = new double[3]; int n = 0, off = 0;
+      for (int yy = y; yy < y + S && ok; yy += 5) for (int xx = x; xx < x + S; xx += 5) {
+        int i = (yy * w.W4 + xx) * 3; double[] c = { w.P[i + 2], w.P[i + 1], w.P[i] };
+        if (Greenish(c[0], c[1], c[2]) || NearAnyStone(w, xx / 4.0, yy / 4.0)) { ok = false; break; }
+        if (GreyAt(w.P, i) < 30 || Dist(w, c) > 2.8) off++;   // Kiesel und Streifen gehören dazu
+        for (int k = 0; k < 3; k++) m[k] += w.P[i + k]; n++;
+      }
+      if (!ok || off > n * 0.1) continue;
+      w.Bank.Add(new[] { x, y + S / 2 - S / 2, w.Bank.Count }); for (int k = 0; k < 3; k++) means.Add(m[k] / n);
+    }
+    // Lage für die Sortierung nach Höhe: Mitte des Stücks (Index 1), Ecke für das Kopieren getrennt halten
+    w.BankMean = means.ToArray();
+    Log.AppendLine("Welt " + w.Num + ": " + w.Bank.Count + " saubere Wegstücke");
   }
   /// größtes reines Wegstück der Welt (für die Füllung), Steine und Ränder ausgeschlossen
   static void FindSwatch(World w) {
