@@ -181,8 +181,8 @@ function Spot({
   /** Tippfläche: so groß wie der Stein, aber nie kleiner als ein Finger braucht. */
   const w = Math.max(stone.w * scale, 38);
   const h = Math.max(stone.w * scale * 0.62, 28);
-  /** Nummern-Knopf, oben auf dem Stein (überall gleich groß). */
-  const d = Math.min(PATH_WIDTH * scale * 0.082, 46);
+  /** Nummern-Knopf, mittig auf dem Stein und deutlich kleiner als er (der Stein bleibt als Rand sichtbar). */
+  const d = Math.max(Math.min(stone.w * scale * 0.56, 40), 24);
   return (
     <View
       pointerEvents="box-none"

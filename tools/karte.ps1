@@ -36,7 +36,7 @@ public static class Karte {
   const int W = 756, H = 1344, OW = 1008; const double Q = OW / (double)W;
   const int OV = 60, D = 320;                // Überlappung und Auslauf der Wegangleichung (Einheiten)
   const double TS = 80, TP = 96;             // Steingröße und Steinabstand von Welt 6
-  public static StringBuilder Log = new StringBuilder(); public static double Thr = 0.6; public static bool LevelsOnly = true; public static int LevelCount = 39; public static double LevelScale = 1.22; public static bool EvenSpacing = false;   // gleiche Weglängen: sichtbare Abstände schwanken trotzdem, Level rutschen in Nachbarwelten
+  public static StringBuilder Log = new StringBuilder(); public static double Thr = 0.6; public static bool LevelsOnly = true; public static int LevelCount = 39; public static double LevelScale = 1.5; public static bool EvenSpacing = false;   // gleiche Weglängen: sichtbare Abstände schwanken trotzdem, Level rutschen in Nachbarwelten
 
   static double Sm(double t) { t = Math.Max(0, Math.Min(1, t)); return t * t * (3 - 2 * t); }
 
@@ -248,7 +248,7 @@ public static class Karte {
         bool insideBox = xx >= x0 && xx <= x1 && yy >= y0 && yy <= y1;
         if (insideBox && inMask[mi(xx, yy)]) { m++; continue; }
         int i = (yy * w.W4 + xx) * 3; double[] c = { copy[i + 2], copy[i + 1], copy[i] };
-        if (!Greenish(c[0], c[1], c[2]) && Lum(copy, i) > PathLum(w) * 0.6 && GreyAt(copy, i) >= 36) { pth++; for (int k = 0; k < 3; k++) sum[k] += copy[i + k]; }
+        if (!Greenish(c[0], c[1], c[2]) && Lum(copy, i) > PathLum(w) * 0.42 && GreyAt(copy, i) >= 30) { pth++; for (int k = 0; k < 3; k++) sum[k] += copy[i + k]; }
       }
       int id = gy * gw + gxx;
       if (m > 0) { kind[id] = 1; for (int k = 0; k < 3; k++) val[id, k] = w.Mean[2 - k]; }
@@ -294,7 +294,7 @@ public static class Karte {
           int jj = ((SY + v) * w.W4 + SX + u) * 3;
           for (int c = 0; c < 3; c++) gr[c] += wt * (copy[jj + c] - w.SwatchBlur[(v * SWW + u) * 3 + c]);
         }
-        for (int c = 0; c < 3; c++) gr[c] = Math.Max(-12, Math.Min(12, gr[c] * 1.4));
+        for (int c = 0; c < 3; c++) gr[c] = Math.Max(-45, Math.Min(45, gr[c]));
       }
       for (int k = 0; k < 3; k++) {
         double baseV = 0, wsum = 0;
@@ -311,12 +311,12 @@ public static class Karte {
   }
   /// größtes reines Wegstück der Welt (für die Füllung), Steine und Ränder ausgeschlossen
   static void FindSwatch(World w) {
-    int bw = 40 * 4, bh = 26 * 4; double best = -1; int bx = 0, by = 0;   // glatter Sand ohne Kiesel: nichts darf vom Wegton abweichen
+    int bw = 40 * 4, bh = 26 * 4; double best = -1; int bx = 0, by = 0;   // typischer Weg mit Kieseln und Streifen (glatter Sand sah wie ein verwischter Fleck aus), keine Wiese
     for (int y = 40; y + bh < w.H4 - 40; y += 24) for (int x = 40; x + bw < w.W4 - 40; x += 24) {
       int ok = 0, n = 0; bool bad = false;
       for (int yy = y; yy < y + bh && !bad; yy += 6) for (int xx = x; xx < x + bw; xx += 6) {
         n++; int i = (yy * w.W4 + xx) * 3; double[] c = { w.P[i + 2], w.P[i + 1], w.P[i] };
-        if (Dist(w, c) < 1.6) ok++;
+        if (Dist(w, c) < 2.8) ok++; if (Greenish(c[0], c[1], c[2])) { bad = true; break; }
         if (NearAnyStone(w, xx / 4.0, yy / 4.0)) { bad = true; break; }
       }
       if (bad) continue;
@@ -326,7 +326,7 @@ public static class Karte {
     for (int yy = by; yy < by + bh; yy += 2) for (int xx = bx; xx < bx + bw; xx += 2) { int i = (yy * w.W4 + xx) * 3; for (int c = 0; c < 3; c++) w.SwatchMean[c] += w.P[i + c]; m++; }
     for (int c = 0; c < 3; c++) w.SwatchMean[c] /= m;
     // geglättete Version (Kasten, Radius 6 px) für die Körnung
-    w.SwatchBlur = new double[bw * bh * 3]; const int RB = 6;
+    w.SwatchBlur = new double[bw * bh * 3]; const int RB = 12;
     for (int yy = 0; yy < bh; yy++) for (int xx = 0; xx < bw; xx++) {
       double[] sm = new double[3]; int cnt = 0;
       for (int v = Math.Max(0, yy - RB); v <= Math.Min(bh - 1, yy + RB); v += 2) for (int u = Math.Max(0, xx - RB); u <= Math.Min(bw - 1, xx + RB); u += 2) {
@@ -525,7 +525,7 @@ public static class Karte {
         // jeden Level-Stein einzeln auf die Zielgröße (gemessen, nicht geschätzt)
         foreach (var s in w.Stones) {
           double cur = StoneWidth(w, s); if (cur <= 0) cur = SizeAt(w, s.Y) * s.F;
-          double f = Math.Max(1.0, Math.Min(1.6, TS * LevelScale / w.Z / cur));
+          double f = Math.Max(1.0, Math.Min(2.0, TS * LevelScale / w.Z / cur));
           Stamp(w, src, s.X, s.Y, s.X, s.Y, f * s.F, true); s.F *= f;   // f * F: laut Kontrollmessung im fertigen Bild überall gleich groß
         }
       }
