@@ -11,13 +11,23 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { Animated, Easing, type ImageStyle, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 
 import { tapHaptic } from "@/components/ui/press";
+import { cleanWorlds } from "@/game/campaign";
 import { type Mission, type MissionDay, missionProgress } from "@/game/missions";
 import { useAppSettings, useI18n } from "@/providers/app-settings";
 import { playMusic, refreshMusicSetting } from "@/utils/music";
 import { refreshSfxSetting, sfx } from "@/utils/sfx";
 import { getCampaignStars, getLevelProgress, getMissionDay, getNumber, StorageKeys } from "@/utils/storage";
 
-const BACKGROUND = require("../assets/start/hintergrund.png");
+/** Hintergrund je geschaffter Welt: anfangs vermüllt, mit jeder Welt sauberer (tools/start-welten.ps1). */
+const BACKGROUNDS = [
+  require("../assets/start/welt-0.jpg"),
+  require("../assets/start/welt-1.jpg"),
+  require("../assets/start/welt-2.jpg"),
+  require("../assets/start/welt-3.jpg"),
+  require("../assets/start/welt-4.jpg"),
+  require("../assets/start/welt-5.jpg"),
+  require("../assets/start/hintergrund.png"),
+];
 const WIDTH = 357;
 const HEIGHT = 773;
 
@@ -203,6 +213,8 @@ export default function StartScreen() {
 
   const [xp, setXp] = useState(0);
   const [stars, setStars] = useState(0);
+  /** Geschaffte Welten → wie sauber der Garten ist (null: noch nicht geladen, nichts zeigen). */
+  const [clean, setClean] = useState<number | null>(null);
   const [day, setDay] = useState<MissionDay | null>(null);
   useFocusEffect(
     useCallback(() => {
@@ -213,7 +225,11 @@ export default function StartScreen() {
         .then((v) => active && setXp(v))
         .catch(() => undefined);
       getCampaignStars()
-        .then((all) => active && setStars(Object.values(all).reduce((a, b) => a + b, 0)))
+        .then((all) => {
+          if (!active) return;
+          setStars(Object.values(all).reduce((a, b) => a + b, 0));
+          setClean(cleanWorlds(all));
+        })
         .catch(() => undefined);
       getMissionDay()
         .then((d) => active && setDay(d))
@@ -250,7 +266,14 @@ export default function StartScreen() {
   return (
     <View style={styles.root}>
       <View style={[styles.stage, { width: WIDTH * s, height: HEIGHT * s }]}>
-        <Image source={BACKGROUND} contentFit="fill" style={StyleSheet.absoluteFill as ImageStyle} />
+        {clean !== null && (
+          <Image
+            source={BACKGROUNDS[Math.min(clean, BACKGROUNDS.length - 1)]}
+            contentFit="fill"
+            transition={250}
+            style={StyleSheet.absoluteFill as ImageStyle}
+          />
+        )}
 
         <Part part="spieler" s={s} from="top" delay={0} label={t("header.level.title", { n: level })} onPress={() => router.push("/belohnungen")}>
           <View style={[on("spieler", [82, 58, 108, 22]), styles.center, { backgroundColor: NAVY }]}>

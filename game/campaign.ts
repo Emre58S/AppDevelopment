@@ -287,6 +287,11 @@ export function isUnlocked(stars: CampaignStars, id: string): boolean {
   return i === 0 || (stars[STATIONS[i - 1].id] ?? 0) >= 1 || (stars[id] ?? 0) >= 1;
 }
 
+/** Geschaffte Welten (letzte Station mit mindestens einem Stern) – der Startschirm wird damit sauberer. */
+export function cleanWorlds(stars: CampaignStars): number {
+  return WORLDS.filter((w) => (stars[w.stations[w.stations.length - 1].id] ?? 0) >= 1).length;
+}
+
 /** Die Station, mit der es weitergeht: die erste freie ohne Stern (sonst die letzte). */
 export function currentStation(stars: CampaignStars): Station {
   return (

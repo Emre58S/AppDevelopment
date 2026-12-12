@@ -5,6 +5,7 @@ import { describe, expect, test } from "@jest/globals";
 import { TRICK_LEVELS } from "@/game/trick-levels";
 
 import {
+  cleanWorlds,
   currentStation,
   freePlayBins,
   headStartStars,
@@ -270,5 +271,15 @@ describe("Boss", () => {
   test("andere Stationen: Sterne wie bisher", () => {
     const s0 = STATIONS[0];
     expect(stationStars(s0, { correct: 7, throws: 10, maxStreak: 3 })).toBe(starsFor(s0, 7));
+  });
+});
+
+describe("cleanWorlds", () => {
+  test("zählt Welten, deren letzte Station einen Stern hat", () => {
+    expect(cleanWorlds({})).toBe(0);
+    const last = (w: number) => WORLDS[w].stations[WORLDS[w].stations.length - 1].id;
+    expect(cleanWorlds({ [last(0)]: 1 })).toBe(1);
+    expect(cleanWorlds({ [WORLDS[0].stations[0].id]: 3 })).toBe(0);
+    expect(cleanWorlds(Object.fromEntries(WORLDS.map((_, w) => [last(w), 2])))).toBe(WORLDS.length);
   });
 });
