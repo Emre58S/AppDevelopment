@@ -30,6 +30,8 @@ const HEIGHT = 773;
 const NAVY = "#3E4D72";
 const CREAM = "#FFF8E6";
 const INK = "#33313F";
+/** Dunkle Tinte auf dem Pergament (wie im Regal). */
+const WOOD_INK = "#5A3517";
 
 type Box = [x: number, y: number, width: number, height: number];
 
@@ -38,7 +40,7 @@ const PARTS = {
   spieler: { image: require("../assets/start/spieler.png"), box: [14, 47, 193, 70] as Box },
   sterne: { image: require("../assets/start/sterne.png"), box: [197, 53, 90, 46] as Box },
   zahnrad: { image: require("../assets/start/zahnrad.png"), box: [294, 50, 53, 58] as Box },
-  mission: { image: require("../assets/start/mission.png"), box: [124, 670, 223, 89] as Box },
+  mission: { image: require("../assets/regal/pergament-breit.png"), box: [124, 670, 223, 89] as Box },
 };
 
 /** Schild und Ziel je Bereich (Reihenfolge der Tonnen: YARD_AREAS). */
@@ -385,7 +387,8 @@ export default function StartScreen() {
         </Pressable>
 
         <Part part="mission" s={s} from="left" delay={420} label={t("mission.title")} onPress={() => open(screenOf(235, 714), CREAM, "/missionen")}>
-          <View style={[on("mission", [184, 678, 152, 62]), styles.mission, { backgroundColor: CREAM }]}>
+          <MaterialCommunityIcons name="gift" size={32 * s} color="#D9472F" style={[on("mission", [142, 697, 38, 36]), styles.gift]} />
+          <View style={[on("mission", [182, 682, 148, 64]), styles.mission]}>
             <Text allowFontScaling={false} style={[styles.missionTitle, { fontSize: 13.5 * s }]}>
               {t("mission.one")}
             </Text>
@@ -449,11 +452,12 @@ const styles = StyleSheet.create({
   throwBtn: { position: "absolute", alignItems: "center", justifyContent: "center", backgroundColor: NAVY, borderColor: "#232E4B" },
   throwText: { fontFamily: "Fredoka_700Bold", color: "#FFFFFF" },
   down: { transform: [{ scale: 0.94 }] },
-  mission: { justifyContent: "center", paddingLeft: 6 },
-  missionTitle: { fontFamily: "Fredoka_700Bold", color: INK },
-  missionText: { fontFamily: "Fredoka_600SemiBold", color: INK },
+  mission: { justifyContent: "center", paddingLeft: 2 },
+  gift: { textAlign: "center", textShadowColor: "rgba(90,53,23,0.35)", textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 2 },
+  missionTitle: { fontFamily: "Fredoka_700Bold", color: WOOD_INK },
+  missionText: { fontFamily: "Fredoka_600SemiBold", color: WOOD_INK },
   progressRow: { flexDirection: "row", alignItems: "center", marginTop: 3 },
-  track: { flex: 1, backgroundColor: "#D4D7DE", overflow: "hidden" },
+  track: { flex: 1, backgroundColor: "#E3C99A", borderWidth: 1, borderColor: "#B98A55", overflow: "hidden" },
   fill: { height: "100%", backgroundColor: "#56C23F" },
-  count: { fontFamily: "Fredoka_600SemiBold", color: INK },
+  count: { fontFamily: "Fredoka_600SemiBold", color: WOOD_INK },
 });

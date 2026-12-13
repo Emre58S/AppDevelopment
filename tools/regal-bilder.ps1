@@ -4,7 +4,8 @@
 # (4x: Real-ESRGAN realesrgan-x4plus). Arbeitet in doppelter Auflösung (1512 breit). Eingemalte Inhalte (Dose, Texte,
 # Gegenstände, Reiter, Kopf) werden aus der Kulisse entfernt: glatte Flächen per Laplace-Füllung (in 1x gerechnet),
 # die Regal-Rückwand zeilenweise aus ihrer eigenen Farbe mit Maserung, die Rahmenleiste über der Dose aus ihren Nachbarn.
-# Ergebnis: kulisse.jpg, zurueck.png, schild.png, reiter-an.png, reiter-aus.png, kachel.png
+# Ergebnis: kulisse.jpg, zurueck.png, schild.png, reiter-an.png, reiter-aus.png, kachel.png, dazu das leere Pergament im
+# Holzrahmen (pergament.png, Missionen) und eine breite Fassung (pergament-breit.png, Tagesmission im Hauptmenü).
 param([string]$Src, [string]$Hi, [string]$Out)
 Add-Type -AssemblyName System.Drawing
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @"
@@ -152,6 +153,26 @@ public static class Regal {
       }
   }
 
+  /// Rechteckiger Ausschnitt (2x) mit abgeschrägten Ecken (Holzrahmen): außerhalb der Schräge durchsichtig.
+  /// Oben zusätzlich alles freistellen, was dem Himmel (Farbe `sky`) gleicht – die Rahmenkante ist wellig.
+  public static Bitmap Framed(int[] img, int w, int x0, int y0, int x1, int y1, int bevel, int skyRows, double tol) {
+    int cw = x1 - x0, ch = y1 - y0;
+    var res = new int[cw * ch];
+    for (int y = 0; y < ch; y++)
+      for (int x = 0; x < cw; x++) {
+        int p = img[(y + y0) * w + x + x0];
+        int dx = Math.Min(x, cw - 1 - x), dy = Math.Min(y, ch - 1 - y);
+        double inside = dx + dy - bevel;
+        int al = inside >= 1 ? 255 : inside <= -1 ? 0 : (int)(255 * (inside + 1) / 2);
+        // helle, blaue Pixel oben = Himmel zwischen den Wellen der Leiste
+        if (y < skyRows && B(p) > R(p) + tol && B(p) > 180) al = 0;
+        // Randstreifen: Gras und Himmel neben dem Rahmen weg (Holz und Seile sind rötlich)
+        if (Math.Min(dx, dy) < 22 && (G(p) > R(p) + 4 || B(p) > R(p))) al = 0;
+        res[y * cw + x] = (al << 24) | (p & 0xFFFFFF);
+      }
+    return Write(res, cw, ch);
+  }
+
   /// Ausschnitt (2x) mit freigestelltem Hintergrund: Flutfüllung von den Rändern über Pixel, die der
   /// Randfarbe ähneln; weicher Übergang über die Distanz.
   public static Bitmap Cut(int[] img, int w, int x0, int y0, int x1, int y1, double tol, bool top, bool bottom, bool sides) {
@@ -264,4 +285,28 @@ Save-Cut "schild.png" 212 44 546 164 -60 $true $true $true
 Save-Cut "reiter-an.png" 94 797 179 849 -70 $true $false $true
 Save-Cut "reiter-aus.png" 187 797 273 849 -70 $true $false $true
 Save-Cut "kachel.png" 243 1019 370 1146 22 $true $true $true
+# ── Leeres Pergament im Holzrahmen (aus der fertigen Kulisse) ──
+$perg = [Regal]::Framed($bg, $W2, 104, 604, 1410, 1550, 30, 18, 25)
+$perg.Save((Join-Path $Out "pergament.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+# Breite Fassung: neun Teile – Ecken (mit den Seilen) verkleinert, Ränder und Mitte gestreckt
+function New-NineSlice([System.Drawing.Bitmap]$nsImg, [int]$l, [int]$t, [int]$r, [int]$b, [double]$scale, [int]$outW, [int]$outH) {
+  $o = [System.Drawing.Bitmap]::new($outW, $outH)
+  $gg = [System.Drawing.Graphics]::FromImage($o)
+  $gg.InterpolationMode = "HighQualityBicubic"; $gg.PixelOffsetMode = "Half"
+  $sw = [int]$nsImg.Width; $sh = [int]$nsImg.Height
+  $xs = @(0, $l, ($sw - $r), $sw); $ys = @(0, $t, ($sh - $b), $sh)
+  $dl = [int]($l * $scale); $dt = [int]($t * $scale); $dr = [int]($r * $scale); $db = [int]($b * $scale)
+  $xd = @(0, $dl, ($outW - $dr), $outW); $yd = @(0, $dt, ($outH - $db), $outH)
+  $ia = [System.Drawing.Imaging.ImageAttributes]::new(); $ia.SetWrapMode([System.Drawing.Drawing2D.WrapMode]::TileFlipXY)
+  for ($i = 0; $i -lt 3; $i++) {
+    for ($j = 0; $j -lt 3; $j++) {
+      $dst = [System.Drawing.Rectangle]::new($xd[$i], $yd[$j], $xd[$i + 1] - $xd[$i], $yd[$j + 1] - $yd[$j])
+      $gg.DrawImage($nsImg, $dst, $xs[$i], $ys[$j], $xs[$i + 1] - $xs[$i], $ys[$j + 1] - $ys[$j], [System.Drawing.GraphicsUnit]::Pixel, $ia)
+    }
+  }
+  $gg.Dispose()
+  return $o
+}
+$wide = New-NineSlice $perg 230 250 230 230 0.62 900 360
+$wide.Save((Join-Path $Out "pergament-breit.png"), [System.Drawing.Imaging.ImageFormat]::Png)
 "fertig"

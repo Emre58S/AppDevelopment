@@ -21,7 +21,9 @@ import { sfx } from "@/utils/sfx";
 import { getChests, getMissionDay, getTodayDaily, openChest } from "@/utils/storage";
 
 /** Bühne der Truhe und Farben der drei Missionen. */
-const STAGE = "#43307A";
+/** Pergament-Ton (Mitte von assets/regal/pergament.png) – Hintergrund der 3D-Truhe. */
+const STAGE = "#FCE9C8";
+const WOOD_INK = "#5A3517";
 const BADGE = ["#FF7A59", "#2FBFC4", "#9B6BE8"] as const;
 
 
@@ -105,7 +107,7 @@ export function MissionCard({
   const total = day.missions.length;
   const waiting = chestsWaiting > 0;
   const { width } = useWindowDimensions();
-  const stageW = Math.min(width - 60, 380);
+  const stageW = Math.min(width - 110, 340);
   const pulse = usePulse(waiting && !reduceMotion);
   return (
     <View style={framed ? styles.scene : styles.plain}>
@@ -121,6 +123,7 @@ export function MissionCard({
           accessibilityLabel={waiting ? t("chest.open") : `${t("mission.title")} ${doneN}/${total}. ${allDone ? t("mission.allDone") : t("chest.goal")}`}
           style={styles.stage}
         >
+          <Image source={require("@/assets/regal/pergament.png")} contentFit="fill" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
           {framed && <Outlined text={t("mission.title")} style={styles.stageTitle} width={2} />}
           <View style={{ width: stageW, height: 170 }}>
             {!opening && <Chest3D mood={waiting ? "ready" : allDone ? "open" : "idle"} calm={reduceMotion} width={stageW} height={170} background={STAGE} />}
@@ -364,13 +367,13 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   scene: { borderRadius: 26, overflow: "hidden", backgroundColor: "#8CCBEF", padding: 10, gap: 10 },
   plain: { gap: 10 },
-  stage: { borderRadius: 26, backgroundColor: STAGE, alignItems: "center", paddingVertical: 16, gap: 10, overflow: "hidden", boxShadow: "0px 6px 16px rgba(30,20,70,0.28)" },
+  stage: { alignItems: "center", paddingTop: 34, paddingBottom: 40, paddingHorizontal: 34, gap: 10 },
   stageTitle: { color: "#FFF3D6", fontSize: 22, lineHeight: 28, fontWeight: "900", textAlign: "center" },
   gems: { flexDirection: "row", gap: 14 },
-  gem: { width: 30, height: 30, borderRadius: 9, backgroundColor: "rgba(255,255,255,0.16)", alignItems: "center", justifyContent: "center", transform: [{ rotate: "45deg" }] },
-  gemOn: { backgroundColor: "#FFC83A" },
+  gem: { width: 30, height: 30, borderRadius: 9, backgroundColor: "#EBD2A6", borderWidth: 2, borderColor: "#C99A62", alignItems: "center", justifyContent: "center", transform: [{ rotate: "45deg" }] },
+  gemOn: { backgroundColor: "#FFC83A", borderColor: "#D99A10" },
   gemText: { transform: [{ rotate: "-45deg" }] },
-  stageText: { fontFamily: "Fredoka_600SemiBold", fontSize: 14, color: "#E8E0FF", textAlign: "center", paddingHorizontal: 16 },
+  stageText: { fontFamily: "Fredoka_600SemiBold", fontSize: 15, color: WOOD_INK, textAlign: "center", paddingHorizontal: 16 },
   openBtn: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 50, justifyContent: "center", paddingHorizontal: 26, borderRadius: 25, backgroundColor: "#FFC83A", borderBottomWidth: 4, borderColor: "#D99A10" },
   openText: { fontFamily: "Fredoka_700Bold", fontSize: 18, color: "#3A2A00" },
   card: { flexDirection: "row", alignItems: "center", gap: 14, padding: 14, borderRadius: 20, backgroundColor: "#FFFFFF", boxShadow: "0px 4px 12px rgba(20,40,80,0.14)" },

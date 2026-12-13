@@ -1,6 +1,5 @@
-// Datei: components/ui/plaque-page.tsx — Seite im neuen Look: Wiese (leicht aufgehellt), Zurück-Knopf, Holzschild.
+// Datei: components/ui/plaque-page.tsx — Seite im neuen Look: Wiese (leicht aufgehellt), Zurück-Knopf und Holzschild wie im Regal.
 
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { type ReactNode } from "react";
@@ -24,9 +23,9 @@ export function PlaquePage({ title, children }: { title: string; children: React
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 24 }]} showsVerticalScrollIndicator={false}>
         <View style={styles.head}>
           <View accessible accessibilityRole="header" accessibilityLabel={title} style={styles.plaque}>
-            <Image source={require("@/assets/pfad/sign-plaque.png")} contentFit="fill" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
+            <Image source={require("@/assets/regal/schild.png")} contentFit="contain" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
             <View style={styles.plaqueText}>
-              <Outlined text={title} style={styles.title} width={2} />
+              <Outlined text={title.toUpperCase()} style={styles.title} width={2} outline="#5A3517" />
             </View>
           </View>
           <Pressable
@@ -41,7 +40,7 @@ export function PlaquePage({ title, children }: { title: string; children: React
             }}
             style={({ pressed }) => [styles.back, pressed && press.pressed]}
           >
-            <MaterialCommunityIcons name="chevron-left" size={30} color="#33303F" />
+            <Image source={require("@/assets/regal/zurueck.png")} contentFit="contain" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
           </Pressable>
         </View>
         {children}
@@ -54,9 +53,10 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#8CCBEF" },
   veil: { backgroundColor: "rgba(236,246,255,0.42)" },
   content: { paddingHorizontal: 16, gap: 12 },
-  head: { alignItems: "center", justifyContent: "center", minHeight: 82 },
-  plaque: { width: 250, height: 82 },
-  plaqueText: { position: "absolute", left: "7%", right: "7%", top: "30%", height: "60%", alignItems: "center", justifyContent: "center" },
-  title: { color: "#FFF3D6", fontSize: 21, lineHeight: 27, fontWeight: "900", textAlign: "center" },
-  back: { position: "absolute", left: 0, top: 18, width: 44, height: 44, borderRadius: 22, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center", boxShadow: "0px 3px 8px rgba(20,40,80,0.22)" },
+  head: { alignItems: "center", justifyContent: "center", minHeight: 94 },
+  // Schild aus dem Regal (334 × 120): Schrift sitzt auf dem Brett, nicht auf den Bändern
+  plaque: { width: 262, height: 94 },
+  plaqueText: { position: "absolute", left: "17%", right: "17%", top: "16%", height: "52%", alignItems: "center", justifyContent: "center" },
+  title: { fontFamily: "Fredoka_700Bold", color: "#FFF1D6", fontSize: 22, lineHeight: 28, textAlign: "center" },
+  back: { position: "absolute", left: -4, top: 10, width: 60, height: 62 },
 });
