@@ -4,14 +4,15 @@
 // Sterne, Flamme, Zahnrad rechts), unten die feste Holz-Reiterleiste. Kein Zurück-Pfeil auf den Hauptseiten –
 // der gehört nur in Unteransichten (Einstellungen, Runden …), die darüber öffnen und mit „Zurück“ hierher führen.
 // Der Pfad ist der Einstieg beim App-Start; „Trickwurf“ ist die freie Wurf-Arena (components/start/trick-arena.tsx).
-// Gezeigt wird nur der gewählte Reiter (die 3D-Arena läuft so nicht im Hintergrund weiter); gewechselt wird
-// mit kurzem Überblenden.
+// Wechseln: Reiter antippen oder nach links/rechts wischen (Nutzer, 14.12.) – die Seiten liegen nebeneinander
+// (AreaPager). Die 3D-Arena läuft nur, solange „Trickwurf“ gewählt ist; sonst steht dort ein ruhiger Platzhalter.
 
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Animated, StyleSheet, View } from "react-native";
+import { useCallback, useMemo, useState } from "react";
+import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { AreaPager } from "@/components/nav/area-pager";
 import { type Shell, ShellContext } from "@/components/nav/shell-context";
 import { MAIN_TABS, type MainTab, WOOD_TAB_BAR, WoodTabBar } from "@/components/nav/wood-tab-bar";
 import { WOOD_TOP_BAR, WoodTopBar } from "@/components/nav/wood-top-bar";
@@ -62,14 +63,6 @@ export default function BereicheScreen() {
     }, []),
   );
 
-  // Kurzes Überblenden beim Wechsel
-  const [fade] = useState(() => new Animated.Value(1));
-  useEffect(() => {
-    if (reduceMotion) return;
-    fade.setValue(0);
-    Animated.timing(fade, { toValue: 1, duration: 180, useNativeDriver: true }).start();
-  }, [active, fade, reduceMotion]);
-
   const select = useCallback((key: MainTab) => {
     setActive(key);
     if (key !== "trick") setTops((n) => ({ ...n, [key]: n[key] + 1 }));
@@ -99,12 +92,14 @@ export default function BereicheScreen() {
   return (
     <ShellContext.Provider value={shell}>
       <View style={styles.root}>
-        <Animated.View style={[styles.page, { opacity: fade }]}>
-          {active === "pfad" && <KampagneScreen />}
-          {active === "trick" && <TrickArena />}
-          {active === "online" && <OnlineScreen />}
-          {active === "regal" && <BookScreen />}
-        </Animated.View>
+        <AreaPager index={MAIN_TABS.indexOf(active)} onIndexChange={(i) => select(MAIN_TABS[i])} reduceMotion={reduceMotion}>
+          {[
+            () => <KampagneScreen />,
+            () => (active === "trick" ? <TrickArena /> : <YardStub />),
+            () => <OnlineScreen />,
+            () => <BookScreen />,
+          ]}
+        </AreaPager>
         <WoodTopBar />
         <WoodTabBar active={active} dots={{ online: duels > 0, regal: chestWaiting }} onSelect={select} />
       </View>
@@ -112,7 +107,17 @@ export default function BereicheScreen() {
   );
 }
 
+/** Ruhiges Bild an Stelle der 3D-Arena, solange ein anderer Reiter gewählt ist (Himmel und Wiese). */
+function YardStub() {
+  return (
+    <View style={styles.stub}>
+      <View style={styles.stubSky} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: "#6B4321" },
-  page: { flex: 1 },
+  stub: { flex: 1, backgroundColor: "#7FB347" },
+  stubSky: { height: "42%", backgroundColor: "#9DD4EE" },
 });
