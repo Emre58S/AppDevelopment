@@ -36,12 +36,12 @@ const SIGN = require("@/assets/pfad/schild.png");
 const SIGN_RATIO = 418 / 360;
 const SIGN_FOOT = 0.93;
 
-/** Wolkenband (tools/wolken.ps1), 1000 × 760 Karten-Einheiten; Unterkante der Bausche bei CLOUD_EDGE. */
+/** Wolkenband (tools/wolken.ps1), 1000 × 330 Karten-Einheiten; Unterkante der Bausche bei CLOUD_EDGE. */
 const CLOUDS = require("@/assets/pfad/wolken.png");
-const CLOUD_H = 760;
-const CLOUD_EDGE = 735;
+const CLOUD_H = 330;
+const CLOUD_EDGE = 300;
 /** Farbe über dem Wolkenband (oben im Bild). */
-export const CLOUD_FILL = "#D6E6F8";
+export const CLOUD_FILL = "#ECF3FB";
 
 /** Sichtbarer Teil der Karte: oberste freie Welt; darüber Wolken ab `edge`, die Karte beginnt bei `cut`
  *  (Karten-Einheiten). Sind alle Welten frei: edge = cut = 0. */
@@ -57,7 +57,7 @@ export function pathReveal(stars: CampaignStars): Reveal {
     const stone = STONES[stationNumber(st.id) - 1];
     if (stone) top = Math.min(top, stone.y - stone.w * 1.25 * SIGN_RATIO * SIGN_FOOT - 20);
   }
-  return { world: open.index, edge: top, cut: Math.max(0, top - CLOUD_EDGE - 80) };
+  return { world: open.index, edge: top, cut: Math.max(0, top - CLOUD_EDGE + 40) };
 }
 
 /** Schlüssel des Namens der Station (nur für Vorleser): Schwierigkeit bzw. Spielart. */
@@ -186,7 +186,7 @@ function CloudCover({ top, edge, scale, width, world }: { top: number; edge: num
   const imgTop = edge - CLOUD_EDGE;
   return (
     <>
-      <View pointerEvents="none" style={{ position: "absolute", left: 0, width, top: top * scale, height: (imgTop - top) * scale + 2, backgroundColor: CLOUD_FILL }} />
+      <View pointerEvents="none" style={{ position: "absolute", left: 0, width, top: top * scale, height: Math.max(0, imgTop - top) * scale + 2, backgroundColor: CLOUD_FILL }} />
       <Image
         source={CLOUDS}
         contentFit="fill"
@@ -199,11 +199,10 @@ function CloudCover({ top, edge, scale, width, world }: { top: number; edge: num
           pointerEvents="none"
           accessible
           accessibilityLabel={`${t("path.clouds", { n: world })}. ${t("path.cloudsHint")}`}
-          style={[styles.cloudText, { top: (imgTop + 480) * scale, width }]}
+          style={[styles.cloudText, { top: (imgTop + 175) * scale, width }]}
         >
-          <MaterialCommunityIcons name="lock" size={30} color="#7FA6CC" />
-          <Text allowFontScaling={false} style={styles.cloudTitle}>{t("path.clouds", { n: world })}</Text>
-          <Text allowFontScaling={false} style={styles.cloudHint}>{t("path.cloudsHint")}</Text>
+          <MaterialCommunityIcons name="lock" size={14} color="#9DB5CF" />
+          <Text allowFontScaling={false} numberOfLines={1} style={styles.cloudTitle}>{t("path.clouds", { n: world })}</Text>
         </View>
       )}
     </>
@@ -356,9 +355,8 @@ function Spot({
 }
 
 const styles = StyleSheet.create({
-  cloudText: { position: "absolute", left: 0, alignItems: "center", paddingHorizontal: 24, gap: 2 },
-  cloudTitle: { fontFamily: "Fredoka_700Bold", fontSize: 18, color: "#5B83AD", textAlign: "center" },
-  cloudHint: { fontFamily: "Fredoka_700Bold", fontSize: 14, color: "#8AAACB", textAlign: "center" },
+  cloudText: { position: "absolute", left: 0, flexDirection: "row", alignItems: "center", justifyContent: "center", paddingHorizontal: 24, gap: 5 },
+  cloudTitle: { fontFamily: "Fredoka_600SemiBold", fontSize: 13, color: "#8EA8C4" },
   shade: { opacity: 0.38 },
   board: { position: "absolute", left: "10%", right: "10%", alignItems: "center", justifyContent: "center" },
   row: { flexDirection: "row", gap: 1 },
