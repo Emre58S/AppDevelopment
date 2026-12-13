@@ -179,6 +179,7 @@ export const GameScene = memo(function GameScene({
   trick,
   warmItems,
   dirt,
+  labels = true,
 }: {
   layout: GameLayout;
   bins: BinDef[];
@@ -201,6 +202,8 @@ export const GameScene = memo(function GameScene({
   warmItems: Item[];
   /** Hinterhof auf dem Startschirm: Verschmutzung 0 … 1. */
   dirt?: number;
+  /** Beschriftung auf den Tonnen (Startschirm: aus, dort hängen Holzschilder davor). */
+  labels?: boolean;
 }) {
   const openings = useMemo(
     () =>
@@ -226,7 +229,7 @@ export const GameScene = memo(function GameScene({
             index={i}
             fx={fx}
             bus={bus}
-            label={binLabelTexture(bin.key, lang)}
+            label={labels ? binLabelTexture(bin.key, lang) : null}
             openLid={openLids}
             emblem={scene === "hinterhof"}
             flap={flapOf(trick?.binSlide, i)}

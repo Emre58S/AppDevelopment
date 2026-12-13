@@ -37,7 +37,7 @@ function paintedMap() {
 export function PaintedBackdrop({ dirt }: { dirt: number }) {
   const W = 8.4;
   const H = W * (600 / 1122);
-  const BOTTOM = 1.15;
+  const BOTTOM = 0.6;
   return (
     <>
       <mesh position={[0, BOTTOM + H / 2, -7]}>
@@ -101,6 +101,107 @@ function Floor({ c }: { c: Palette }) {
           </mesh>
         )),
       )}
+    </>
+  );
+}
+
+/* ── Startschirm im Stil der gemalten Kulissen (Nutzer, 13.12.) ─────────────────────────
+ * Wiese mit Sandplatz und Trittsteinen, niedriger Lattenzaun, Hecke davor, Blumenbüsche und Steine –
+ * wie in assets/regal/kulisse.jpg. Farben werden mit dem Schmutz grauer (palette). */
+
+const STEPS: [number, number, number][] = [
+  [-0.2, 2.1, 0.25], [0.25, 2.8, 0.22], [-0.15, 3.5, 0.26], [0.3, 4.3, 0.24], [-0.2, 5.2, 0.27], [0.25, 6.2, 0.26],
+];
+const ROCKS: [number, number, number][] = [
+  [-2.35, 1.3, 0.3], [2.45, 0.9, 0.26], [-1.9, 4.0, 0.24], [2.1, 3.4, 0.34], [2.7, -1.5, 0.24],
+];
+const BUSHES: [number, number, number][] = [
+  [-2.55, -1.3, 0.5], [2.6, -1.15, 0.46], [-2.5, 2.6, 0.42], [2.55, 2.1, 0.44],
+];
+const TUFTS: [number, number][] = [
+  [-1.9, 1.9], [1.8, 2.4], [-1.3, 4.9], [1.5, 5.6], [-2.2, 0.1], [2.1, -0.4], [-1.2, -1.7], [1.2, 1.7],
+];
+
+function PaintedGround({ c, dirt }: { c: Palette; dirt: number }) {
+  const grass = [mix("#8CC84B", "#8E8A5E", dirt), mix("#7DBB41", "#838057", dirt)];
+  const sand = mix("#E8C88E", "#B9AA8E", dirt);
+  const stone = mix("#C3C7C2", "#A3A39D", dirt);
+  return (
+    <>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.03, 4]} material={lowpoly(grass[0])} receiveShadow>
+        <planeGeometry args={[40, 30]} />
+      </mesh>
+      {/* Grasflecken in zweitem Grün (Low-Poly-Facetten wie im Bild) */}
+      {[[-2.6, -0.6, 1.6], [2.4, 1.2, 1.9], [-1.8, 3.8, 1.4], [2.8, 5.2, 1.7], [0, -1.9, 1.5]].map(([x, z, r]) => (
+        <mesh key={`${x}`} rotation={[-Math.PI / 2, 0, x]} position={[x, -0.02, z]} material={lowpoly(grass[1])} receiveShadow>
+          <circleGeometry args={[r, 6]} />
+        </mesh>
+      ))}
+      {/* Sandplatz unter den Tonnen und Weg nach vorn */}
+      <mesh rotation={[-Math.PI / 2, 0, Math.PI / 9]} position={[0, -0.01, 0.35]} scale={[1.3, 1, 0.62]} material={lowpoly(sand)} receiveShadow>
+        <circleGeometry args={[2.6, 9]} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0.06]} position={[0.05, -0.012, 5]} material={lowpoly(sand)} receiveShadow>
+        <planeGeometry args={[1.35, 8]} />
+      </mesh>
+      {STEPS.map(([x, z, r]) => (
+        <mesh key={z} position={[x, 0.02, z]} rotation={[0, z, 0]} scale={[1, 1, 0.75]} material={lowpoly(stone)} receiveShadow>
+          <cylinderGeometry args={[r, r * 1.08, 0.07, 6]} />
+        </mesh>
+      ))}
+      {ROCKS.map(([x, z, r]) => (
+        <mesh key={x} position={[x, r * 0.35, z]} rotation={[0.3, x, 0.2]} scale={[1.2, 0.7, 1]} material={lowpoly(stone)} castShadow>
+          <dodecahedronGeometry args={[r, 0]} />
+        </mesh>
+      ))}
+      {TUFTS.map(([x, z]) =>
+        [-0.07, 0, 0.07].map((dx, k) => (
+          <mesh key={`${x}-${k}`} position={[x + dx, 0.11, z]} rotation={[0, 0, dx * 4]} material={lowpoly(c.leaves[k])}>
+            <coneGeometry args={[0.045, 0.24, 3]} />
+          </mesh>
+        )),
+      )}
+      {BUSHES.map(([x, z, r]) => (
+        <group key={x} position={[x, r * 0.7, z]}>
+          <mesh material={lowpoly(c.leaves[1])} castShadow>
+            <icosahedronGeometry args={[r, 1]} />
+          </mesh>
+          {/* rosa Blüten auf der Vorderseite */}
+          {[[-0.45, 0.35, 0.75], [0.3, 0.55, 0.7], [0.55, 0.05, 0.8], [-0.15, -0.1, 0.95], [0.05, 0.8, 0.5]].map(([fx, fy, fz], k) => (
+            <mesh key={k} position={[fx * r, fy * r, fz * r]} material={lowpoly(mix(k % 2 ? "#F49AB8" : "#FFC2D4", "#A89CA0", dirt))}>
+              <icosahedronGeometry args={[0.075, 0]} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+    </>
+  );
+}
+
+/** Niedriger Lattenzaun (zwei Querlatten) wie in den gemalten Bildern, dahinter eine Hecke. */
+function RailFence({ c, dirt }: { c: Palette; dirt: number }) {
+  const posts = Array.from({ length: 9 }, (_, i) => -6.4 + i * 1.6);
+  return (
+    <>
+      {/* Hecke: verdeckt den unteren Rand der gemalten Kulisse */}
+      {Array.from({ length: 17 }, (_, i) => -6.4 + i * 0.8).map((x, i) => (
+        <mesh key={x} position={[x, 0.55 + (i % 3) * 0.12, FENCE_Z - 1.6]} material={lowpoly(c.leaves[i % 3])}>
+          <icosahedronGeometry args={[0.72, 1]} />
+        </mesh>
+      ))}
+      {posts.map((x, i) => {
+        const loose = dirt > 0.3 && i % 3 === 1;
+        return (
+          <mesh key={x} position={[x, 0.6, FENCE_Z]} rotation={[0, 0, loose ? 0.14 : 0]} material={lowpoly(c.wood[i % 2])} castShadow>
+            <boxGeometry args={[0.2, 1.2, 0.2]} />
+          </mesh>
+        );
+      })}
+      {[0.48, 0.92].map((y, k) => (
+        <mesh key={y} position={[0, y, FENCE_Z + 0.12]} rotation={[0, 0, dirt > 0.5 && k === 0 ? 0.03 : 0]} material={lowpoly(c.wood[k])} castShadow>
+          <boxGeometry args={[13, 0.14, 0.08]} />
+        </mesh>
+      ))}
     </>
   );
 }
@@ -230,7 +331,7 @@ export function BackyardScene({ dirt = 0, painted = false }: { dirt?: number; pa
   const litter = Math.round(dirt * LITTER.length);
   return (
     <>
-      <Floor c={c} />
+      {painted ? <PaintedGround c={c} dirt={dirt} /> : <Floor c={c} />}
       {/* Baumreihe in der Ferne zwischen den Häusern */}
       {!painted && [-1.5, -0.9, -0.3, 0.35, 0.95, 1.55].map((x, i) => (
         <mesh key={x} position={[x, 1.75 + (i % 2) * 0.18, -6.5]} material={lowpoly(c.leaves[i % 3])}>
@@ -239,14 +340,14 @@ export function BackyardScene({ dirt = 0, painted = false }: { dirt?: number; pa
       ))}
       {!painted && <Cloud x={-2.1} y={4.9} s={1} color={c.cloud} />}
       {!painted && <Cloud x={1.9} y={5.5} s={0.75} color={c.cloud} />}
-      <Fence c={c} dirt={dirt} />
+      {painted ? <RailFence c={c} dirt={dirt} /> : <Fence c={c} dirt={dirt} />}
       <Hoop />
       {!painted && <House x={-2.5} wall={c.walls[0]} c={c} />}
       {!painted && <House x={2.55} wall={c.walls[1]} c={c} />}
       {/* gemalte Kulisse hat eigene Bäume an den Seiten */}
       {!painted && <Tree x={-3} z={-3.4} s={1.05} c={c} />}
       {!painted && <Tree x={3.1} z={-3.6} s={0.95} c={c} />}
-      {[-3.1, -2.6, 2.7, 3.2].map((x, i) => (
+      {!painted && [-3.1, -2.6, 2.7, 3.2].map((x, i) => (
         <mesh key={x} position={[x, 0.24, FENCE_Z + 0.45]} material={lowpoly(c.leaves[i % 3])} castShadow>
           <icosahedronGeometry args={[0.34, 1]} />
         </mesh>

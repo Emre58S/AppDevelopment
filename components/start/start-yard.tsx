@@ -143,6 +143,7 @@ export function StartYard({
           onShown={sky.onShown}
           warmItems={WARM}
           dirt={dirt}
+          labels={false}
         />
         {sky.element}
         {grab.overlay}

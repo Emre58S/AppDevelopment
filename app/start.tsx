@@ -5,7 +5,8 @@
 // in den Leveln) öffnet den Bereich. Am Anfang ist der Hof grau und vermüllt, mit jeder geschafften Welt
 // wird er sauberer. Kopf (Spieler, Sterne, Zahnrad) und Tagesmission sind Bilder aus
 // dem Entwurf (tools/start-sprites.mjs). Knöpfe im Holz-Look wie Pfad, Online und Regal (Nutzer, 13.12.):
-// Holzschilder unter den Tonnen, Zahnrad auf Holz, „Werfen“ als blauer Spielknopf. Alle Maße unten sind Punkte
+// Holzschilder vorn auf den Tonnen (statt der Etiketten), Kopf aus Holzbrettern (Level mit XP, Sterne, Flamme,
+// Zahnrad – ohne Avatar), „Werfen“ als blauer Spielknopf. Alle Maße unten sind Punkte
 // im Entwurf (357 × 773).
 
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -23,7 +24,8 @@ import { useAppSettings, useI18n } from "@/providers/app-settings";
 import { fetchOpenChallenges, leaderboardReady } from "@/utils/leaderboard";
 import { playMusic, refreshMusicSetting } from "@/utils/music";
 import { refreshSfxSetting, sfx } from "@/utils/sfx";
-import { getCampaignStars, getLevelProgress, getMissionDay, getNumber, StorageKeys } from "@/utils/storage";
+import { getCampaignStars, getFlame, getLevelProgress, getMissionDay, getNumber, StorageKeys } from "@/utils/storage";
+import { type FlameStatus } from "@/utils/streak";
 
 const TITLE = require("../assets/start/titel.png");
 /** Knöpfe aus dem Online-Entwurf: Holz (288 × 136) und Blau (348 × 188). */
@@ -32,7 +34,6 @@ const BLUE_BUTTON = require("../assets/online/entwurf/knopf.png");
 const WIDTH = 357;
 const HEIGHT = 773;
 
-const NAVY = "#3E4D72";
 const CREAM = "#FFF8E6";
 /** Schrift auf Holz (wie Online). */
 const INK = "#4A2B14";
@@ -43,9 +44,10 @@ type Box = [x: number, y: number, width: number, height: number];
 
 /** Ausgeschnittene Teile des Entwurfs mit ihrer Lage (wie in tools/start-sprites.mjs). */
 const PARTS = {
-  spieler: { image: require("../assets/start/spieler.png"), box: [14, 47, 193, 70] as Box },
-  sterne: { image: require("../assets/start/sterne.png"), box: [197, 53, 90, 46] as Box },
-  zahnrad: { image: WOOD_BUTTON, box: [293, 54, 56, 50] as Box },
+  spieler: { image: WOOD_BUTTON, box: [8, 50, 146, 58] as Box },
+  sterne: { image: WOOD_BUTTON, box: [158, 52, 72, 54] as Box },
+  flamme: { image: WOOD_BUTTON, box: [234, 52, 64, 54] as Box },
+  zahnrad: { image: WOOD_BUTTON, box: [302, 52, 48, 54] as Box },
   mission: { image: require("../assets/regal/pergament-breit.png"), box: [124, 670, 223, 89] as Box },
 };
 
@@ -163,11 +165,11 @@ function BinSign({
     }
     Animated.spring(enter, { toValue: 1, delay, speed: 10, bounciness: 10, useNativeDriver: true }).start();
   }, [enter, delay, reduceMotion]);
-  const a = AREAS[area];
-  const w = 90 * s;
-  const h = 44 * s;
+  // vorn auf der Tonne, wo sonst das Etikett klebt
+  const w = Math.min(rect.w * 1.04, 94 * s);
+  const h = w * 0.44;
   const cx = rect.x + rect.w / 2;
-  const top = rect.y + rect.h - 10 * s;
+  const top = rect.y + rect.h * 0.7 - h / 2;
   const rise = enter.interpolate({ inputRange: [0, 1], outputRange: [30 * s, 0] });
   return (
     <>
@@ -177,8 +179,7 @@ function BinSign({
       >
         <Image source={WOOD_BUTTON} contentFit="fill" style={StyleSheet.absoluteFill as ImageStyle} />
         <View style={[StyleSheet.absoluteFill, styles.sign, { gap: 3 * s, paddingHorizontal: 9 * s, paddingBottom: 3 * s }]}>
-          <MaterialCommunityIcons name={a.icon} size={16 * s} color={a.edge} style={styles.signIcon} />
-          <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={[styles.signText, { fontSize: 15.5 * s }]}>
+          <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={[styles.signText, { fontSize: Math.min(17 * s, w * 0.2) }]}>
             {label}
           </Text>
         </View>
@@ -193,7 +194,7 @@ function BinSign({
           tapHaptic();
           onPress();
         }}
-        style={{ position: "absolute", left: rect.x, top: rect.y, width: rect.w, height: top + h - rect.y }}
+        style={{ position: "absolute", left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
       />
     </>
   );
@@ -257,6 +258,7 @@ export default function StartScreen() {
   /** Geschaffte Welten → wie sauber der Garten ist (null: noch nicht geladen). */
   const [clean, setClean] = useState<number | null>(null);
   const [day, setDay] = useState<MissionDay | null>(null);
+  const [flame, setFlame] = useState<{ count: number; status: FlameStatus }>({ count: 0, status: "none" });
   /** Offene Duelle → roter Punkt am Online-Schild. */
   const [duels, setDuels] = useState(0);
   useFocusEffect(
@@ -276,6 +278,9 @@ export default function StartScreen() {
         .catch(() => active && setClean(0));
       getMissionDay()
         .then((d) => active && setDay(d))
+        .catch(() => undefined);
+      getFlame()
+        .then((f) => active && setFlame(f))
         .catch(() => undefined);
       if (leaderboardReady)
         fetchOpenChallenges()
@@ -341,28 +346,50 @@ export default function StartScreen() {
           <Image source={TITLE} contentFit="contain" style={{ width: 200 * s, height: 96 * s }} />
         </View>
 
-        <Part part="spieler" s={s} from="top" delay={0} label={t("header.level.title", { n: level })} onPress={() => router.push("/belohnungen")}>
-          <View style={[on("spieler", [82, 58, 108, 22]), styles.center, { backgroundColor: NAVY }]}>
-            <Text allowFontScaling={false} style={[styles.level, { fontSize: 18.5 * s }]}>
+        <Part part="spieler" s={s} from="top" delay={0} label={`${t("header.level.title", { n: level })}, ${number(xpIntoLevel)} / ${number(nextLevelXP - levelStartXP)} XP`} onPress={() => router.push("/belohnungen")}>
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.plank, { paddingHorizontal: 14 * s, paddingBottom: 4 * s, gap: 2 * s }]}>
+            <Text allowFontScaling={false} numberOfLines={1} style={[styles.woodText, { fontSize: 17 * s }]}>
               {t("header.level.title", { n: level })}
             </Text>
-          </View>
-          <View style={[on("spieler", [82, 83, 109, 20]), styles.xp, { borderRadius: 10 * s }]}>
-            <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={[styles.xpText, { fontSize: 11.5 * s }]}>
-              {number(xpIntoLevel)} / {number(nextLevelXP - levelStartXP)} XP
-            </Text>
+            <View style={[styles.xpTrack, { height: 13 * s, borderRadius: 7 * s }]}>
+              <View style={[styles.xpFill, { width: `${Math.max(4, Math.min(100, (xpIntoLevel / Math.max(1, nextLevelXP - levelStartXP)) * 100))}%` }]} />
+              <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={[styles.xpText, { fontSize: 9.5 * s }]}>
+                {number(xpIntoLevel)} / {number(nextLevelXP - levelStartXP)} XP
+              </Text>
+            </View>
           </View>
         </Part>
         <Part part="sterne" s={s} from="top" delay={60} label={`${t("common.stars")}: ${stars}`} onPress={() => router.push("/belohnungen")}>
-          <View style={[on("sterne", [237, 64, 38, 22]), styles.center, { backgroundColor: NAVY }]}>
-            <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={[styles.level, { fontSize: 18 * s }]}>
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.chip, { gap: 3 * s, paddingBottom: 3 * s }]}>
+            <MaterialCommunityIcons name="star" size={21 * s} color="#FFC400" style={styles.iconShadow} />
+            <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={[styles.woodText, { fontSize: 17 * s }]}>
               {number(stars)}
+            </Text>
+          </View>
+        </Part>
+        <Part
+          part="flamme"
+          s={s}
+          from="top"
+          delay={90}
+          label={`${flame.count} ${t("home.daysInRow")}${flame.status === "atRisk" ? `. ${t("home.flameAtRisk")}` : ""}`}
+          onPress={() => open(screenOf(266, 79), CREAM, "/missionen")}
+        >
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.chip, { gap: 2 * s, paddingBottom: 3 * s }]}>
+            <MaterialCommunityIcons
+              name="fire"
+              size={22 * s}
+              color={flame.count === 0 ? "#9C8A6A" : flame.status === "atRisk" ? "#F2A33A" : "#FF6A1A"}
+              style={styles.iconShadow}
+            />
+            <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={[styles.woodText, { fontSize: 17 * s }]}>
+              {flame.count}
             </Text>
           </View>
         </Part>
         <Part part="zahnrad" s={s} from="top" delay={120} label={t("home.settings")} onPress={() => router.push("/einstellung")}>
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.gear, { paddingBottom: 3 * s }]}>
-            <MaterialCommunityIcons name="cog" size={30 * s} color={INK} />
+            <MaterialCommunityIcons name="cog" size={26 * s} color={INK} />
           </View>
         </Part>
 
@@ -434,9 +461,13 @@ export default function StartScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#7FB347" },
   center: { justifyContent: "center" },
-  level: { fontFamily: "Fredoka_600SemiBold", color: "#FFFFFF" },
-  xp: { backgroundColor: "#56C23F", alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
-  xpText: { fontFamily: "Fredoka_600SemiBold", color: "#FFFFFF" },
+  plank: { justifyContent: "center" },
+  chip: { flexDirection: "row", alignItems: "center", justifyContent: "center", paddingHorizontal: 8 },
+  woodText: { fontFamily: "Fredoka_700Bold", color: INK },
+  iconShadow: { textShadowColor: "rgba(74,43,20,0.55)", textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 1 },
+  xpTrack: { backgroundColor: "#7A4E2A", borderWidth: 1, borderColor: "#5A3517", overflow: "hidden", justifyContent: "center" },
+  xpFill: { position: "absolute", left: 0, top: 0, bottom: 0, backgroundColor: "#56C23F" },
+  xpText: { fontFamily: "Fredoka_700Bold", color: "#FFFFFF", textAlign: "center", textShadowColor: "rgba(0,0,0,0.45)", textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 1 },
   title: { position: "absolute", left: 0, right: 0, alignItems: "center" },
   // weißer Rand ums Zeichen (wie im Entwurf)
   recycle: { textShadowColor: "#FFFFFF", textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 4 },
