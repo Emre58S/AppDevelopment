@@ -3,7 +3,8 @@
 // Gezeichnete Karte (game/path-layout.ts), am Weg stehen Holzschilder in gleichem Abstand (Nutzer, 13.12.), eines
 // je Level, 1 unten bis 116 am Schloss. Alles steht auf dem Schild selbst: Nummer, darunter Sterne (gesperrt:
 // Schloss, Schild dunkler; Boss: Krone). Das aktuelle Level hüpft, Antippen lässt das Schild wackeln.
-// Die Welt steht im Schild oben (app/kampagne.tsx).
+// Die Welt steht im Schild oben (app/kampagne.tsx). Welten, die noch gesperrt sind, liegen unter einer Wolkendecke
+// (Nutzer, 13.12.): die Karte endet kurz darüber; wird eine Welt frei, ziehen die Wolken weg.
 
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
@@ -35,6 +36,30 @@ const SIGN = require("@/assets/pfad/schild.png");
 const SIGN_RATIO = 418 / 360;
 const SIGN_FOOT = 0.93;
 
+/** Wolkenband (tools/wolken.ps1), 1000 × 760 Karten-Einheiten; Unterkante der Bausche bei CLOUD_EDGE. */
+const CLOUDS = require("@/assets/pfad/wolken.png");
+const CLOUD_H = 760;
+const CLOUD_EDGE = 735;
+/** Farbe über dem Wolkenband (oben im Bild). */
+export const CLOUD_FILL = "#D6E6F8";
+
+/** Sichtbarer Teil der Karte: oberste freie Welt; darüber Wolken ab `edge`, die Karte beginnt bei `cut`
+ *  (Karten-Einheiten). Sind alle Welten frei: edge = cut = 0. */
+export type Reveal = { world: number; edge: number; cut: number };
+
+export function pathReveal(stars: CampaignStars): Reveal {
+  let open = WORLDS[0];
+  for (const w of WORLDS) if (w.index > open.index && isUnlocked(stars, w.stations[0].id)) open = w;
+  if (open.index >= WORLDS[WORLDS.length - 1].index) return { world: open.index, edge: 0, cut: 0 };
+  // Wolkenkante über dem höchsten Schild der Welt (Boss-Schild ist größer, aktuelles Level hüpft)
+  let top = worldTop(open);
+  for (const st of open.stations) {
+    const stone = STONES[stationNumber(st.id) - 1];
+    if (stone) top = Math.min(top, stone.y - stone.w * 1.25 * SIGN_RATIO * SIGN_FOOT - 20);
+  }
+  return { world: open.index, edge: top, cut: Math.max(0, top - CLOUD_EDGE - 80) };
+}
+
 /** Schlüssel des Namens der Station (nur für Vorleser): Schwierigkeit bzw. Spielart. */
 function labelKey(world: World, station: Station, index: number): TranslationKey {
   if (station.kind === "boss") return "path.boss";
@@ -64,20 +89,44 @@ export const pathScale = (width: number) => width / PATH_WIDTH;
 export function PathMap({
   stars,
   current,
+  reveal,
   width,
   onStation,
 }: {
   stars: CampaignStars;
   current: Station;
+  reveal: Reveal;
   /** Breite der Karte in Punkten (ganzer Bildschirm). */
   width: number;
   onStation: (station: Station) => void;
 }) {
   const { t } = useI18n();
   const s = pathScale(width);
+  const { reduceMotion } = useAppSettings();
+  // Neue Welt frei: die alte Wolkendecke bleibt kurz liegen und zieht dann nach oben weg
+  const [shownEdge, setShownEdge] = useState(reveal.edge);
+  const [leaving, setLeaving] = useState<number | null>(null);
+  if (reveal.edge !== shownEdge) {
+    setShownEdge(reveal.edge);
+    if (shownEdge > 0 && (reveal.edge === 0 || reveal.edge < shownEdge)) setLeaving(shownEdge);
+  }
+  const [lift] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (leaving === null) return;
+    lift.setValue(0);
+    const anim = Animated.sequence([
+      Animated.delay(450),
+      Animated.timing(lift, { toValue: 1, duration: reduceMotion ? 500 : 1700, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+    ]);
+    anim.start(({ finished }) => finished && setLeaving(null));
+    return () => anim.stop();
+  }, [leaving, lift, reduceMotion]);
+
+  const cut = reveal.cut;
   return (
-    <View style={{ width, height: PATH_HEIGHT * s, overflow: "hidden" }}>
-      {TILES.map((tile, i) => (
+    <View style={{ width, height: (PATH_HEIGHT - cut) * s, overflow: "hidden" }}>
+     <View style={{ position: "absolute", left: 0, top: -cut * s, width, height: PATH_HEIGHT * s }}>
+      {TILES.map((tile, i) => TILE_HEIGHTS.slice(0, i + 1).reduce((a, b) => a + b, 0) < cut ? null : (
         <Image
           key={i}
           source={tile}
@@ -88,7 +137,8 @@ export function PathMap({
         />
       ))}
       {/* Von oben nach unten gezeichnet: untere (nähere) Schilder stehen vorn */}
-      {WORLDS.flatMap((world) => world.stations.map((station, i) => ({ world, station, i })))
+      {WORLDS.filter((world) => world.index <= reveal.world)
+        .flatMap((world) => world.stations.map((station, i) => ({ world, station, i })))
         .reverse()
         .map(({ world, station, i }) => {
           const stone = STONES[stationNumber(station.id) - 1];
@@ -108,7 +158,55 @@ export function PathMap({
             />
           );
         })}
+      {reveal.edge > 0 && (
+        <CloudCover top={cut} edge={reveal.edge} scale={s} width={width} world={reveal.world + 1} />
+      )}
+      {leaving !== null && (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              opacity: lift.interpolate({ inputRange: [0, 0.7, 1], outputRange: [1, 0.6, 0] }),
+              transform: [{ translateY: lift.interpolate({ inputRange: [0, 1], outputRange: [0, reduceMotion ? 0 : -260 * s] }) }],
+            },
+          ]}
+        >
+          <CloudCover top={cut} edge={leaving} scale={s} width={width} />
+        </Animated.View>
+      )}
+     </View>
     </View>
+  );
+}
+
+/** Wolken von `top` bis zur bauschigen Kante bei `edge` (Karten-Einheiten); mit Hinweis auf die gesperrte Welt. */
+function CloudCover({ top, edge, scale, width, world }: { top: number; edge: number; scale: number; width: number; world?: number }) {
+  const { t } = useI18n();
+  const imgTop = edge - CLOUD_EDGE;
+  return (
+    <>
+      <View pointerEvents="none" style={{ position: "absolute", left: 0, width, top: top * scale, height: (imgTop - top) * scale + 2, backgroundColor: CLOUD_FILL }} />
+      <Image
+        source={CLOUDS}
+        contentFit="fill"
+        pointerEvents="none"
+        style={{ position: "absolute", left: 0, width, top: imgTop * scale, height: CLOUD_H * scale }}
+        accessibilityIgnoresInvertColors
+      />
+      {world !== undefined && (
+        <View
+          pointerEvents="none"
+          accessible
+          accessibilityLabel={`${t("path.clouds", { n: world })}. ${t("path.cloudsHint")}`}
+          style={[styles.cloudText, { top: (imgTop + 480) * scale, width }]}
+        >
+          <MaterialCommunityIcons name="lock" size={30} color="#7FA6CC" />
+          <Text allowFontScaling={false} style={styles.cloudTitle}>{t("path.clouds", { n: world })}</Text>
+          <Text allowFontScaling={false} style={styles.cloudHint}>{t("path.cloudsHint")}</Text>
+        </View>
+      )}
+    </>
   );
 }
 
@@ -258,6 +356,9 @@ function Spot({
 }
 
 const styles = StyleSheet.create({
+  cloudText: { position: "absolute", left: 0, alignItems: "center", paddingHorizontal: 24, gap: 2 },
+  cloudTitle: { fontFamily: "Fredoka_700Bold", fontSize: 18, color: "#5B83AD", textAlign: "center" },
+  cloudHint: { fontFamily: "Fredoka_700Bold", fontSize: 14, color: "#8AAACB", textAlign: "center" },
   shade: { opacity: 0.38 },
   board: { position: "absolute", left: "10%", right: "10%", alignItems: "center", justifyContent: "center" },
   row: { flexDirection: "row", gap: 1 },

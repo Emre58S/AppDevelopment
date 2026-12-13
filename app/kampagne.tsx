@@ -2,13 +2,16 @@
 //
 // Die Gipfel-Karte über alle sechs Welten (components/pfad/path-map.tsx) mit einem Stein je
 // Level. Oben hängt ein Holzschild mit der Welt, in der man gerade scrollt. Beim Öffnen springt
-// die Ansicht zur aktuellen Station.
+// die Ansicht zur aktuellen Station. Scrollt man in eine andere Welt, schwingt das Schild und der Name der Welt
+// erscheint groß in der Mitte; wird eine neue Welt frei, ziehen die Wolken über ihr weg (Nutzer, 13.12.).
 
 import { Image } from "expo-image";
 import { router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type ComponentRef, useCallback, useEffect, useRef, useState } from "react";
 import {
+  Animated,
+  Easing,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   ScrollView,
@@ -17,12 +20,13 @@ import {
   View,
 } from "react-native";
 
-import { PathMap, pathScale, stationY, worldTop } from "@/components/pfad/path-map";
+import { CLOUD_FILL, PathMap, pathReveal, pathScale, stationY, worldTop } from "@/components/pfad/path-map";
 import { AppText } from "@/components/ui/app-text";
 import { useShell } from "@/components/nav/shell-context";
 import { ALL_BINS } from "@/game/bins";
 import { type CampaignStars, currentStation, type Station, WORLDS } from "@/game/campaign";
-import { useI18n } from "@/providers/app-settings";
+import { useAppSettings, useI18n } from "@/providers/app-settings";
+import { sfx } from "@/utils/sfx";
 import { getCampaignStars, grantCampaignHeadStart } from "@/utils/storage";
 
 /** Schrift mit dunkler Kontur (wie auf den Holzschildern der Vorlage). */
@@ -59,6 +63,7 @@ function startStation(station: Station) {
 
 export default function KampagneScreen() {
   const { t } = useI18n();
+  const { reduceMotion } = useAppSettings();
   const [stars, setStars] = useState<CampaignStars | null>(null);
   /** Welt im Holzschild oben (null = die der aktuellen Station). */
   const [shownWorld, setShownWorld] = useState<number | null>(null);
@@ -90,14 +95,17 @@ export default function KampagneScreen() {
   const current = stars ? currentStation(stars) : null;
   const currentWorld = current ? WORLDS.find((w) => w.stations.some((st) => st.id === current.id)) : undefined;
   const currentId = current?.id;
+  const reveal = stars ? pathReveal(stars) : null;
+  const cut = reveal?.cut ?? 0;
+  const openWorld = reveal?.world ?? WORLDS[0].index;
 
-  /** Höhe der Station im Scroll-Inhalt (Karte beginnt ganz oben). */
+  /** Höhe der Station im Scroll-Inhalt (Karte beginnt bei `cut`, darüber nur Wolken). */
   const scrollToCurrent = useCallback(() => {
     if (!currentId) return;
     const y = stationY(currentId);
     if (y === undefined) return;
-    scroll.current?.scrollTo({ y: Math.max(0, sky + y * pathScale(width) - height * 0.55), animated: false });
-  }, [currentId, width, height, sky]);
+    scroll.current?.scrollTo({ y: Math.max(0, sky + (y - cut) * pathScale(width) - height * 0.55), animated: false });
+  }, [currentId, width, height, sky, cut]);
 
   // Einmal zur aktuellen Station scrollen, sobald der Stand da ist
   const scrolledTo = useRef(false);
@@ -106,20 +114,62 @@ export default function KampagneScreen() {
     scrolledTo.current = true;
     scrollToCurrent();
   }, [currentId, scrollToCurrent]);
+  // Neue Welt frei (zurück aus dem Boss): Karte wächst oben – zur neuen Station springen
+  const lastCut = useRef(cut);
+  useEffect(() => {
+    if (lastCut.current === cut) return;
+    lastCut.current = cut;
+    scrollToCurrent();
+  }, [cut, scrollToCurrent]);
   useEffect(() => {
     if (shell.topSignal.pfad === lastTop.current) return;
     lastTop.current = shell.topSignal.pfad;
     scrollToCurrent();
   }, [shell.topSignal.pfad, scrollToCurrent]);
 
-  const shownIndex = shownWorld ?? currentWorld?.index ?? WORLDS[0].index;
+  const shownIndex = Math.min(shownWorld ?? currentWorld?.index ?? WORLDS[0].index, openWorld);
+
+  // Welt-Wechsel: Schild schwingt, der Name erscheint groß (bei neuer Welt mit „Neue Welt!“)
+  const [banner, setBanner] = useState<{ world: number; fresh: boolean; n: number } | null>(null);
+  const [seenOpen, setSeenOpen] = useState<number | null>(null);
+  if (reveal && seenOpen !== reveal.world) {
+    setSeenOpen(reveal.world);
+    if (seenOpen !== null && reveal.world > seenOpen) {
+      setShownWorld(reveal.world);
+      setBanner((b) => ({ world: reveal.world, fresh: true, n: (b?.n ?? 0) + 1 }));
+    }
+  }
+  const [swing] = useState(() => new Animated.Value(0));
+  const [show] = useState(() => new Animated.Value(0));
+  const bannerN = banner?.n ?? 0;
+  const fresh = banner?.fresh ?? false;
+  useEffect(() => {
+    if (bannerN === 0) return;
+    sfx(fresh ? "unlock" : "swish", { volume: fresh ? 1 : 0.5 });
+    const step = (v: number, d: number) => Animated.timing(swing, { toValue: v, duration: d, easing: Easing.inOut(Easing.quad), useNativeDriver: true });
+    swing.setValue(0);
+    const sw = reduceMotion ? null : Animated.sequence([step(1, 160), step(-0.7, 260), step(0.4, 220), step(-0.15, 180), step(0, 160)]);
+    sw?.start();
+    show.setValue(0);
+    const sh = Animated.sequence([
+      Animated.delay(fresh ? 1100 : 0),
+      Animated.spring(show, { toValue: 1, friction: 6, tension: 90, useNativeDriver: true }),
+      Animated.delay(fresh ? 1500 : 700),
+      Animated.timing(show, { toValue: 0, duration: 380, useNativeDriver: true }),
+    ]);
+    sh.start();
+    return () => {
+      sw?.stop();
+      sh.stop();
+    };
+  }, [bannerN, fresh, swing, show, reduceMotion]);
   const plaqueWorld = WORLDS.find((w) => w.index === shownIndex) ?? WORLDS[0];
   /** Das Schild zeigt die Welt, in der man gerade scrollt (Welt 6 liegt oben, Welt 1 unten). */
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
     // Messpunkt wandert mit: ganz oben nahe am Schild, ganz unten nahe am unteren Rand
     const p = Math.min(1, Math.max(0, contentOffset.y / Math.max(1, contentSize.height - layoutMeasurement.height)));
-    const y = (contentOffset.y + sky + p * (height * 0.8 - sky) - sky) / pathScale(width);
+    const y = (contentOffset.y + sky + p * (height * 0.8 - sky) - sky) / pathScale(width) + cut;
     let idx = WORLDS[WORLDS.length - 1].index;
     let best = -1;
     for (const w of WORLDS) {
@@ -129,7 +179,11 @@ export default function KampagneScreen() {
         idx = w.index;
       }
     }
-    if (idx !== shownIndex) setShownWorld(idx);
+    idx = Math.min(idx, openWorld);
+    if (idx !== shownIndex) {
+      setShownWorld(idx);
+      setBanner((b) => ({ world: idx, fresh: false, n: (b?.n ?? 0) + 1 }));
+    }
   };
 
   const tricky = plaqueWorld.newBins.length === 0;
@@ -151,19 +205,29 @@ export default function KampagneScreen() {
         bounces={false}
         overScrollMode="never"
       >
-        <View style={[styles.sky, { height: sky }]} />
-        {stars && current && (
+        <View style={[styles.sky, { height: sky }, cut > 0 && { backgroundColor: CLOUD_FILL }]} />
+        {stars && current && reveal && (
           <PathMap
             stars={stars}
             current={current}
+            reveal={reveal}
             width={width}
             onStation={startStation}
           />
         )}
       </ScrollView>
       <View pointerEvents="none" style={[styles.plaqueWrap, { top: insets.top + 6 }]}>
-        <View
-          style={{ width: plaqueW, height: plaqueW * (250 / 760) }}
+        <Animated.View
+          style={{
+            width: plaqueW,
+            height: plaqueW * (250 / 760),
+            // Drehpunkt oben (an den Seilen)
+            transform: [
+              { translateY: -plaqueW * (125 / 760) },
+              { rotate: swing.interpolate({ inputRange: [-1, 1], outputRange: ["-5deg", "5deg"] }) },
+              { translateY: plaqueW * (125 / 760) },
+            ],
+          }}
           accessible
           accessibilityRole="header"
           accessibilityLabel={`${title}. ${sub}`}
@@ -177,8 +241,21 @@ export default function KampagneScreen() {
             <Outlined text={title} style={styles.plaqueTitle} width={2.5} />
             <Outlined text={sub} style={styles.plaqueSub} width={1.5} />
           </View>
-        </View>
+        </Animated.View>
       </View>
+      {banner && (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.banner,
+            { top: height * 0.36, opacity: show, transform: [{ scale: show.interpolate({ inputRange: [0, 1], outputRange: [reduceMotion ? 1 : 0.6, 1] }) }] },
+          ]}
+        >
+          {banner.fresh && <Outlined text={t("path.newWorld")} style={styles.bannerNew} width={2} />}
+          <Outlined text={t("campaign.world", { n: banner.world })} style={styles.bannerTitle} width={3} />
+          <Outlined text={t(`path.land${banner.world}` as "path.land1")} style={styles.bannerSub} width={2} />
+        </Animated.View>
+      )}
     </View>
   );
 }
@@ -191,5 +268,9 @@ const styles = StyleSheet.create({
   plaqueText: { position: "absolute", left: "7%", right: "7%", top: "8%", height: "84%", alignItems: "center", justifyContent: "center" },
   rope: { position: "absolute", width: 6, borderRadius: 3, backgroundColor: "#C9A36B", borderLeftWidth: 1.5, borderRightWidth: 1.5, borderColor: "#7A5530" },
   plaqueTitle: { color: "#FFF3D6", fontSize: 19, lineHeight: 24, fontWeight: "900", textAlign: "center" },
+  banner: { position: "absolute", left: 24, right: 24, alignItems: "center" },
+  bannerNew: { color: "#FFD23E", fontSize: 22, lineHeight: 28, fontWeight: "900", textAlign: "center" },
+  bannerTitle: { color: "#FFF3D6", fontSize: 44, lineHeight: 52, fontWeight: "900", textAlign: "center" },
+  bannerSub: { color: "#FFD98A", fontSize: 20, lineHeight: 26, fontWeight: "800", textAlign: "center" },
   plaqueSub: { color: "#FFD98A", fontSize: 13, lineHeight: 17, fontWeight: "800", textAlign: "center" },
 });
