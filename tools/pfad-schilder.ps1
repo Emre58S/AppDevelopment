@@ -47,11 +47,9 @@ public static class Pfad {
   }
 
   /// Steine füllen: Fläche = graue (wenig gesättigte) Pixel, die von der Mitte aus zusammenhängen, mindestens die
-  /// Grund-Ellipse (0,7 · rx, ry), höchstens die Ellipse rx, ry; um 5 Punkte erweitert. Gefüllt aus dem Rand, mit Körnung.
+  /// Grund-Ellipse (0,6 · rx, ry; Grünes bleibt stehen), höchstens die Ellipse rx, ry; um 5 Punkte erweitert. Gefüllt aus dem Rand, mit Körnung.
   public static void Ellipses(int[] img, int w, int h, double[] c, double rx, double ry, int iters, double grain) {
-    var rnd = new Random(11);
-    var orig = (int[])img.Clone();
-    Prepare(orig, w, h, c, rx, ry);
+    Prepare(w, h);
     // zwei Durchgänge: erst alle Flächen als Sperre für Spender merken, dann füllen
     for (int pass = 0; pass < 2; pass++)
     for (int e = 0; e < c.Length; e += 2) {
@@ -61,8 +59,8 @@ public static class Pfad {
       var m = new bool[rw * rh];
       var ch = new double[3][]; for (int k = 0; k < 3; k++) ch[k] = new double[rw * rh];
       Func<int, int, double> el = (x, y) => { double dx = (x + x0 - c[e]) / rx, dy = (y + y0 - c[e + 1]) / ry; return dx * dx + dy * dy; };
-      Func<int, int, double> core = (x, y) => { double dx = (x + x0 - c[e]) / (rx * 0.7), dy = (y + y0 - c[e + 1]) / (ry * 0.7); return dx * dx + dy * dy; };
-      Func<int, bool> gray = p => Math.Max(R(p), Math.Max(G(p), B(p))) - Math.Min(R(p), Math.Min(G(p), B(p))) < 42;
+      Func<int, int, double> core = (x, y) => { double dx = (x + x0 - c[e]) / (rx * 0.6), dy = (y + y0 - c[e + 1]) / (ry * 0.6); return dx * dx + dy * dy; };
+      Func<int, bool> gray = p => Math.Max(R(p), Math.Max(G(p), B(p))) - Math.Min(R(p), Math.Min(G(p), B(p))) < 52;
       var stone = new bool[rw * rh];
       var q = new Queue<int>();
       for (int y = 0; y < rh; y++)
@@ -89,7 +87,9 @@ public static class Pfad {
               int xx = x + dx, yy = y + dy;
               if (xx >= 0 && yy >= 0 && xx < rw && yy < rh && dx * dx + dy * dy <= 25 && stone[yy * rw + xx]) near = true;
             }
-          m[y * rw + x] = near;
+          // Grünes (Bäume, Büsche, Gras vor oder neben dem Stein) bleibt stehen
+          int gp = img[(y + y0) * w + x + x0];
+          m[y * rw + x] = near && !(G(gp) > R(gp) + 10 && G(gp) > B(gp) + 20);
         }
       if (pass == 0) {
         for (int y = 0; y < rh; y++) for (int x = 0; x < rw; x++) if (m[y * rw + x]) forbid[(y + y0) * w + x + x0] = true;
@@ -107,96 +107,256 @@ public static class Pfad {
             int i = y * rw + x; if (!m[i]) continue;
             for (int k = 0; k < 3; k++) { var a = ch[k]; a[i] += 1.9 * ((a[i - 1] + a[i + 1] + a[i - rw] + a[i + rw]) / 4 - a[i]); }
           }
-      // Sand-Struktur (Nutzer, 13.12.: Flecken wirkten verschwommen): Feinheiten aus einer Spender-Stelle daneben
-      // übernehmen (Spender minus sein Weichbild), die Laplace-Farbe bleibt die Grundfarbe.
-      var det = Donor(orig, w, h, c, e, x0, y0, rw, rh, m, ch, rx, ry);
+      // Laplace als Startwert, dann die Umgebung in Stücken hineintragen (Nutzer, 13.12.: Flecken wirkten
+      // verschwommen, eingesetzte Sand-Struktur passte nicht zu den Streifen daneben)
       for (int y = 0; y < rh; y++)
         for (int x = 0; x < rw; x++) {
           int i = y * rw + x; if (!m[i]) continue;
-          if (det != null) for (int k = 0; k < 3; k++) ch[k][i] += det[k][i];
-          double g = det != null ? 0 : (rnd.NextDouble() - 0.5) * 2 * grain;
-          int r = Math.Max(0, Math.Min(255, (int)(ch[0][i] + g))), gg = Math.Max(0, Math.Min(255, (int)(ch[1][i] + g))), b = Math.Max(0, Math.Min(255, (int)(ch[2][i] + g)));
+          int r = Math.Max(0, Math.Min(255, (int)ch[0][i])), gg = Math.Max(0, Math.Min(255, (int)ch[1][i])), b = Math.Max(0, Math.Min(255, (int)ch[2][i]));
           img[(y + y0) * w + x + x0] = (255 << 24) | (r << 16) | (gg << 8) | b;
         }
+      Inpaint.Fill(img, w, h, m, x0, y0, rw, rh, forbid, 11 + e);
     }
   }
 
-  /// Spender: eine Verschiebung je Stein, unter der die ganze Fläche auf Weg-Sand liegt (Farbe des Weichbilds nah an
-  /// der Füllfarbe, keine frühere Steinstelle) – so gibt es weder Nähte noch Felsen, Gras oder Zäune im Spender.
-  /// Liefert die Feinheiten (Spender minus sein Weichbild) je Kanal, oder null (dann bleibt die glatte Füllung).
-  static short[][] detail; static byte[][] soft; static bool[] forbid;
-  public static string Found = "";
-  const int RB = 6, STEP = 12, REACH = 520;
-  static void Prepare(int[] orig, int w, int h, double[] c, double rx, double ry) {
-    detail = new short[3][]; soft = new byte[3][];
-    for (int k = 0; k < 3; k++) {
-      var v = new int[w * h]; int sh = 16 - 8 * k;
-      for (int i = 0; i < v.Length; i++) v[i] = (orig[i] >> sh) & 255;
-      // Kastenmittel: erst waagerecht, dann senkrecht
-      var t = new int[w * h];
-      for (int y = 0; y < h; y++) { int s = 0, n = 0; for (int x = -RB; x < w; x++) { if (x + RB < w) { s += v[y * w + x + RB]; n++; } if (x - RB - 1 >= 0) { s -= v[y * w + x - RB - 1]; n--; } if (x >= 0) t[y * w + x] = s * 64 / n; } }
-      var b = new byte[w * h]; var d = new short[w * h];
-      for (int x = 0; x < w; x++) { long s = 0; int n = 0; for (int y = -RB; y < h; y++) { if (y + RB < h) { s += t[(y + RB) * w + x]; n++; } if (y - RB - 1 >= 0) { s -= t[(y - RB - 1) * w + x]; n--; } if (y >= 0) { int bl = (int)(s / n / 64); b[y * w + x] = (byte)bl; d[y * w + x] = (short)(v[y * w + x] - bl); } } }
-      soft[k] = b; detail[k] = d;
-    }
-    forbid = new bool[w * h];
-  }
-  static double[][] Donor(int[] orig, int w, int h, double[] c, int e, int x0, int y0, int rw, int rh, bool[] m, double[][] fill, double rx, double ry) {
-    // Füllfarbe (Mittel) und Rahmen der Maske
-    double mr = 0, mg = 0, mb = 0; int mn = 0, mx0 = rw, my0 = rh, mx1 = 0, my1 = 0;
-    for (int y = 0; y < rh; y++)
-      for (int x = 0; x < rw; x++) {
-        int i = y * rw + x; if (!m[i]) continue;
-        mr += fill[0][i]; mg += fill[1][i]; mb += fill[2][i]; mn++;
-        mx0 = Math.Min(mx0, x); my0 = Math.Min(my0, y); mx1 = Math.Max(mx1, x + 1); my1 = Math.Max(my1, y + 1);
+  /// Sperre für Quellen beim Füllen: alle Stein-Flächen (im ersten Durchgang gesetzt).
+  static bool[] forbid;
+  static void Prepare(int w, int h) { forbid = new bool[w * h]; }
+}
+/// Lücke füllen, indem die Umgebung in Stücken (7 × 7) hineingetragen wird (PatchMatch + Abstimmung, grob → fein,
+/// nach Wexler/Barnes): Sandstreifen, Wegränder und Gras laufen weiter, statt verschwommen oder fremd zu wirken.
+/// Quelle ist nur unberührtes Bild (keine Stein-Fläche, `forbid`), im Umkreis MARGIN um die Lücke.
+public static class Inpaint {
+  const int PR = 3, MARGIN = 90, GROW = 7, SAND = 60, HARD = 55;
+  class Lv { public int W, H; public float[][] C; public bool[] hole, src, okc; }
+
+  public static void Fill(int[] img, int w, int h, bool[] m, int mx, int my, int mw, int mh, bool[] forbid, int seed) {
+    var rnd = new Random(seed);
+    int ax = Math.Max(0, mx - MARGIN), ay = Math.Max(0, my - MARGIN);
+    int bx = Math.Min(w, mx + mw + MARGIN), by = Math.Min(h, my + mh + MARGIN);
+    var L0 = new Lv { W = bx - ax, H = by - ay };
+    int N = L0.W * L0.H;
+    L0.C = new float[3][]; for (int k = 0; k < 3; k++) L0.C[k] = new float[N];
+    L0.hole = new bool[N]; L0.src = new bool[N];
+    for (int y = 0; y < L0.H; y++)
+      for (int x = 0; x < L0.W; x++) {
+        int g = (ay + y) * w + ax + x, i = y * L0.W + x;
+        int lx = ax + x - mx, ly = ay + y - my;
+        bool inHole = lx >= 0 && ly >= 0 && lx < mw && ly < mh && m[ly * mw + lx];
+        L0.hole[i] = inHole; L0.src[i] = !inHole && !forbid[g];
+        int p = img[g];
+        L0.C[0][i] = (p >> 16) & 255; L0.C[1][i] = (p >> 8) & 255; L0.C[2][i] = p & 255;
       }
-    if (mn == 0) return null;
-    mr /= mn; mg /= mn; mb /= mn;
-    // „schlecht“ im Umkreis: frühere Steinstelle oder kein Sand (Weichbild-Farbe weit weg) – als Integralbild
-    int ax = Math.Max(0, x0 + mx0 - REACH), ay = Math.Max(0, y0 + my0 - REACH);
-    int bx = Math.Min(w, x0 + mx1 + REACH), by = Math.Min(h, y0 + my1 + REACH);
-    int W = bx - ax, H = by - ay;
-    var bad = new bool[W * H];
-    for (int y = 0; y < H; y++)
-      for (int x = 0; x < W; x++) {
-        int g = (ay + y) * w + ax + x;
-        double dr = soft[0][g] - mr, dg = soft[1][g] - mg, db = soft[2][g] - mb;
-        bad[y * W + x] = forbid[g] || dr * dr + dg * dg + db * db > 48 * 48;
+    // Schattenrand des Steins mit in die Lücke (GROW Punkte), Quelle nur Sand (Farbe am Rand):
+    // sonst wachsen Felsen, Gegenstände und Schattenreste in den Weg.
+    var grown = (bool[])L0.hole.Clone();
+    for (int y = 0; y < L0.H; y++)
+      for (int x = 0; x < L0.W; x++) {
+        if (L0.hole[y * L0.W + x]) continue;
+        for (int dy = -GROW; dy <= GROW && !grown[y * L0.W + x]; dy++)
+          for (int dx = -GROW; dx <= GROW; dx++) {
+            int xx = x + dx, yy = y + dy;
+            if (xx >= 0 && yy >= 0 && xx < L0.W && yy < L0.H && dx * dx + dy * dy <= GROW * GROW && L0.hole[yy * L0.W + xx]) { grown[y * L0.W + x] = true; break; }
+          }
       }
-    // Stichproben der Maske (jeder 3. Punkt): nur sie müssen im Spender auf Sand liegen
-    var sx = new System.Collections.Generic.List<int>(); var sy = new System.Collections.Generic.List<int>();
-    for (int y = 0; y < rh; y += 3) for (int x = 0; x < rw; x += 3) if (m[y * rw + x]) { sx.Add(x); sy.Add(y); }
-    double best = double.MaxValue; int bo = 0, bp = 0; bool found = false;
-    for (int oy = -REACH; oy <= REACH; oy += STEP)
-      for (int ox = -REACH; ox <= REACH; ox += STEP) {
-        if (Math.Abs(ox) < rx && Math.Abs(oy) < ry) continue;
-        int qx0 = x0 + mx0 + ox - ax, qy0 = y0 + my0 + oy - ay, qx1 = x0 + mx1 + ox - ax, qy1 = y0 + my1 + oy - ay;
-        if (qx0 < 0 || qy0 < 0 || qx1 > W || qy1 > H) continue;
-        int nb = 0, lim = sx.Count * 2 / 5;
-        for (int s = 0; s < sx.Count && nb <= lim; s++) if (bad[(y0 + sy[s] + oy - ay) * W + x0 + sx[s] + ox - ax]) nb++;
-        if (nb > lim) continue;
-        double diff = 0; int n = 0;
-        for (int s = 0; s < sx.Count; s++) {
-          int i = sy[s] * rw + sx[s];
-          int g = (y0 + sy[s] + oy) * w + x0 + sx[s] + ox;
-          for (int k = 0; k < 3; k++) diff += Math.Abs(soft[k][g] - fill[k][i]);
-          n++;
+    // eindeutig Sand: hell, rot ≥ grün > blau (kein Gras, kein Schatten, kein grauer Stein)
+    Func<int, bool> sandLike = i => L0.C[0][i] > 150 && L0.C[0][i] >= L0.C[1][i] && L0.C[1][i] > L0.C[2][i] + 20;
+    double mr = 0, mg = 0, mb = 0; int mn = 0;
+    for (int y = 1; y < L0.H - 1; y++)
+      for (int x = 1; x < L0.W - 1; x++) {
+        int i = y * L0.W + x; if (grown[i] || !L0.src[i]) continue;
+        if (grown[i - 1] || grown[i + 1] || grown[i - L0.W] || grown[i + L0.W]) {
+          if (!sandLike(i)) continue;
+          mr += L0.C[0][i]; mg += L0.C[1][i]; mb += L0.C[2][i]; mn++;
         }
-        double score = diff / Math.Max(1, 3 * n) + 60.0 * nb / Math.Max(1, sx.Count) + 0.01 * Math.Sqrt(ox * ox + oy * oy);
-        if (score < best) { best = score; bo = ox; bp = oy; found = true; }
       }
-    Found += found ? "+" : "-";
-    if (!found) return null;
-    var res = new double[3][]; for (int k = 0; k < 3; k++) res[k] = new double[rw * rh];
-    for (int y = 0; y < rh; y++)
-      for (int x = 0; x < rw; x++) {
-        int i = y * rw + x; if (!m[i]) continue;
-        int g = (y0 + y + bp) * w + x0 + x + bo;
-        // kein Sand unter diesem Punkt des Spenders: hier glatt lassen
-        if (bad[(y0 + y + bp - ay) * W + x0 + x + bo - ax]) continue;
-        for (int k = 0; k < 3; k++) res[k][i] = Math.Max(-18, Math.Min(18, (double)detail[k][g]));
+    if (mn > 0) { mr /= mn; mg /= mn; mb /= mn; }
+    for (int i = 0; i < N; i++) {
+      // fremde Stein-Flächen und Grünes (Bäume, Gras) nicht anfassen
+      if (grown[i] && !L0.hole[i] && (!L0.src[i] || (L0.C[1][i] > L0.C[0][i] + 10 && L0.C[1][i] > L0.C[2][i] + 20))) grown[i] = false;
+      L0.hole[i] = grown[i];
+      // nur Sand in der Farbe am Rand der Lücke – kein Gras (wuchs als grüner Teich zwischen Bäume), keine grauen
+      // Steine, Felsen, dunklen Streifen und Schatten; Grünes vor dem Stein bleibt ohnehin stehen
+      double dr = L0.C[0][i] - mr, dg = L0.C[1][i] - mg, db = L0.C[2][i] - mb;
+      bool sand = sandLike(i) && (mn == 0 || dr * dr + dg * dg + db * db < SAND * SAND);
+      L0.src[i] = L0.src[i] && !grown[i] && sand;
+    }
+    // Pyramide
+    var lv = new List<Lv> { L0 };
+    while (true) {
+      var a = lv[lv.Count - 1];
+      if (Math.Min(a.W, a.H) < 48) break;
+      var b = new Lv { W = a.W / 2, H = a.H / 2 };
+      int n = b.W * b.H;
+      b.C = new float[3][]; for (int k = 0; k < 3; k++) b.C[k] = new float[n];
+      b.hole = new bool[n]; b.src = new bool[n];
+      for (int y = 0; y < b.H; y++)
+        for (int x = 0; x < b.W; x++) {
+          int i = y * b.W + x; bool hh = false, ss = true;
+          for (int dy = 0; dy < 2; dy++) for (int dx = 0; dx < 2; dx++) {
+            int j = (2 * y + dy) * a.W + 2 * x + dx;
+            hh |= a.hole[j]; ss &= a.src[j];
+            for (int k = 0; k < 3; k++) b.C[k][i] += a.C[k][j] / 4;
+          }
+          b.hole[i] = hh; b.src[i] = ss && !hh;
+        }
+      lv.Add(b);
+      if (lv.Count >= 4) break;
+    }
+    foreach (var l in lv) Centers(l);
+    int[] nnx = null, nny = null; int pw = 0, ph = 0;
+    for (int li = lv.Count - 1; li >= 0; li--) {
+      var l = lv[li];
+      int n = l.W * l.H;
+      var tx = new int[n]; var ty = new int[n];
+      var tgt = Targets(l);
+      // Startwerte: von der gröberen Stufe hochgerechnet, sonst zufällig
+      foreach (int i in tgt) {
+        int x = i % l.W, y = i / l.W; int sx = -1, sy = -1;
+        if (nnx != null) {
+          int cx = Math.Min(pw - 1, x / 2), cy = Math.Min(ph - 1, y / 2), ci = cy * pw + cx;
+          if (nnx[ci] >= 0) { sx = nnx[ci] * 2 + (x & 1); sy = nny[ci] * 2 + (y & 1); }
+        }
+        if (sx < 0 || sy < 0 || sx >= l.W || sy >= l.H || !l.okc[sy * l.W + sx]) RandomCenter(l, rnd, out sx, out sy);
+        tx[i] = sx; ty[i] = sy;
       }
-    return res;
+      if (nnx != null) Vote(l, tgt, tx, ty);
+      int em = li == lv.Count - 1 ? 8 : 4;
+      for (int it = 0; it < em; it++) {
+        Match(l, tgt, tx, ty, rnd, it);
+        Vote(l, tgt, tx, ty);
+      }
+      nnx = new int[n]; nny = new int[n];
+      for (int i = 0; i < n; i++) nnx[i] = -1;
+      foreach (int i in tgt) { nnx[i] = tx[i]; nny[i] = ty[i]; }
+      pw = l.W; ph = l.H;
+    }
+    // nahtlos an den Rand angleichen: Korrektur D glatt (Laplace) in der Lücke, am Rand = Original − Füllung
+    var orig0 = new float[3][];
+    for (int k = 0; k < 3; k++) { orig0[k] = new float[N]; }
+    for (int y = 0; y < L0.H; y++)
+      for (int x = 0; x < L0.W; x++) {
+        int p = img[(ay + y) * w + ax + x], i = y * L0.W + x;
+        orig0[0][i] = (p >> 16) & 255; orig0[1][i] = (p >> 8) & 255; orig0[2][i] = p & 255;
+      }
+    var hl = new List<int>();
+    for (int y = 1; y < L0.H - 1; y++) for (int x = 1; x < L0.W - 1; x++) if (L0.hole[y * L0.W + x]) hl.Add(y * L0.W + x);
+    // Randpunkte, deren Farbe stark von der Füllung abweicht (Gras, Baum, Fels an Sand), gleichen nicht an –
+    // sonst verschmiert ihre Farbe weit in die Lücke; dort bleibt die Kante wie ein Wegrand stehen.
+    var hard = new bool[N * 4];
+    foreach (int i in hl) {
+      int[] nb = { i - 1, i + 1, i - L0.W, i + L0.W };
+      for (int q = 0; q < 4; q++) {
+        int j = nb[q]; if (L0.hole[j]) continue;
+        float d0 = orig0[0][j] - L0.C[0][i], d1 = orig0[1][j] - L0.C[1][i], d2 = orig0[2][j] - L0.C[2][i];
+        hard[i * 4 + q] = d0 * d0 + d1 * d1 + d2 * d2 > HARD * HARD;
+      }
+    }
+    for (int k = 0; k < 3; k++) {
+      var D = new float[N]; var C = L0.C[k]; var O = orig0[k];
+      for (int it = 0; it < 1200; it++)
+        foreach (int i in hl) {
+          int[] nb = { i - 1, i + 1, i - L0.W, i + L0.W };
+          float sum = 0;
+          for (int q = 0; q < 4; q++) { int j = nb[q]; sum += L0.hole[j] ? D[j] : hard[i * 4 + q] ? D[i] : O[j] - C[i]; }
+          D[i] += 1.9f * (sum / 4 - D[i]);
+        }
+      foreach (int i in hl) C[i] += D[i];
+    }
+    for (int y = 0; y < L0.H; y++)
+      for (int x = 0; x < L0.W; x++) {
+        int i = y * L0.W + x; if (!L0.hole[i]) continue;
+        int r = Clamp(L0.C[0][i]), g = Clamp(L0.C[1][i]), b = Clamp(L0.C[2][i]);
+        img[(ay + y) * w + ax + x] = (255 << 24) | (r << 16) | (g << 8) | b;
+      }
+  }
+  static int Clamp(float v) { return v < 0 ? 0 : v > 255 ? 255 : (int)(v + 0.5f); }
+
+  /// gültige Quell-Mitten: ganzes Stück aus Quell-Pixeln
+  static void Centers(Lv l) {
+    l.okc = new bool[l.W * l.H];
+    for (int y = PR; y < l.H - PR; y++)
+      for (int x = PR; x < l.W - PR; x++) {
+        bool ok = true;
+        for (int dy = -PR; dy <= PR && ok; dy++) for (int dx = -PR; dx <= PR; dx++) if (!l.src[(y + dy) * l.W + x + dx]) { ok = false; break; }
+        l.okc[y * l.W + x] = ok;
+      }
+  }
+  /// Ziel-Mitten: Stücke, die die Lücke berühren
+  static List<int> Targets(Lv l) {
+    var t = new List<int>();
+    for (int y = PR; y < l.H - PR; y++)
+      for (int x = PR; x < l.W - PR; x++) {
+        bool touch = false;
+        for (int dy = -PR; dy <= PR && !touch; dy++) for (int dx = -PR; dx <= PR; dx++) if (l.hole[(y + dy) * l.W + x + dx]) { touch = true; break; }
+        if (touch) t.Add(y * l.W + x);
+      }
+    return t;
+  }
+  static void RandomCenter(Lv l, Random rnd, out int sx, out int sy) {
+    for (int k = 0; k < 2000; k++) { sx = rnd.Next(l.W); sy = rnd.Next(l.H); if (l.okc[sy * l.W + sx]) return; }
+    for (int i = 0; i < l.okc.Length; i++) if (l.okc[i]) { sx = i % l.W; sy = i / l.W; return; }
+    sx = l.W / 2; sy = l.H / 2;
+  }
+  static float Dist(Lv l, int x, int y, int sx, int sy, float best) {
+    float d = 0;
+    for (int dy = -PR; dy <= PR; dy++) {
+      int a = (y + dy) * l.W + x, b = (sy + dy) * l.W + sx;
+      for (int dx = -PR; dx <= PR; dx++)
+        for (int k = 0; k < 3; k++) { float e = l.C[k][a + dx] - l.C[k][b + dx]; d += e * e; }
+      if (d >= best) return d;
+    }
+    return d;
+  }
+  static void Match(Lv l, List<int> tgt, int[] tx, int[] ty, Random rnd, int it) {
+    int n = l.W * l.H;
+    var dist = new float[n]; var isT = new bool[n];
+    foreach (int i in tgt) { isT[i] = true; dist[i] = Dist(l, i % l.W, i / l.W, tx[i], ty[i], float.MaxValue); }
+    for (int pass = 0; pass < 2; pass++) {
+      bool fwd = ((it + pass) & 1) == 0; int step = fwd ? 1 : -1;
+      for (int q = 0; q < tgt.Count; q++) {
+        int i = tgt[fwd ? q : tgt.Count - 1 - q]; int x = i % l.W, y = i / l.W;
+        // Weitergeben vom Nachbarn (links/oben bzw. rechts/unten)
+        int[] nb = { i - step, i - step * l.W };
+        int[] ox = { step, 0 }, oy = { 0, step };
+        for (int k = 0; k < 2; k++) {
+          int j = nb[k]; if (j < 0 || j >= n || !isT[j]) continue;
+          int sx = tx[j] + ox[k], sy = ty[j] + oy[k];
+          if (sx < 0 || sy < 0 || sx >= l.W || sy >= l.H || !l.okc[sy * l.W + sx]) continue;
+          float d = Dist(l, x, y, sx, sy, dist[i]);
+          if (d < dist[i]) { dist[i] = d; tx[i] = sx; ty[i] = sy; }
+        }
+        // Zufallssuche mit schrumpfendem Radius
+        for (int r = Math.Max(l.W, l.H); r >= 1; r /= 2) {
+          int sx = tx[i] + rnd.Next(-r, r + 1), sy = ty[i] + rnd.Next(-r, r + 1);
+          if (sx < 0 || sy < 0 || sx >= l.W || sy >= l.H || !l.okc[sy * l.W + sx]) continue;
+          float d = Dist(l, x, y, sx, sy, dist[i]);
+          if (d < dist[i]) { dist[i] = d; tx[i] = sx; ty[i] = sy; }
+        }
+      }
+    }
+  }
+  /// Abstimmen: jedes Lücken-Pixel = gewichtetes Mittel aller Stücke, die es abdecken
+  static void Vote(Lv l, List<int> tgt, int[] tx, int[] ty) {
+    int n = l.W * l.H;
+    var acc = new float[3][]; for (int k = 0; k < 3; k++) acc[k] = new float[n];
+    var wsum = new float[n];
+    var ds = new float[tgt.Count];
+    for (int q = 0; q < tgt.Count; q++) { int i = tgt[q]; ds[q] = Dist(l, i % l.W, i / l.W, tx[i], ty[i], float.MaxValue); }
+    var sorted = (float[])ds.Clone(); Array.Sort(sorted);
+    float s2 = Math.Max(1f, sorted[(int)(sorted.Length * 0.75)]);
+    for (int q = 0; q < tgt.Count; q++) {
+      int i = tgt[q]; int x = i % l.W, y = i / l.W;
+      float wt = (float)Math.Exp(-ds[q] / (2 * s2));
+      for (int dy = -PR; dy <= PR; dy++)
+        for (int dx = -PR; dx <= PR; dx++) {
+          int p = (y + dy) * l.W + x + dx; if (!l.hole[p]) continue;
+          int s = (ty[i] + dy) * l.W + tx[i] + dx;
+          for (int k = 0; k < 3; k++) acc[k][p] += wt * l.C[k][s];
+          wsum[p] += wt;
+        }
+    }
+    for (int p = 0; p < n; p++) if (l.hole[p] && wsum[p] > 0) for (int k = 0; k < 3; k++) l.C[k][p] = acc[k][p] / wsum[p];
   }
 }
 "@
@@ -246,7 +406,7 @@ foreach ($t in $tiles) {
   $part.Save((Join-Path $Out "karte-$i.jpg"), $enc, $ep)
   $yy += $t.Height; $i++
 }
-"fertig: {0} Steine, Spender: {1}" -f ($cs.Count / 2), [Pfad]::Found
+"fertig: {0} Steine" -f ($cs.Count / 2)
 
 # ── Welt-Schild (hängt oben über dem Pfad): nur das Brett, gerade gerichtet, Mitte in die Breite gezogen ──
 # Das Brett steht im Entwurf schräg (rechts höher): Scherung y' = y + SLOPE · x richtet es aus.
