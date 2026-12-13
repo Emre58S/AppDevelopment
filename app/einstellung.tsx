@@ -2,14 +2,15 @@
 //
 // Wie die Figma-Frames „60 Einstellungen“ und „61 Online-Daten löschen?“:
 // unscharfes Dorf, große Schalter; Rückfragen als eigenes Fenster. Holz-Look wie Regal und Pfad (Nutzer, 13.12.):
-// Holzschild mit Titel, blauer Zurück-Knopf, Pergament-Karten mit Holzrand.
+// Holzschild mit Titel, blauer Zurück-Knopf, Karten auf hellen Holzbrettern (wie Trickmodus),
+// Holz-Schalter, Symbole in Holzfarbe, gewählte Sprache auf dem blauen Knopf.
 // Sprachen werden in ihrer eigenen Schrift gezeigt.
 
 import { Feather } from "@expo/vector-icons";
 import Constants from "expo-constants";
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ComponentProps, type ReactNode, useEffect, useState } from "react";
 import * as WebBrowser from "expo-web-browser";
 import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -25,9 +26,13 @@ import { setSfxEnabled, sfx } from "@/utils/sfx";
 import { getBoolean, removeItems, resetProgress, resetSeenTips, setBoolean, StorageKeys } from "@/utils/storage";
 
 const BACKGROUND = require("../assets/book/hintergrund.png");
+const PLANK = require("../assets/online/entwurf/brett.png");
+const PLANK_WIDE = require("../assets/online/entwurf/brett-breit.png");
+const BLUE_BUTTON = require("../assets/online/entwurf/knopf.png");
+
+type IconName = ComponentProps<typeof Feather>["name"];
 
 const NAVY_DARK = "#4A2B14"; // dunkles Holz (Holz-Look, Nutzer 13.12.)
-const INK = "#33303F";
 const SAND = "#E9CFA2";
 /** Pergament und Holzrand (wie im Regal und im Online-Bereich). */
 const PARCHMENT = "#FBE7C6";
@@ -35,7 +40,6 @@ const WOOD = "#A0683A";
 const WOOD_INK = "#5A3517";
 const GREEN = "#56C23F";
 const RED = "#E5453A";
-const YELLOW = "#FFC83A";
 
 const HIGHSCORE_KEYS = [StorageKeys.HIGHSCORE_RUNDEN, StorageKeys.HIGHSCORE_ZEIT, StorageKeys.HIGHSCORE_ENDLOS, StorageKeys.HIGHSCORE_ZIELWURF];
 
@@ -122,19 +126,19 @@ export default function EinstellungenScreen() {
         </View>
 
         <Card>
-          <SwitchRow icon="🔊" title={t("settings.sound")} value={soundEnabled} onChange={toggleSound} />
-          <SwitchRow icon="🎵" title={t("settings.music")} value={musicEnabled} onChange={toggleMusic} />
-          <SwitchRow icon="🌀" title={t("settings.reduceMotion")} hint={t("settings.reduceMotion.desc")} value={reduceMotionSetting} onChange={setReduceMotion} />
-          <SwitchRow icon="💡" title={t("settings.learnReason")} hint={t("settings.learnReason.desc")} value={learnReason} onChange={setLearnReason} />
+          <SwitchRow icon="volume-2" title={t("settings.sound")} value={soundEnabled} onChange={toggleSound} />
+          <SwitchRow icon="music" title={t("settings.music")} value={musicEnabled} onChange={toggleMusic} divider />
+          <SwitchRow icon="wind" title={t("settings.reduceMotion")} hint={t("settings.reduceMotion.desc")} value={reduceMotionSetting} onChange={setReduceMotion} divider />
+          <SwitchRow icon="message-circle" title={t("settings.learnReason")} hint={t("settings.learnReason.desc")} value={learnReason} onChange={setLearnReason} divider />
         </Card>
 
         <Card>
-          <Choice icon="🌍" label={t("settings.language")} value={lang} onChange={setLanguage} options={LANGUAGES.map((l) => ({ value: l.code, label: l.nativeName }))} />
+          <Choice icon="globe" label={t("settings.language")} value={lang} onChange={setLanguage} options={LANGUAGES.map((l) => ({ value: l.code, label: l.nativeName }))} />
         </Card>
 
         <Card>
           <LinkRow
-            icon="🗑️"
+            icon="trash-2"
             title={t("settings.deleteOnline")}
             danger
             onPress={() =>
@@ -145,7 +149,7 @@ export default function EinstellungenScreen() {
             }
           />
           <LinkRow
-            icon="🔄"
+            icon="refresh-ccw"
             title={t("settings.resetAll")}
             danger
             divider
@@ -156,13 +160,8 @@ export default function EinstellungenScreen() {
               })
             }
           />
-          {/* Rechtliches muss in der App erreichbar sein (Apple, Impressumspflicht);
-              die Zeilen erscheinen, sobald die Adressen in constants/legal.ts stehen */}
-          <LinkRow icon="📄" title={t("settings.licenses.short")} divider onPress={() => router.push("/lizenzen")} />
-          {privacyUrl ? <LinkRow icon="🔒" title={t("settings.privacy")} divider onPress={() => void WebBrowser.openBrowserAsync(privacyUrl)} /> : null}
-          {imprintUrl ? <LinkRow icon="ℹ️" title={t("settings.imprint")} divider onPress={() => void WebBrowser.openBrowserAsync(imprintUrl)} /> : null}
           <LinkRow
-            icon="🏆"
+            icon="award"
             title={t("settings.resetScores")}
             divider
             onPress={() =>
@@ -172,16 +171,23 @@ export default function EinstellungenScreen() {
               })
             }
           />
+        </Card>
+
+        <Card>
           {/* Harmlos, daher ohne Rückfrage: Tipps erscheinen im Spiel erneut */}
           <LinkRow
-            icon="❓"
+            icon="help-circle"
             title={t("settings.showTips")}
-            divider
             onPress={async () => {
               await resetSeenTips();
               setDialog(done);
             }}
           />
+          {/* Rechtliches muss in der App erreichbar sein (Apple, Impressumspflicht);
+              die Zeilen erscheinen, sobald die Adressen in constants/legal.ts stehen */}
+          <LinkRow icon="file-text" title={t("settings.licenses.short")} divider onPress={() => router.push("/lizenzen")} />
+          {privacyUrl ? <LinkRow icon="lock" title={t("settings.privacy")} divider onPress={() => void WebBrowser.openBrowserAsync(privacyUrl)} /> : null}
+          {imprintUrl ? <LinkRow icon="info" title={t("settings.imprint")} divider onPress={() => void WebBrowser.openBrowserAsync(imprintUrl)} /> : null}
         </Card>
 
         <Text style={styles.version}>{t("settings.version", { v: Constants.expoConfig?.version ?? "1.0.0" })}</Text>
@@ -253,11 +259,40 @@ function Outlined({ text }: { text: string }) {
   );
 }
 
+/** Karte auf hellem Holzbrett; flache Karten nehmen das breite Brett, damit die Kanten nicht verzerren. */
 function Card({ children }: { children: ReactNode }) {
-  return <View style={styles.card}>{children}</View>;
+  const [wide, setWide] = useState(false);
+  return (
+    <View style={styles.card} onLayout={(e) => setWide(e.nativeEvent.layout.width > 2.4 * e.nativeEvent.layout.height)}>
+      <Image source={wide ? PLANK_WIDE : PLANK} contentFit="fill" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
+      {children}
+    </View>
+  );
 }
 
-function SwitchRow({ icon, title, hint, value, onChange }: { icon: string; title: string; hint?: string; value: boolean; onChange: (value: boolean) => void }) {
+function RowIcon({ name }: { name: IconName }) {
+  return (
+    <View style={styles.iconBox}>
+      <Feather name={name} size={20} color="#FFF1D6" />
+    </View>
+  );
+}
+
+function SwitchRow({
+  icon,
+  title,
+  hint,
+  value,
+  onChange,
+  divider,
+}: {
+  icon: IconName;
+  title: string;
+  hint?: string;
+  value: boolean;
+  onChange: (value: boolean) => void;
+  divider?: boolean;
+}) {
   const { reduceMotion } = useAppSettings();
   const [slide] = useState(() => new Animated.Value(value ? 1 : 0));
   useEffect(() => {
@@ -271,11 +306,9 @@ function SwitchRow({ icon, title, hint, value, onChange }: { icon: string; title
       accessibilityState={{ checked: value }}
       aria-checked={value}
       onPress={tap(() => onChange(!value))}
-      style={styles.row}
+      style={[styles.row, divider && styles.divider]}
     >
-      <Text allowFontScaling={false} style={styles.icon}>
-        {icon}
-      </Text>
+      <RowIcon name={icon} />
       <Text style={styles.label}>{title}</Text>
       <View style={[styles.track, value && styles.trackOn]}>
         <Animated.View style={[styles.knob, { transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [0, 22] }) }] }]} />
@@ -291,7 +324,7 @@ function Choice<T extends string>({
   onChange,
   options,
 }: {
-  icon: string;
+  icon: IconName;
   label: string;
   value: T;
   onChange: (value: T) => void;
@@ -299,9 +332,7 @@ function Choice<T extends string>({
 }) {
   return (
     <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel={label}>
-      <Text allowFontScaling={false} style={styles.icon}>
-        {icon}
-      </Text>
+      <RowIcon name={icon} />
       <View style={styles.segments}>
         {options.map((o) => {
           const selected = o.value === value;
@@ -313,9 +344,10 @@ function Choice<T extends string>({
               accessibilityState={{ selected, checked: selected }}
               aria-checked={selected}
               onPress={tap(() => onChange(o.value))}
-              style={[styles.segment, selected && styles.segmentOn]}
+              style={styles.segment}
             >
-              <Text numberOfLines={1} adjustsFontSizeToFit style={styles.segmentText}>
+              {selected ? <Image source={BLUE_BUTTON} contentFit="fill" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors /> : null}
+              <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.segmentText, selected && styles.segmentTextOn]}>
                 {o.label}
               </Text>
             </Pressable>
@@ -326,16 +358,17 @@ function Choice<T extends string>({
   );
 }
 
-function LinkRow({ icon, title, danger, divider, onPress }: { icon: string; title: string; danger?: boolean; divider?: boolean; onPress: () => void }) {
+function LinkRow({ icon, title, danger, divider, onPress }: { icon: IconName; title: string; danger?: boolean; divider?: boolean; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={tap(onPress)} style={({ pressed }) => [styles.row, styles.linkRow, pressed && styles.faded]}>
-      <Text allowFontScaling={false} style={styles.icon}>
-        {icon}
-      </Text>
-      <View style={[styles.linkBody, divider && styles.divider]}>
-        <Text style={[styles.label, danger && styles.dangerText]}>{title}</Text>
-        <Feather name="chevron-right" size={24} color="#9EA3B0" />
-      </View>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      onPress={tap(onPress)}
+      style={({ pressed }) => [styles.row, styles.linkRow, divider && styles.divider, pressed && styles.faded]}
+    >
+      <RowIcon name={icon} />
+      <Text style={[styles.label, danger && styles.dangerText]}>{title}</Text>
+      <Feather name="chevron-right" size={24} color={WOOD} />
     </Pressable>
   );
 }
@@ -351,29 +384,32 @@ const styles = StyleSheet.create({
   titleBox: { height: 40, justifyContent: "center" },
   titleLayer: { position: "absolute", left: 0, right: 0 },
   title: { fontFamily: "Fredoka_700Bold", fontSize: 22, lineHeight: 30, textAlign: "center" },
-  card: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 16,
-    backgroundColor: PARCHMENT,
-    borderWidth: 4,
-    borderBottomWidth: 6,
-    borderColor: WOOD,
-  },
-  row: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 56 },
+  // Brett-Bild (Fase ringsum ca. 4 %): Inhalt innerhalb der Fläche halten
+  card: { paddingHorizontal: 24, paddingTop: 14, paddingBottom: 16 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56 },
   linkRow: { minHeight: 52 },
-  linkBody: { flex: 1, alignSelf: "stretch", flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 8 },
-  divider: { borderTopWidth: 2, borderTopColor: SAND },
-  icon: { width: 30, fontSize: 22, textAlign: "center", color: NAVY_DARK },
+  // eingeritzte Fuge zwischen den Zeilen
+  divider: { borderTopWidth: 2, borderTopColor: "rgba(122,74,36,0.28)" },
+  iconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 9,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: WOOD,
+    borderBottomWidth: 3,
+    borderBottomColor: WOOD_INK,
+  },
   label: { flex: 1, fontFamily: "Fredoka_700Bold", fontSize: 18, color: WOOD_INK },
-  dangerText: { color: RED },
-  track: { width: 54, height: 32, padding: 3, borderRadius: 16, backgroundColor: "#D3D6DF" },
-  trackOn: { backgroundColor: GREEN },
-  knob: { width: 26, height: 26, borderRadius: 13, backgroundColor: "#FFFFFF" },
-  segments: { flex: 1, flexDirection: "row", padding: 4, borderRadius: 22, backgroundColor: SAND },
-  segment: { flex: 1, minHeight: 36, justifyContent: "center", paddingHorizontal: 4, borderRadius: 18 },
-  segmentOn: { backgroundColor: YELLOW },
-  segmentText: { fontFamily: "Fredoka_700Bold", fontSize: 15, color: INK, textAlign: "center" },
+  dangerText: { color: "#C8352B" },
+  // Holz-Schalter: dunkle Rille, aus = Holz, an = Grün; Knauf hell wie Pergament
+  track: { width: 56, height: 32, padding: 3, borderRadius: 16, backgroundColor: "#B88A5C", borderWidth: 2, borderColor: WOOD_INK },
+  trackOn: { backgroundColor: GREEN, borderColor: "#2F7A22" },
+  knob: { width: 22, height: 22, borderRadius: 11, backgroundColor: PARCHMENT, borderWidth: 2, borderColor: WOOD_INK },
+  segments: { flex: 1, flexDirection: "row", gap: 6, padding: 4, borderRadius: 14, backgroundColor: "rgba(122,74,36,0.22)" },
+  segment: { flex: 1, minHeight: 40, justifyContent: "center", paddingHorizontal: 6 },
+  segmentText: { fontFamily: "Fredoka_700Bold", fontSize: 16, color: WOOD_INK, textAlign: "center" },
+  segmentTextOn: { color: "#FFFFFF" },
   version: { marginTop: 8, fontFamily: "Fredoka_600SemiBold", fontSize: 13, color: "#FFFFFF", textAlign: "center", textShadowColor: NAVY_DARK, textShadowRadius: 4 },
   pressed: { transform: [{ scale: 0.95 }] },
   faded: { opacity: 0.6 },
