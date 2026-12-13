@@ -1,15 +1,29 @@
 // Datei: components/game/backyard-hud.tsx — Kopfzeile und „Treffer!“ im neuen Entwurfs-Look
 //
-// Creme-Knopf zum Schließen, dunkelblaues Schild mit dem Level, rechts die
-// Versuche mit den Sternen. Farben und Schrift wie auf dem Startschirm.
+// Holz-Look wie Startschirm, Pfad und Online (Nutzer, 13.12.): Holzknopf zum Schließen, Holzbrett mit dem
+// Level, rechts die Versuche mit den Sternen; unten der Gegenstand auf einem Holzbrett.
 
+import { Image } from "expo-image";
+import { type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { tapHaptic } from "@/components/ui/press";
 import { useI18n } from "@/providers/app-settings";
 
-const NAVY = "#3E4D72";
-const NAVY_DARK = "#232E4B";
+/** Holzknopf aus dem Online-Entwurf (288 × 136), dehnbar. */
+const WOOD = require("@/assets/online/entwurf/knopf-holz.png");
+/** Schrift auf Holz. */
+const INK = "#4A2B14";
+
+/** Inhalt auf einem Holzbrett. */
+function Wood({ style, children }: { style: object; children: ReactNode }) {
+  return (
+    <View style={style}>
+      <Image source={WOOD} contentFit="fill" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
+      {children}
+    </View>
+  );
+}
 
 export function BackyardHud({
   title,
@@ -43,24 +57,27 @@ export function BackyardHud({
         }}
         style={({ pressed }) => [styles.close, pressed && styles.pressed]}
       >
+        <Image source={WOOD} contentFit="fill" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
         <Text allowFontScaling={false} style={styles.closeText}>
           ✕
         </Text>
       </Pressable>
-      <View style={styles.title}>
+      <Wood style={styles.title}>
         <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={styles.titleText}>
           {title}
         </Text>
-      </View>
+      </Wood>
       {streak >= 2 && (
-        <View pointerEvents="none" style={styles.streak}>
-          <Text allowFontScaling={false} style={styles.streakText}>
-            {`🔥 ${t("juice.streak", { n: streak })}`}
-          </Text>
+        <View pointerEvents="none" style={styles.streakPos}>
+          <Wood style={styles.streak}>
+            <Text allowFontScaling={false} style={styles.streakText}>
+              {`🔥 ${t("juice.streak", { n: streak })}`}
+            </Text>
+          </Wood>
         </View>
       )}
       <View style={styles.side}>
-        <View style={styles.tries}>
+        <Wood style={styles.tries}>
           <Text allowFontScaling={false} style={styles.triesLabel}>
             {total ? t("juice.throws") : t("trick.tries")}
           </Text>
@@ -68,7 +85,7 @@ export function BackyardHud({
           <Text allowFontScaling={false} style={styles.triesValue}>
             {total ? `${shown} / ${total}` : shown <= 3 ? `${shown} / 3` : shown}
           </Text>
-        </View>
+        </Wood>
         <Text allowFontScaling={false} style={styles.stars}>
           {[1, 2, 3].map((n) => (n <= stars ? "★" : "☆")).join(" ")}
         </Text>
@@ -77,11 +94,11 @@ export function BackyardHud({
   );
 }
 
-/** Dunkelblaues Schild unten mit dem Namen des Gegenstands. */
+/** Holzbrett unten mit dem Namen des Gegenstands. */
 export function ItemPill({ text, hint, bottom }: { text: string; /** Wurf-Hinweis, bis zum ersten Wurf. */ hint?: string; bottom: number }) {
   return (
     <View pointerEvents="none" style={[styles.itemRow, { bottom }]}>
-      <View style={styles.item}>
+      <Wood style={styles.item}>
         <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={styles.itemText}>
           {text}
         </Text>
@@ -90,7 +107,7 @@ export function ItemPill({ text, hint, bottom }: { text: string; /** Wurf-Hinwei
             {hint}
           </Text>
         ) : null}
-      </View>
+      </Wood>
     </View>
   );
 }
@@ -111,66 +128,23 @@ export function HitSign() {
 
 const styles = StyleSheet.create({
   row: { flex: 1, flexDirection: "row", alignItems: "flex-start", gap: 10 },
-  close: {
-    width: 52,
-    height: 52,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#FFF8E6",
-    borderBottomWidth: 5,
-    borderColor: "#CFBB8C",
-  },
+  close: { width: 56, height: 50, alignItems: "center", justifyContent: "center", paddingBottom: 3 },
   pressed: { transform: [{ scale: 0.94 }] },
-  closeText: { fontSize: 24, fontWeight: "800", color: NAVY },
-  title: {
-    flex: 1,
-    height: 48,
-    justifyContent: "center",
-    paddingHorizontal: 12,
-    borderRadius: 18,
-    backgroundColor: NAVY,
-    borderBottomWidth: 5,
-    borderColor: NAVY_DARK,
-  },
-  titleText: { fontFamily: "Fredoka_600SemiBold", fontSize: 18, color: "#FFFFFF", textAlign: "center" },
+  closeText: { fontSize: 22, fontWeight: "800", color: INK },
+  title: { flex: 1, height: 52, justifyContent: "center", paddingHorizontal: 18, paddingBottom: 3 },
+  titleText: { fontFamily: "Fredoka_700Bold", fontSize: 18, color: INK, textAlign: "center" },
   side: { alignItems: "center" },
-  streak: {
-    position: "absolute",
-    left: 0,
-    top: 62,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 16,
-    backgroundColor: NAVY,
-    borderBottomWidth: 4,
-    borderColor: NAVY_DARK,
-  },
-  streakText: { fontFamily: "Fredoka_700Bold", fontSize: 16, color: "#FFFFFF" },
-  tries: {
-    minWidth: 82,
-    alignItems: "center",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 16,
-    backgroundColor: NAVY,
-    borderBottomWidth: 5,
-    borderColor: NAVY_DARK,
-  },
-  triesLabel: { fontFamily: "Fredoka_600SemiBold", fontSize: 12, color: "#DDE3F2" },
-  triesValue: { fontFamily: "Fredoka_700Bold", fontSize: 22, color: "#FFFFFF" },
-  stars: { marginTop: 2, fontSize: 20, color: "#FFC12E", textShadowColor: NAVY_DARK, textShadowRadius: 3 },
+  streakPos: { position: "absolute", left: 0, top: 62 },
+  streak: { paddingHorizontal: 18, paddingTop: 7, paddingBottom: 10 },
+  streakText: { fontFamily: "Fredoka_700Bold", fontSize: 16, color: INK },
+  tries: { minWidth: 86, alignItems: "center", paddingHorizontal: 12, paddingTop: 5, paddingBottom: 8 },
+  triesLabel: { fontFamily: "Fredoka_600SemiBold", fontSize: 12, color: "#7A5434" },
+  triesValue: { fontFamily: "Fredoka_700Bold", fontSize: 22, color: INK },
+  stars: { marginTop: 2, fontSize: 20, color: "#FFC12E", textShadowColor: "#5A3517", textShadowRadius: 3 },
   itemRow: { position: "absolute", left: 24, right: 24, alignItems: "center" },
-  item: {
-    paddingHorizontal: 22,
-    paddingVertical: 10,
-    borderRadius: 22,
-    backgroundColor: NAVY,
-    borderBottomWidth: 5,
-    borderColor: NAVY_DARK,
-  },
-  itemText: { fontFamily: "Fredoka_600SemiBold", fontSize: 18, color: "#FFFFFF", textAlign: "center" },
-  itemHint: { fontFamily: "Fredoka_600SemiBold", fontSize: 13, color: "#DDE3F2", textAlign: "center" },
+  item: { paddingHorizontal: 28, paddingTop: 10, paddingBottom: 13 },
+  itemText: { fontFamily: "Fredoka_700Bold", fontSize: 18, color: INK, textAlign: "center" },
+  itemHint: { fontFamily: "Fredoka_600SemiBold", fontSize: 13, color: "#7A5434", textAlign: "center" },
   hitRow: { position: "absolute", left: 0, right: 0, top: "56%", alignItems: "center" },
   hit: {
     paddingHorizontal: 30,

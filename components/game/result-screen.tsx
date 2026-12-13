@@ -3,22 +3,33 @@
 // Wie Frame „06 Level geschafft“: drei Sterne, grünes Band, Creme-Karte mit Zahl
 // und Häkchen, unten Haus · Teilen · Weiter. Der Pfeil oben links blendet alles
 // aus, damit man die Szene dahinter sieht. Genutzt vom Rundenende (end-screen)
-// und vom Test-Level (trick-round).
+// und vom Test-Level (trick-round). Holz-Look wie Pfad/Online/Regal (Nutzer, 13.12.): Titel auf dem
+// Holzschild, Karte auf hellem Holzbrett, Knöpfe aus Holz bzw. blau („Weiter“ wie „SPIELEN“).
 
 import { Feather, FontAwesome } from "@expo/vector-icons";
+import { Image } from "expo-image";
 import { type ReactNode, useEffect, useState } from "react";
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { Outlined } from "@/components/ui/outlined-text";
 import { tapHaptic } from "@/components/ui/press";
 import { useAppSettings, useI18n } from "@/providers/app-settings";
 import { sfx } from "@/utils/sfx";
 
-const NAVY = "#3E4D72";
-const INK = "#33303F";
-const CREAM = "#FFF8E6";
+/** Schrift auf Holz. */
+const INK = "#4A2B14";
 const GREEN = "#56C23F";
-const GREEN_DARK = "#2F8F2A";
+const ART = {
+  banner: require("@/assets/regal/schild.png"),
+  plank: require("@/assets/online/entwurf/brett.png"),
+  wood: require("@/assets/online/entwurf/knopf-holz.png"),
+  blue: require("@/assets/online/entwurf/knopf.png"),
+};
+/** Bild füllt den Knopf/die Karte. */
+function Fill({ source }: { source: number }) {
+  return <Image source={source} contentFit="fill" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />;
+}
 const STAR = "#FFC83A";
 const STAR_EDGE = "#E08A00";
 
@@ -35,8 +46,8 @@ function BigStar({ size, filled }: { size: number; filled: boolean }) {
   );
   return (
     <View style={{ width: box, height: box }}>
-      {EDGE.map(([x, y], i) => layer(filled ? STAR_EDGE : "#8D93A6", x * r, y * r, i))}
-      {layer(filled ? STAR : "#C9CDDA", 0, 0)}
+      {EDGE.map(([x, y], i) => layer(filled ? STAR_EDGE : "#9C7A55", x * r, y * r, i))}
+      {layer(filled ? STAR : "#D9C4A0", 0, 0)}
     </View>
   );
 }
@@ -119,7 +130,8 @@ export function ResultScreen({
           onPress={tap(() => setHidden((h) => !h))}
           style={({ pressed }) => [styles.square, pressed && styles.pressed]}
         >
-          <Feather name={hidden ? "chevron-up" : "chevron-down"} size={30} color={NAVY} />
+          <Fill source={ART.wood} />
+          <Feather name={hidden ? "chevron-up" : "chevron-down"} size={30} color={INK} />
         </Pressable>
 
         {/* ausgeblendet statt abgebaut: Sterne und Aufklapper bleiben, wie sie waren */}
@@ -133,15 +145,14 @@ export function ResultScreen({
               </View>
             )}
             <Animated.View style={[styles.stretch, { opacity: enter, transform: [{ scale: enter.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] }]}>
-              <View style={styles.ribbon}>
-                <View style={styles.ribbonBack} />
-                <View style={styles.ribbonFront}>
-                  <Text accessibilityRole="header" numberOfLines={2} adjustsFontSizeToFit style={styles.title}>
-                    {title}
-                  </Text>
+              <View style={styles.ribbon} accessible accessibilityRole="header" accessibilityLabel={title}>
+                <Fill source={ART.banner} />
+                <View style={styles.ribbonText}>
+                  <Outlined text={title.toUpperCase()} style={styles.title} width={2} outline="#5A3517" />
                 </View>
               </View>
               <View style={styles.card}>
+                <Fill source={ART.plank} />
                 <Text style={styles.scoreLabel}>{scoreLabel}</Text>
                 <View style={styles.scoreRow} accessible accessibilityLabel={`${scoreLabel}: ${score}`}>
                   <BigStar size={26} filled />
@@ -169,17 +180,20 @@ export function ResultScreen({
 
           <View style={styles.footer}>
             <Pressable accessibilityRole="button" accessibilityLabel={homeLabel} onPress={tap(onHome)} style={({ pressed }) => [styles.square, pressed && styles.pressed]}>
-              <FontAwesome name="home" size={32} color={NAVY} />
+              <Fill source={ART.wood} />
+              <FontAwesome name="home" size={30} color={INK} />
             </Pressable>
             {onShare && (
-              <Pressable accessibilityRole="button" onPress={tap(onShare)} style={({ pressed }) => [styles.action, styles.share, pressed && styles.pressed]}>
-                <Text numberOfLines={1} adjustsFontSizeToFit style={styles.actionText}>
+              <Pressable accessibilityRole="button" onPress={tap(onShare)} style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
+                <Fill source={ART.wood} />
+                <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.actionText, styles.woodText]}>
                   {t("result.share")}
                 </Text>
-                <FontAwesome name="star" size={18} color="#FFFFFF" />
+                <FontAwesome name="star" size={18} color="#E0A11B" />
               </Pressable>
             )}
-            <Pressable accessibilityRole="button" onPress={tap(onNext)} style={({ pressed }) => [styles.action, styles.next, pressed && styles.pressed]}>
+            <Pressable accessibilityRole="button" onPress={tap(onNext)} style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
+              <Fill source={ART.blue} />
               <Text numberOfLines={1} adjustsFontSizeToFit style={styles.actionText}>
                 {nextLabel}
               </Text>
@@ -193,84 +207,42 @@ export function ResultScreen({
 }
 
 const styles = StyleSheet.create({
-  veil: { backgroundColor: "rgba(30,52,90,0.42)" },
+  veil: { backgroundColor: "rgba(40,26,12,0.42)" },
   column: { flex: 1, width: "100%", maxWidth: 430, alignSelf: "center", paddingHorizontal: 16 },
   body: { flex: 1 },
   gone: { display: "none" },
   scroll: { flexGrow: 1, justifyContent: "center", alignItems: "center", paddingVertical: 8 },
   stretch: { alignSelf: "stretch" },
-  square: {
-    width: 56,
-    height: 58,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: CREAM,
-    borderBottomWidth: 6,
-    borderColor: "#CFBB8C",
-  },
+  square: { width: 62, height: 56, alignItems: "center", justifyContent: "center", paddingBottom: 3 },
   pressed: { transform: [{ scale: 0.95 }] },
   layer: { position: "absolute", textAlign: "center" },
   stars: { flexDirection: "row", alignItems: "flex-end", justifyContent: "center", gap: 20, marginBottom: 8 },
-  ribbon: { marginHorizontal: 14, marginBottom: -6, zIndex: 1 },
-  ribbonBack: { position: "absolute", left: -8, right: -8, top: 22, bottom: -8, borderRadius: 10, backgroundColor: GREEN_DARK, transform: [{ rotate: "3deg" }] },
-  ribbonFront: {
-    marginHorizontal: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 18,
-    borderWidth: 3,
-    borderColor: "#FFFFFF",
-    backgroundColor: GREEN,
-    transform: [{ rotate: "3deg" }],
-  },
-  title: {
-    fontFamily: "Fredoka_700Bold",
-    fontSize: 32,
-    color: "#FFFFFF",
-    textAlign: "center",
-    textShadowColor: GREEN_DARK,
-    textShadowOffset: { width: 0, height: 3 },
-    textShadowRadius: 0,
-  },
-  card: {
-    alignItems: "center",
-    gap: 10,
-    paddingHorizontal: 12,
-    paddingTop: 34,
-    paddingBottom: 20,
-    marginHorizontal: 20,
-    borderRadius: 28,
-    backgroundColor: CREAM,
-    borderWidth: 3,
-    borderBottomWidth: 9,
-    borderColor: "#EAD6A4",
-  },
+  // Holzschild aus dem Regal (334 × 120): Schrift auf dem Brett, nicht auf den Bändern
+  ribbon: { alignSelf: "center", width: 300, height: 108, marginBottom: -14, zIndex: 1 },
+  ribbonText: { position: "absolute", left: "16%", right: "17%", top: "14%", height: "52%", alignItems: "center", justifyContent: "center" },
+  title: { fontFamily: "Fredoka_700Bold", fontSize: 22, lineHeight: 28, color: "#FFF1D6", textAlign: "center" },
+  card: { alignItems: "center", gap: 10, paddingHorizontal: 26, paddingTop: 34, paddingBottom: 26, marginHorizontal: 6 },
   scoreLabel: { fontFamily: "Fredoka_600SemiBold", fontSize: 22, color: INK },
   scoreRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   score: { fontFamily: "Fredoka_700Bold", fontSize: 46, color: INK, fontVariant: ["tabular-nums"] },
   rows: { gap: 10, maxWidth: "100%" },
   row: { flexDirection: "row", alignItems: "center", gap: 10 },
   check: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: GREEN },
-  open: { backgroundColor: "transparent", borderWidth: 3, borderColor: "#C9CDDA" },
+  open: { backgroundColor: "transparent", borderWidth: 3, borderColor: "#B98A55" },
   rowText: { flexShrink: 1, fontFamily: "Fredoka_600SemiBold", fontSize: 18, color: INK },
-  rowTextOpen: { color: "#6F6B7D" },
+  rowTextOpen: { color: "#8A6A4A" },
   pill: { marginTop: 4, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: GREEN },
   pillText: { fontFamily: "Fredoka_700Bold", fontSize: 14, color: "#FFFFFF", textAlign: "center" },
   footer: { flexDirection: "row", gap: 12, paddingTop: 10 },
-  action: {
-    flex: 1,
-    height: 58,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-    paddingHorizontal: 8,
-    borderRadius: 20,
-    borderWidth: 2,
-    borderBottomWidth: 7,
+  action: { flex: 1, height: 60, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, paddingHorizontal: 14, paddingBottom: 4 },
+  actionText: {
+    flexShrink: 1,
+    fontFamily: "Fredoka_700Bold",
+    fontSize: 19,
+    color: "#FFFFFF",
+    textShadowColor: "#1D4470",
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 0,
   },
-  share: { backgroundColor: "#9A6BE3", borderColor: "#6A45AE" },
-  next: { backgroundColor: GREEN, borderColor: GREEN_DARK },
-  actionText: { flexShrink: 1, fontFamily: "Fredoka_700Bold", fontSize: 19, color: "#FFFFFF" },
+  woodText: { color: INK, textShadowColor: "transparent" },
 });

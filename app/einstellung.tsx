@@ -26,7 +26,7 @@ import { getBoolean, removeItems, resetProgress, resetSeenTips, setBoolean, Stor
 
 const BACKGROUND = require("../assets/book/hintergrund.png");
 
-const NAVY_DARK = "#232E4B";
+const NAVY_DARK = "#4A2B14"; // dunkles Holz (Holz-Look, Nutzer 13.12.)
 const INK = "#33303F";
 const SAND = "#E9CFA2";
 /** Pergament und Holzrand (wie im Regal und im Online-Bereich). */
@@ -377,7 +377,7 @@ const styles = StyleSheet.create({
   version: { marginTop: 8, fontFamily: "Fredoka_600SemiBold", fontSize: 13, color: "#FFFFFF", textAlign: "center", textShadowColor: NAVY_DARK, textShadowRadius: 4 },
   pressed: { transform: [{ scale: 0.95 }] },
   faded: { opacity: 0.6 },
-  scrim: { flex: 1, alignItems: "center", justifyContent: "center", padding: 32, backgroundColor: "rgba(24,30,55,0.62)" },
+  scrim: { flex: 1, alignItems: "center", justifyContent: "center", padding: 32, backgroundColor: "rgba(40,26,12,0.6)" },
   dialog: {
     width: "100%",
     maxWidth: 340,
