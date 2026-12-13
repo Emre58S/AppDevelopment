@@ -232,6 +232,7 @@ export const GameScene = memo(function GameScene({
             label={labels ? binLabelTexture(bin.key, lang) : null}
             openLid={openLids}
             emblem={scene === "hinterhof"}
+            soft={!labels}
             flap={flapOf(trick?.binSlide, i)}
           />
         );

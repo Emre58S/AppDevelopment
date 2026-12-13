@@ -12,7 +12,7 @@ import { useFrame } from "@react-three/fiber/native";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 
-import { BackyardScene, backyardSky, PaintedBackdrop } from "./backyard";
+import { BackyardScene, backyardSky, PaintedBackdrop, PaintedFloor } from "./backyard";
 import { lowpoly } from "./materials";
 import { Baked } from "./model-cache";
 
@@ -1047,7 +1047,7 @@ export const Stage = memo(function Stage({
       <Baked>
         {!garden && scene !== "hinterhof" && <PavingJoints p={p} />}
         {!garden && scene !== "hinterhof" && <Gully />}
-        {/* dirt gibt es nur auf dem Startschirm: dort die gemalte Kulisse statt der Häuser */}
+        {/* Hinterhof (Startschirm und Hinterhof-Runden): gemalte Kulisse, Wiese und Lattenzaun statt Häusern */}
         {scene === "hinterhof" && <BackyardScene dirt={dirt} painted={dirt !== undefined} />}
         {scene === "haus" && <HouseScene p={p} />}
         {scene === "ziegel" && <BrickScene p={p} />}
@@ -1057,6 +1057,7 @@ export const Stage = memo(function Stage({
       </Baked>
 
       {scene === "hinterhof" && dirt !== undefined && <PaintedBackdrop dirt={dirt} />}
+      {scene === "hinterhof" && dirt !== undefined && <PaintedFloor dirt={dirt} />}
       <Clouds color={p.cloud} calm={calm} />
       {weather === "rain" && !calm && scene !== "hinterhof" && <Rain />}
     </>

@@ -23,6 +23,13 @@ export type YardArea = "pfad" | "online" | "regal";
 /** Bereich je Tonne, in der Reihenfolge der Level (grün, blau, gelb – links nach rechts). */
 export const YARD_AREAS: YardArea[] = ["pfad", "online", "regal"];
 
+/** Tonnen des Startschirms: eigene Farben je Bereich (Nutzer, 13.12.: dürfen anders aussehen als im Spiel) –
+ *  grün = Pfad, blau = Online, gold = Regal. Die Schlüssel bleiben (nur Optik). */
+const START_BINS = BACKYARD_BINS.map((b, i) => {
+  const color = ["#4DAA3F", "#2F7FD8", "#F0B52C"][i] ?? b.color;
+  return { ...b, color, colorLight: b.colorLight };
+});
+
 /** Geworfen wird ein Blatt Papier (passt in jede der drei – hier zählt nur, wohin man wirft). */
 const PAPER = ITEMS.find((i) => i.name === "Schreibpapier") ?? ITEMS[0];
 const WARM = [PAPER];
@@ -130,7 +137,7 @@ export function StartYard({
           width={width}
           height={height}
           layout={layout}
-          bins={BACKYARD_BINS}
+          bins={START_BINS}
           scheme={scheme}
           fever={false}
           fx={fx}

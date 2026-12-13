@@ -31,6 +31,46 @@ function paintedMap() {
   return paintedTexture;
 }
 
+/** Boden-Texturen im Stil des Pfads (tools/boden-texturen.ps1): Sand mit Wagenspuren, facettierte Wiese.
+ *  Je Fläche eigene Textur (eigene Wiederholung), gespiegelt wiederholt – keine Nähte. */
+const SAND = require("../../assets/start/sand.jpg");
+const GRASS = require("../../assets/start/gras.jpg");
+const groundCache = new Map<string, THREE.Texture>();
+function groundMap(source: number, rx: number, ry: number) {
+  const key = `${source}|${rx}|${ry}`;
+  let tex = groundCache.get(key);
+  if (!tex) {
+    tex = new THREE.TextureLoader().load(source as unknown as string);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.MirroredRepeatWrapping;
+    tex.repeat.set(rx, ry);
+    tex.anisotropy = 4;
+    groundCache.set(key, tex);
+  }
+  return tex;
+}
+
+/** Wiese, Sandplatz und Weg mit gemalten Texturen (außerhalb von Baked: eigene Materialien). */
+export function PaintedFloor({ dirt }: { dirt: number }) {
+  const tint = mix("#FFFFFF", "#A8A496", dirt);
+  return (
+    <>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.03, 4]} receiveShadow>
+        <planeGeometry args={[40, 30]} />
+        <meshLambertMaterial map={groundMap(GRASS, 5, 24)} color={tint} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, Math.PI / 9]} position={[0, -0.01, 0.35]} scale={[1.3, 1, 0.62]} receiveShadow>
+        <circleGeometry args={[2.6, 9]} />
+        <meshLambertMaterial map={groundMap(SAND, 3, 3)} color={tint} polygonOffset polygonOffsetFactor={-1} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0.06]} position={[0.05, -0.012, 5]} receiveShadow>
+        <planeGeometry args={[1.35, 8]} />
+        <meshLambertMaterial map={groundMap(SAND, 1, 5)} color={tint} polygonOffset polygonOffsetFactor={-1} />
+      </mesh>
+    </>
+  );
+}
+
 /** Gemalte Kulisse hinter dem Zaun; je schmutziger der Hof, desto grauer. Bei z = −7 zeigt der Schirm etwa
  *  y = 1,6 (Zaunkante) bis 6,4 (oberer Rand): die Baumreihe des Bildes steht knapp über dem Zaun, darüber
  *  geht der Himmel in seiner Farbe weiter (oberste Bildzeile ≈ #9DD4EE). */
@@ -123,27 +163,10 @@ const TUFTS: [number, number][] = [
 ];
 
 function PaintedGround({ c, dirt }: { c: Palette; dirt: number }) {
-  const grass = [mix("#8CC84B", "#8E8A5E", dirt), mix("#7DBB41", "#838057", dirt)];
-  const sand = mix("#E8C88E", "#B9AA8E", dirt);
   const stone = mix("#C3C7C2", "#A3A39D", dirt);
   return (
     <>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.03, 4]} material={lowpoly(grass[0])} receiveShadow>
-        <planeGeometry args={[40, 30]} />
-      </mesh>
-      {/* Grasflecken in zweitem Grün (Low-Poly-Facetten wie im Bild) */}
-      {[[-2.6, -0.6, 1.6], [2.4, 1.2, 1.9], [-1.8, 3.8, 1.4], [2.8, 5.2, 1.7], [0, -1.9, 1.5]].map(([x, z, r]) => (
-        <mesh key={`${x}`} rotation={[-Math.PI / 2, 0, x]} position={[x, -0.02, z]} material={lowpoly(grass[1])} receiveShadow>
-          <circleGeometry args={[r, 6]} />
-        </mesh>
-      ))}
-      {/* Sandplatz unter den Tonnen und Weg nach vorn */}
-      <mesh rotation={[-Math.PI / 2, 0, Math.PI / 9]} position={[0, -0.01, 0.35]} scale={[1.3, 1, 0.62]} material={lowpoly(sand)} receiveShadow>
-        <circleGeometry args={[2.6, 9]} />
-      </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0.06]} position={[0.05, -0.012, 5]} material={lowpoly(sand)} receiveShadow>
-        <planeGeometry args={[1.35, 8]} />
-      </mesh>
+      {/* Wiese, Sandplatz und Weg: PaintedFloor (gemalte Texturen, außerhalb von Baked) */}
       {STEPS.map(([x, z, r]) => (
         <mesh key={z} position={[x, 0.02, z]} rotation={[0, z, 0]} scale={[1, 1, 0.75]} material={lowpoly(stone)} receiveShadow>
           <cylinderGeometry args={[r, r * 1.08, 0.07, 6]} />
@@ -391,71 +414,93 @@ const LITTER: JunkSpec[] = [
 
 /** Ein Stück Müll – grob und klar erkennbar wie die übrigen Low-Poly-Teile. */
 function Junk({ kind, x, z, r, color }: JunkSpec) {
+  // Stil der gemalten Kulissen (Nutzer, 13.12.): weichere, wärmere Farben, rundere Formen
   if (kind === "bag")
     return (
       <group position={[x, 0, z]} rotation={[0, r, 0]}>
-        <mesh position={[0, 0.27, 0]} scale={[1, 0.85, 0.9]} material={lowpoly("#2E3138")} castShadow>
+        <mesh position={[0, 0.26, 0]} scale={[1, 0.82, 0.92]} material={lowpoly("#454C5E")} castShadow>
           <icosahedronGeometry args={[0.33, 1]} />
         </mesh>
-        {/* Knoten oben */}
-        <mesh position={[0, 0.6, 0]} material={lowpoly("#2E3138")}>
-          <coneGeometry args={[0.09, 0.16, 5]} />
+        <mesh position={[0.14, 0.2, 0.1]} scale={[0.9, 0.7, 0.8]} material={lowpoly("#3B4252")} castShadow>
+          <icosahedronGeometry args={[0.24, 1]} />
         </mesh>
+        {/* zugebundene Zipfel */}
+        <mesh position={[0, 0.55, 0]} material={lowpoly("#3B4252")}>
+          <coneGeometry args={[0.08, 0.14, 5]} />
+        </mesh>
+        {[-1, 1].map((k) => (
+          <mesh key={k} position={[k * 0.07, 0.63, 0]} rotation={[0, 0, -k * 0.8]} material={lowpoly("#454C5E")}>
+            <coneGeometry args={[0.04, 0.13, 4]} />
+          </mesh>
+        ))}
       </group>
     );
   if (kind === "box")
     return (
       <group position={[x, 0, z]} rotation={[0, r, 0]}>
-        <mesh position={[0, 0.17, 0]} material={lowpoly("#C9A36B")} castShadow>
+        <mesh position={[0, 0.17, 0]} material={lowpoly("#D9A863")} castShadow>
           <boxGeometry args={[0.52, 0.34, 0.42]} />
         </mesh>
-        {/* aufgeklappte Laschen an der Oberkante */}
-        <mesh position={[0, 0.39, 0.27]} rotation={[0.9, 0, 0]} material={lowpoly("#B58F5A")}>
+        {/* Klebeband und aufgeklappte Laschen */}
+        <mesh position={[0, 0.343, 0]} material={lowpoly("#EBD39E")}>
+          <boxGeometry args={[0.1, 0.006, 0.43]} />
+        </mesh>
+        <mesh position={[0, 0.39, 0.27]} rotation={[0.9, 0, 0]} material={lowpoly("#C48E4E")}>
           <boxGeometry args={[0.5, 0.2, 0.02]} />
         </mesh>
-        <mesh position={[0, 0.39, -0.27]} rotation={[-0.9, 0, 0]} material={lowpoly("#B58F5A")}>
+        <mesh position={[0, 0.39, -0.27]} rotation={[-0.9, 0, 0]} material={lowpoly("#C48E4E")}>
           <boxGeometry args={[0.5, 0.2, 0.02]} />
         </mesh>
       </group>
     );
   if (kind === "tire")
     return (
-      <mesh position={[x, 0.1, z]} rotation={[-Math.PI / 2 + 0.12, 0, r]} material={lowpoly("#2A2C31")} castShadow>
-        <torusGeometry args={[0.24, 0.1, 6, 12]} />
-      </mesh>
+      <group position={[x, 0.1, z]} rotation={[-Math.PI / 2 + 0.12, 0, r]}>
+        <mesh material={lowpoly("#3A3D45")} castShadow>
+          <torusGeometry args={[0.24, 0.1, 8, 14]} />
+        </mesh>
+        {/* Felge in der Mitte */}
+        <mesh rotation={[Math.PI / 2, 0, 0]} material={lowpoly("#A7ADB5")}>
+          <cylinderGeometry args={[0.15, 0.15, 0.06, 10]} />
+        </mesh>
+      </group>
     );
   if (kind === "can")
     return (
       <group position={[x, 0.07, z]} rotation={[0, r, Math.PI / 2]}>
-        <mesh material={lowpoly(color ?? "#D8382F")} castShadow>
-          <cylinderGeometry args={[0.07, 0.07, 0.2, 8]} />
+        <mesh material={lowpoly(color ?? "#E2524A")} castShadow>
+          <cylinderGeometry args={[0.07, 0.07, 0.2, 10]} />
         </mesh>
-        <mesh position={[0, 0.105, 0]} material={lowpoly("#C9CDD2")}>
-          <cylinderGeometry args={[0.065, 0.07, 0.012, 8]} />
+        {/* heller Streifen und Deckel */}
+        <mesh material={lowpoly("#F4EFE4")}>
+          <cylinderGeometry args={[0.073, 0.073, 0.05, 10]} />
+        </mesh>
+        <mesh position={[0, 0.105, 0]} material={lowpoly("#CDD2D8")}>
+          <cylinderGeometry args={[0.065, 0.07, 0.012, 10]} />
         </mesh>
       </group>
     );
   if (kind === "bottle")
     return (
       <group position={[x, 0.08, z]} rotation={[0, r, Math.PI / 2]}>
-        <mesh material={lowpoly("#DDE8EE")} castShadow>
-          <cylinderGeometry args={[0.08, 0.08, 0.3, 8]} />
+        <mesh material={lowpoly("#BFE3F2")} castShadow>
+          <cylinderGeometry args={[0.08, 0.08, 0.3, 10]} />
         </mesh>
         {/* Etikett 4 mm über der Flasche, Hals und Deckel */}
-        <mesh material={lowpoly("#3D7BD9")}>
-          <cylinderGeometry args={[0.084, 0.084, 0.1, 8]} />
+        <mesh material={lowpoly("#4C8EE0")}>
+          <cylinderGeometry args={[0.084, 0.084, 0.1, 10]} />
         </mesh>
-        <mesh position={[0, 0.2, 0]} material={lowpoly("#DDE8EE")}>
-          <cylinderGeometry args={[0.035, 0.07, 0.1, 8]} />
+        <mesh position={[0, 0.2, 0]} material={lowpoly("#BFE3F2")}>
+          <cylinderGeometry args={[0.035, 0.07, 0.1, 10]} />
         </mesh>
-        <mesh position={[0, 0.27, 0]} material={lowpoly("#3D7BD9")}>
-          <cylinderGeometry args={[0.038, 0.038, 0.04, 8]} />
+        <mesh position={[0, 0.27, 0]} material={lowpoly("#4C8EE0")}>
+          <cylinderGeometry args={[0.038, 0.038, 0.04, 10]} />
         </mesh>
       </group>
     );
   return (
-    <mesh position={[x, 0.08, z]} rotation={[0.4, x * 3, 0.2]} material={lowpoly("#F2F2EE")} castShadow>
-      <icosahedronGeometry args={[0.11, 0]} />
+    <mesh position={[x, 0.1, z]} rotation={[0.4, x * 3, 0.2]} material={lowpoly("#F6F3EA")} castShadow>
+      <icosahedronGeometry args={[0.13, 1]} />
     </mesh>
   );
 }

@@ -70,7 +70,8 @@ export const STANDARD_BINS: BinDef[] = (["bio", "gelb", "rest"] as const).map(by
 
 /** Test-Tonnen des Hinterhof-Levels: kräftige Farben wie im neuen Entwurf (Bio grün). */
 export const BACKYARD_BINS: BinDef[] = (
-  [["bio", "#2FA23A"], ["papier", "#1B6FE0"], ["gelb", "#FFC41F"]] as const
+  // Biotonne braun wie in echt (Nutzer, 13.12.)
+  [["bio", "#8A5A32"], ["papier", "#1B6FE0"], ["gelb", "#FFC41F"]] as const
 ).map(([key, color]) => ({ ...byKey(key), color, colorLight: light(color) }));
 
 /** Welche 3 Tonnen in welcher Szene stehen (links → rechts). */

@@ -57,33 +57,19 @@ const GEO = {
   label: new THREE.PlaneGeometry(0.6, 0.3),
 };
 
-/* ── Recycling-Zeichen (Entwurfs-Tonne) ───────────────────── */
-/** Drei Pfeile im Kreislauf: je einer entlang einer Seite eines Dreiecks. */
-function recycleShapes(r: number) {
-  const corner = (i: number) => {
-    const a = Math.PI / 2 + (i * 2 * Math.PI) / 3;
-    return new THREE.Vector2(Math.cos(a) * r, Math.sin(a) * r);
-  };
-  return [0, 1, 2].map((i) => {
-    const from = corner(i);
-    const side = corner(i + 1).sub(from);
-    const normal = new THREE.Vector2(-side.y, side.x).normalize();
-    /** Punkt: `along` auf der Seite (0…1), `out` quer dazu. */
-    const at = (along: number, out: number) =>
-      from.clone().addScaledVector(side, along).addScaledVector(normal, out * r);
-    return new THREE.Shape([
-      at(0.14, 0.17),
-      at(0.58, 0.17),
-      at(0.58, 0.34),
-      at(0.9, 0),
-      at(0.58, -0.34),
-      at(0.58, -0.17),
-      at(0.14, -0.17),
-    ]);
-  });
-}
-const EMBLEM = new THREE.ShapeGeometry(recycleShapes(0.2));
-const EMBLEM_Y = 0.98;
+/** Startschirm im Stil der gemalten Kulissen (Nutzer, 13.12.): gleiche Maße, aber weich gerundete Kanten
+ *  (mehr Segmente, größerer Radius) – nur Optik, die Physik hat eigene Formen. */
+const GEO_SOFT = {
+  ...GEO,
+  body: roundedFrustum(BOTTOM, TOP, BODY_H, 0.2, 3),
+  inset: roundedSlab(0.68, 0.9, 0.014, 0.14, 3),
+  rim: roundedFrame(1.12, 1.06, 0.92, 0.84, 0.07, 0.2, 3),
+  liner: roundedFrustum({ w: 0.84, d: 0.76 }, { w: 0.94, d: 0.86 }, 1.2, 0.16, 3),
+  lid: roundedSlab(1.16, 1.1, 0.07, 0.21, 3),
+  band: roundedFrame(1.07, 1.01, 0.99, 0.93, 0.04, 0.2, 3),
+  wheel: new THREE.CylinderGeometry(0.17, 0.17, 0.11, 12),
+};
+
 
 /* ── Tonnen-Sticker (Belohnung, nur Optik) ─────────────────── */
 function starShape(r: number, inner: number) {
@@ -150,6 +136,7 @@ export const TrashBin = memo(function TrashBin({
   openLid = false,
   flap,
   emblem = false,
+  soft = false,
 }: {
   bin: BinDef;
   x: number;
@@ -166,7 +153,12 @@ export const TrashBin = memo(function TrashBin({
   flap?: LidFlap;
   /** Neuer Entwurf (Hinterhof): glatte Front mit großem Recycling-Zeichen, Name darunter. */
   emblem?: boolean;
+  /** Startschirm: weich gerundet und etwas heller, wärmer (gemalter Stil). */
+  soft?: boolean;
 }) {
+  const G = soft ? GEO_SOFT : GEO;
+  /** Gemalter Stil: Farbe etwas heller und weniger grell. */
+  const base = soft ? `#${new THREE.Color(bin.color).offsetHSL(0, -0.06, 0.05).getHexString()}` : bin.color;
   const rootRef = useRef<THREE.Group>(null);
   const lidRef = useRef<THREE.Group>(null);
   const ringRef = useRef<THREE.Mesh>(null);
@@ -182,14 +174,14 @@ export const TrashBin = memo(function TrashBin({
 
   const mats = useMemo(
     () => ({
-      body: lowpolyOwn(bin.color),
-      inset: lowpoly(shade(bin.color, -0.06)),
-      lid: lowpoly(shade(bin.color, 0.06)),
-      rim: lowpoly(shade(bin.color, -0.03)),
-      band: lowpoly(shade(bin.color, -0.07)),
+      body: lowpolyOwn(base),
+      inset: lowpoly(shade(base, -0.06)),
+      lid: lowpoly(shade(base, 0.06)),
+      rim: lowpoly(shade(base, -0.03)),
+      band: lowpoly(shade(base, -0.07)),
       // Innen dunkler (Schatten im Inneren), von innen sichtbar
       liner: new THREE.MeshLambertMaterial({
-        color: shade(bin.color, -0.32),
+        color: shade(base, -0.32),
         flatShading: true,
         side: THREE.BackSide,
       }),
@@ -206,7 +198,7 @@ export const TrashBin = memo(function TrashBin({
         depthWrite: false,
       }),
     }),
-    [bin],
+    [bin, base],
   );
   // Lambert: die Schrift bekommt dasselbe Licht wie die Tonne (wirkt aufgedruckt);
   // ein Hauch Eigenleuchten hält sie auch im Schatten gut lesbar
@@ -355,7 +347,6 @@ export const TrashBin = memo(function TrashBin({
   // und kippt mit der Neigung nach vorn – der Aufkleber sitzt knapp davor.
   const labelY = emblem ? 0.55 : LABEL_Y;
   const labelZ = zInset + 0.024 + (labelY - 0.68) * Math.tan(TAPER);
-  const emblemZ = zInset + 0.026 + (EMBLEM_Y - 0.68) * Math.tan(TAPER);
   const stickerZ = zInset + 0.026 + (STICKER_Y - 0.68) * Math.tan(TAPER);
 
   return (
@@ -372,11 +363,11 @@ export const TrashBin = memo(function TrashBin({
       />
 
       <group ref={rootRef}>
-        <mesh geometry={GEO.body} material={mats.body} position={[0, BODY_Y, 0]} castShadow receiveShadow />
+        <mesh geometry={G.body} material={mats.body} position={[0, BODY_Y, 0]} castShadow receiveShadow />
 
         {/* Eingelassene Front + Griffleiste */}
         <group position={[0, 0.68, zInset]} rotation={[Math.PI / 2 + TAPER, 0, 0]}>
-          <mesh geometry={GEO.inset} material={emblem ? mats.body : mats.inset} />
+          <mesh geometry={G.inset} material={emblem ? mats.body : mats.inset} />
         </group>
         <mesh geometry={GEO.grip} material={mats.rim} position={[0, 1.36, frontZ(1.36) + 0.02]} />
         {labelMat && (
@@ -391,10 +382,8 @@ export const TrashBin = memo(function TrashBin({
           />
         )}
 
-        <mesh geometry={GEO.band} material={mats.band} position={[0, BAND_Y, 0]} />
-        {emblem && (
-          <mesh geometry={EMBLEM} material={SHARED.stickerBack} position={[0, EMBLEM_Y, emblemZ]} rotation={[TAPER, 0, 0]} />
-        )}
+        <mesh geometry={G.band} material={mats.band} position={[0, BAND_Y, 0]} />
+        {/* Recycling-Zeichen auf der Front entfernt (Nutzer, 13.12.) */}
 
         {/* Sticker unten rechts auf der Front */}
         <group position={[0.2, STICKER_Y, stickerZ]} rotation={[TAPER, 0, 0.2]}>
@@ -421,15 +410,15 @@ export const TrashBin = memo(function TrashBin({
         </group>
 
         {/* Innenraum + Rand (Rahmen mit Öffnung) */}
-        <mesh geometry={GEO.liner} material={mats.liner} position={[0, BODY_Y + BODY_H - 1.2, 0]} />
+        <mesh geometry={G.liner} material={mats.liner} position={[0, BODY_Y + BODY_H - 1.2, 0]} />
         <group position={[0, BODY_Y + BODY_H - 0.02, 0]}>
-          <mesh geometry={GEO.rim} material={mats.rim} castShadow />
+          <mesh geometry={G.rim} material={mats.rim} castShadow />
         </group>
 
         {/* Deckel – Scharnier hinten */}
         <group ref={lidRef} position={[0, BODY_Y + BODY_H + 0.04, -TOP.d / 2 - 0.03]}>
           <group position={[0, 0, 0.55]}>
-            <mesh geometry={GEO.lid} material={mats.lid} castShadow />
+            <mesh geometry={G.lid} material={mats.lid} castShadow />
             <mesh geometry={GEO.grip} material={mats.rim} position={[0, 0.03, 0.57]} />
             <mesh geometry={GEO.lip} material={mats.band} position={[0, -0.03, 0.545]} />
           </group>
@@ -439,7 +428,7 @@ export const TrashBin = memo(function TrashBin({
         <mesh geometry={GEO.axle} material={SHARED.wheel} position={[0, 0.17, -0.36]} rotation={[0, 0, Math.PI / 2]} />
         {[-0.48, 0.48].map((wx) => (
           <group key={wx} position={[wx, 0.17, -0.36]} rotation={[0, 0, Math.PI / 2]}>
-            <mesh geometry={GEO.wheel} material={SHARED.wheel} castShadow />
+            <mesh geometry={G.wheel} material={SHARED.wheel} castShadow />
             <mesh geometry={GEO.hub} material={SHARED.hub} />
           </group>
         ))}

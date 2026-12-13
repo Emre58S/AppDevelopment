@@ -165,6 +165,7 @@ function BinSign({
     }
     Animated.spring(enter, { toValue: 1, delay, speed: 10, bounciness: 10, useNativeDriver: true }).start();
   }, [enter, delay, reduceMotion]);
+  const a = AREAS[area];
   // vorn auf der Tonne, wo sonst das Etikett klebt
   const w = Math.min(rect.w * 1.04, 94 * s);
   const h = w * 0.44;
@@ -173,6 +174,13 @@ function BinSign({
   const rise = enter.interpolate({ inputRange: [0, 1], outputRange: [30 * s, 0] });
   return (
     <>
+      {/* Symbol des Bereichs groß auf der Front (statt Recycling-Zeichen) */}
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.binIcon, { left: rect.x, width: rect.w, top: rect.y + rect.h * 0.25, height: rect.h * 0.3, opacity: enter }]}
+      >
+        <MaterialCommunityIcons name={a.icon} size={rect.w * 0.42} color="#FFFFFF" style={styles.binIconShadow} />
+      </Animated.View>
       <Animated.View
         pointerEvents="none"
         style={{ position: "absolute", left: cx - w / 2, top, width: w, height: h, opacity: enter, transform: [{ translateY: rise }] }}
@@ -475,6 +483,8 @@ const styles = StyleSheet.create({
   signIcon: { textShadowColor: "rgba(255,240,210,0.9)", textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 3 },
   signText: { flexShrink: 1, fontFamily: "Fredoka_700Bold", color: INK },
   gear: { alignItems: "center", justifyContent: "center" },
+  binIcon: { position: "absolute", alignItems: "center", justifyContent: "center" },
+  binIconShadow: { opacity: 0.92, textShadowColor: "rgba(0,0,0,0.28)", textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 2 },
   dot: { position: "absolute", backgroundColor: "#E2483D", borderWidth: 2, borderColor: "#FFFFFF" },
   throwBtn: { position: "absolute", alignItems: "center", justifyContent: "center" },
   throwText: { fontFamily: "Fredoka_700Bold", color: "#FFFFFF", textShadowColor: "#1D4470", textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
