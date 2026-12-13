@@ -291,10 +291,18 @@ export function stationStars(
 
 /** Frei: die erste Station, sonst ab 1 Stern auf der vorigen. Schon gespielte
  *  Stationen (mit Stern) bleiben frei – auch wenn davor eine neue dazukam. */
+/** Weitestes Level mit mindestens einem Stern (Index in STATIONS), -1 = noch keins. */
+function furthest(stars: CampaignStars): number {
+  for (let i = STATIONS.length - 1; i >= 0; i--) if ((stars[STATIONS[i].id] ?? 0) >= 1) return i;
+  return -1;
+}
+
+/** Frei ist alles bis eins hinter dem weitesten geschafften Level – auch Lücken davor (Nutzer, 13.12.: Spielstände
+ *  aus älteren Aufteilungen der Kampagne hatten Lücken, Schild 9 und 10 waren bei Level 24 gesperrt). */
 export function isUnlocked(stars: CampaignStars, id: string): boolean {
   const i = STATIONS.findIndex((s) => s.id === id);
   if (i < 0) return false;
-  return i === 0 || (stars[STATIONS[i - 1].id] ?? 0) >= 1 || (stars[id] ?? 0) >= 1;
+  return i <= furthest(stars) + 1 || (stars[id] ?? 0) >= 1;
 }
 
 /** Geschaffte Welten (letzte Station mit mindestens einem Stern) – der Startschirm wird damit sauberer. */
@@ -302,12 +310,9 @@ export function cleanWorlds(stars: CampaignStars): number {
   return WORLDS.filter((w) => (stars[w.stations[w.stations.length - 1].id] ?? 0) >= 1).length;
 }
 
-/** Die Station, mit der es weitergeht: die erste freie ohne Stern (sonst die letzte). */
+/** Die Station, mit der es weitergeht: die nach dem weitesten geschafften Level (sonst die letzte). */
 export function currentStation(stars: CampaignStars): Station {
-  return (
-    STATIONS.find((s) => (stars[s.id] ?? 0) < 1) ??
-    STATIONS[STATIONS.length - 1]
-  );
+  return STATIONS[Math.min(furthest(stars) + 1, STATIONS.length - 1)];
 }
 
 /** Vorsprung für Bestandsspieler: Lern-Welten, deren Tonnen man über das Level

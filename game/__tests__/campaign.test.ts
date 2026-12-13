@@ -143,6 +143,11 @@ describe("Freischalten", () => {
     expect(isUnlocked({ "1-6": 1, "2-1": 2 }, "2-1")).toBe(true);
     expect(isUnlocked({ "1-6": 1 }, "2-1")).toBe(false);
     expect(isUnlocked({}, "9-9")).toBe(false);
+    // Lücken aus älteren Spielständen: alles bis zum weitesten Level ist frei
+    expect(isUnlocked({ "1-8": 1, "3-4": 1 }, "1-9")).toBe(true);
+    expect(isUnlocked({ "1-8": 1, "3-4": 1 }, "3-5")).toBe(true);
+    expect(isUnlocked({ "1-8": 1, "3-4": 1 }, "3-6")).toBe(false);
+    expect(currentStation({ "1-8": 1, "3-4": 1 }).id).toBe("3-5");
   });
 
   test("Weiter geht es bei der ersten Station ohne Stern", () => {
