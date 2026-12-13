@@ -4,16 +4,20 @@
 // anderen Orte sind noch nicht gebaut. Der bisherige Trickmodus (app/tricks.tsx)
 // bleibt unverändert.
 //
+// Holz-Look wie Belohnungen/Tagesmissionen (Nutzer, 13.12.): Holzschild als Titel, blauer Zurück-Knopf,
+// Karten auf hellem Holzbrett, Hinweis auf Pergament.
+//
 // Bewegung: Kopf und Karten fliegen ein, Karten heben sich beim Antippen, gesperrte
 // wackeln, beim Öffnen zoomt das Bild des Orts ins Level. „Weniger Bewegung“: nichts davon.
 
-import { Feather, FontAwesome } from "@expo/vector-icons";
+import { FontAwesome } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { router, useFocusEffect } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, type GestureResponderEvent, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { Outlined } from "@/components/ui/outlined-text";
 import { tapHaptic } from "@/components/ui/press";
 import { getPreviewBest } from "@/game/preview-best";
 import { type TranslationKey } from "@/i18n";
@@ -24,10 +28,16 @@ import { getTrickStars } from "@/utils/storage";
 
 const BACKGROUND = require("../assets/book/hintergrund.png");
 
-const NAVY = "#3E4D72";
-const NAVY_DARK = "#232E4B";
-const INK = "#33303F";
-const CREAM = "#FFF8E6";
+/** Holz und Pergament wie im Regal und bei Online. */
+const ART = {
+  banner: require("../assets/regal/schild.png"),
+  back: require("../assets/regal/zurueck.png"),
+  wood: require("../assets/online/entwurf/knopf-holz.png"),
+  plank: require("../assets/online/entwurf/brett.png"),
+  parchment: require("../assets/regal/pergament-breit.png"),
+};
+/** Schrift auf Holz. */
+const INK = "#4A2B14";
 const GOLD = "#FFC83A";
 const GREEN = "#56C23F";
 /** Himmel des Hinterhofs – dorthin blendet der Zoom. */
@@ -112,9 +122,11 @@ function PlaceCard({ place, got, onOpen, onLocked }: { place: Place; got: number
             onLocked();
           }
         }}
-        style={[styles.card, open ? styles.openCard : styles.lockedCard]}
+        style={styles.card}
       >
-        <Image source={place.image} contentFit="cover" style={styles.thumb} />
+        <Image source={ART.plank} contentFit="fill" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
+        {!open && <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.lockedVeil]} />}
+        <Image source={place.image} contentFit="cover" style={[styles.thumb, !open && styles.thumbLocked]} />
         <View style={styles.flex}>
           <Text numberOfLines={2} style={styles.name}>
             {t(place.name)}
@@ -126,7 +138,7 @@ function PlaceCard({ place, got, onOpen, onLocked }: { place: Place; got: number
             </Text>
           </View>
         </View>
-        {!open && <FontAwesome name="lock" size={28} color="#6B7082" />}
+        {!open && <FontAwesome name="lock" size={28} color="#7A5434" />}
         {/* Haken erst, wenn der Ort geschafft ist – sonst tippt man einfach auf die Karte */}
         {open && got > 0 && (
           <View style={styles.badge}>
@@ -213,23 +225,27 @@ export default function TrickModeScreen() {
         <Enter y={-90}>
           <View style={styles.header}>
             <Pressable accessibilityRole="button" accessibilityLabel={t("common.back")} onPress={goBack} style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
-              <Feather name="chevron-left" size={32} color={NAVY} />
+              <Image source={ART.back} contentFit="contain" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
             </Pressable>
-            <View style={[styles.sign, styles.titleSign]}>
-              <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.title}>
-                {t("world.title")}
-              </Text>
+            <View style={styles.titleSign} accessible accessibilityRole="header" accessibilityLabel={t("world.title")}>
+              <Image source={ART.banner} contentFit="contain" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
+              <View style={styles.titleText}>
+                <Outlined text={t("world.title").toUpperCase()} style={styles.title} width={2} outline="#5A3517" />
+              </View>
             </View>
-            <View style={styles.sign} accessible accessibilityLabel={`${stars} ${t("common.stars")}`}>
-              <FontAwesome name="star" size={22} color={GOLD} />
-              <Text allowFontScaling={false} style={styles.title}>
+            <View style={styles.starChip} accessible accessibilityLabel={`${stars} ${t("common.stars")}`}>
+              <Image source={ART.wood} contentFit="fill" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
+              <FontAwesome name="star" size={20} color={GOLD} style={styles.starIcon} />
+              <Text allowFontScaling={false} style={styles.starText}>
                 {stars}
               </Text>
             </View>
           </View>
         </Enter>
         <Enter delay={120}>
-          <Text style={styles.subtitle}>{t("world.subtitle")}</Text>
+          <View style={styles.subtitleWrap}>
+            <Outlined text={t("world.subtitle")} style={styles.subtitle} width={1.5} outline="#5A3517" />
+          </View>
         </Enter>
 
         <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
@@ -242,7 +258,8 @@ export default function TrickModeScreen() {
 
         <Enter y={90} delay={520}>
           <View style={styles.hint} accessibilityLiveRegion="polite">
-            <FontAwesome name={soon ? "lock" : "star"} size={18} color={GOLD} />
+            <Image source={ART.parchment} contentFit="fill" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
+            <FontAwesome name={soon ? "lock" : "star"} size={18} color={soon ? "#7A5434" : "#E0A11B"} />
             <Text style={styles.hintText}>{t(soon ? "world.soon" : "world.hint")}</Text>
           </View>
         </Enter>
@@ -280,51 +297,27 @@ const styles = StyleSheet.create({
   shine: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, borderRadius: 19, backgroundColor: "#FFFFFF" },
   screen: { flex: 1, backgroundColor: "#4F8FCB" },
   column: { flex: 1, width: "100%", maxWidth: 430, alignSelf: "center", paddingHorizontal: 16, gap: 12 },
-  header: { flexDirection: "row", alignItems: "center", gap: 10 },
-  back: {
-    width: 54,
-    height: 58,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: CREAM,
-    borderBottomWidth: 6,
-    borderColor: "#CFBB8C",
-  },
-  pressed: { transform: [{ scale: 0.97 }] },
-  sign: {
-    height: 50,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    paddingHorizontal: 14,
-    borderRadius: 24,
-    backgroundColor: NAVY,
-    borderBottomWidth: 7,
-    borderColor: NAVY_DARK,
-  },
-  titleSign: { flex: 1 },
-  title: { fontFamily: "Fredoka_700Bold", fontSize: 21, color: "#FFFFFF" },
-  subtitle: {
-    fontFamily: "Fredoka_600SemiBold",
-    fontSize: 16,
-    color: "#FFFFFF",
-    textAlign: "center",
-    textShadowColor: NAVY_DARK,
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 3,
-  },
+  header: { flexDirection: "row", alignItems: "center", gap: 6 },
+  back: { width: 56, height: 58 },
+  pressed: { transform: [{ scale: 0.95 }] },
+  titleSign: { flex: 1, height: 76 },
+  titleText: { position: "absolute", left: "16%", right: "17%", top: "14%", height: "52%", alignItems: "center", justifyContent: "center" },
+  title: { fontFamily: "Fredoka_700Bold", fontSize: 19, lineHeight: 24, color: "#FFF1D6", textAlign: "center" },
+  starChip: { width: 76, height: 46, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, paddingBottom: 3 },
+  starIcon: { textShadowColor: "rgba(74,43,20,0.55)", textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 1 },
+  starText: { fontFamily: "Fredoka_700Bold", fontSize: 19, color: INK },
+  subtitleWrap: { alignItems: "center" },
+  subtitle: { fontFamily: "Fredoka_600SemiBold", fontSize: 16, lineHeight: 21, color: "#FFF3D6", textAlign: "center" },
   list: { gap: 12, paddingHorizontal: 4, paddingVertical: 4 },
-  card: { flexDirection: "row", alignItems: "center", gap: 14, padding: 10, paddingRight: 18, borderRadius: 22, borderWidth: 3, borderBottomWidth: 9 },
-  openCard: { backgroundColor: CREAM, borderColor: GOLD, borderBottomColor: "#CFA94A" },
-  lockedCard: { backgroundColor: "#D5D8E0", borderColor: "#FFFFFF", borderBottomColor: "#8D91A2" },
-  thumb: { width: 124, height: 80, borderRadius: 13 },
+  card: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 16, paddingLeft: 18, paddingRight: 22, minHeight: 118 },
+  lockedVeil: { backgroundColor: "rgba(60,38,20,0.28)", borderRadius: 14, margin: 6 },
+  thumb: { width: 116, height: 76, borderRadius: 10, borderWidth: 3, borderColor: "#8A5A2B" },
+  thumbLocked: { opacity: 0.7 },
   flex: { flex: 1, gap: 6 },
   name: { fontFamily: "Fredoka_700Bold", fontSize: 18, color: INK },
   count: { flexDirection: "row", alignItems: "center", gap: 6 },
   countText: { fontFamily: "Fredoka_600SemiBold", fontSize: 17, color: INK },
-  badge: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: GREEN, borderWidth: 3, borderColor: "#FFFFFF" },
-  hint: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 24, backgroundColor: NAVY },
-  hintText: { flex: 1, fontFamily: "Fredoka_600SemiBold", fontSize: 14, color: "#FFFFFF", textAlign: "center" },
+  badge: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: GREEN, borderWidth: 3, borderColor: "#FFF3D6" },
+  hint: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 26, paddingVertical: 18 },
+  hintText: { flex: 1, fontFamily: "Fredoka_600SemiBold", fontSize: 14, color: "#5A3517", textAlign: "center" },
 });
