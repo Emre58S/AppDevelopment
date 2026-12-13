@@ -56,7 +56,7 @@ const styles = StyleSheet.create({
   head: { alignItems: "center", justifyContent: "center", minHeight: 94 },
   // Schild aus dem Regal (334 × 120): Schrift sitzt auf dem Brett, nicht auf den Bändern
   plaque: { width: 262, height: 94 },
-  plaqueText: { position: "absolute", left: "17%", right: "17%", top: "16%", height: "52%", alignItems: "center", justifyContent: "center" },
+  plaqueText: { position: "absolute", left: "16%", right: "17%", top: "14%", height: "52%", alignItems: "center", justifyContent: "center" },
   title: { fontFamily: "Fredoka_700Bold", color: "#FFF1D6", fontSize: 22, lineHeight: 28, textAlign: "center" },
   back: { position: "absolute", left: -4, top: 10, width: 60, height: 62 },
 });

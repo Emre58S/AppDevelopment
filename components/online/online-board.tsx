@@ -49,50 +49,41 @@ const FONT_SEMI = "Fredoka_600SemiBold";
 
 type Box = [x: number, y: number, w: number, h: number];
 
-/** Gruppen des Entwurfs, die zusammen bleiben (Kopf, Tafel, Wettkampf, Freunde/Rangliste). */
-const GROUPS: Box[] = [
-  [28, 38, 702, 112],
-  [46, 256, 668, 552],
-  [44, 818, 668, 184],
-  [44, 1012, 668, 222],
-];
+/** Zusätzlicher Himmel oben und Wiese unten in kulisse.jpg (Entwurfs-Punkte, tools/online-bilder.ps1 $PAD). */
+const SCENE_PAD = 200;
 
 /**
- * Maßstab und Lage: Entwurfs-Koordinaten → Bildschirm. `height` = gemessene Höhe der Seite; bis zur Messung gilt
- * die Fensterhöhe. Größen wachsen mit `k` (Breite), Lagen mit `ky` (ganze Höhe) – so füllt die Seite den
- * Bildschirm, und jedes Teil bleibt mittig über seiner Stelle in der Kulisse (die ebenso gestreckt wird).
+ * Maßstab und Lage: Entwurfs-Koordinaten → Bildschirm, für Kulisse und Karten gleich (die gefüllten Stellen der
+ * Kulisse liegen so immer genau unter den Karten). Die Breite bestimmt die Größe – die Karten reichen fast bis an
+ * den Rand; übrige Höhe kommt zu ⅓ über, zu ⅔ unter die Karten, die verlängerte Kulisse deckt den ganzen Bildschirm.
+ * `height` = gemessene Höhe der Seite; bis zur Messung gilt die Fensterhöhe.
  */
 export function useBoardLayout(height: number | null) {
   const window = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const shell = useShell();
-  const top = insets.top;
   const bottom = (shell.inShell ? shell.bottomInset : insets.bottom) + 6;
-  const avail = (height ?? window.height) - top - bottom;
-  const k = Math.min(window.width / 724, avail / (BOTTOM - TOP));
-  const ky = Math.max(k, avail / (BOTTOM - TOP));
-  // Jede Gruppe (Kopf, Tafel, Wettkampf, untere Reihe) rückt als Ganzes: ihre Mitte nach ky, ihr Inhalt nach k
-  const at = ([x, y, w, h]: Box) => {
-    const [, gy, , gh] = GROUPS.find(([, g0, , g1]) => y >= g0 && y < g0 + g1) ?? [0, y, 0, h];
-    const groupTop = top + (gy + gh / 2 - TOP) * ky - (gh * k) / 2;
-    return {
-      position: "absolute" as const,
-      left: window.width / 2 + (x - W / 2) * k,
-      top: groupTop + (y - gy) * k,
-      width: w * k,
-      height: h * k,
-    };
-  };
-  /** Kulisse genau unter den Karten: gleich breit wie at(), in der Höhe gestreckt wie die Lagen. */
+  const avail = (height ?? window.height) - insets.top - bottom;
+  const k = Math.min(window.width / 680, avail / (BOTTOM - TOP));
+  const origin = insets.top + 2 + Math.max(0, avail - (BOTTOM - TOP) * k) / 3;
+  const at = ([x, y, w, h]: Box) => ({
+    position: "absolute" as const,
+    // nie über den Bildschirmrand (Zurück-Knopf, Sterne-Chip)
+    left: Math.min(Math.max(6, window.width / 2 + (x - W / 2) * k), window.width - 6 - w * k),
+    top: origin + (y - TOP) * k,
+    width: w * k,
+    height: h * k,
+  });
+  /** Kulisse (mit Himmel oben und Wiese unten) genau unter den Karten. */
   const scene = {
     position: "absolute" as const,
     left: window.width / 2 - (W / 2) * k,
-    top: top - TOP * ky,
+    top: origin - (TOP + SCENE_PAD) * k,
     width: W * k,
-    height: 1344 * ky,
+    height: (1344 + 2 * SCENE_PAD) * k,
   };
   /** Unterkante des Kopfes (Zurück-Knopf, Schild). */
-  const headerBottom = top + (150 - TOP) * ky;
+  const headerBottom = origin + (150 - TOP) * k;
   return { k, at, window, scene, headerBottom };
 }
 
@@ -202,7 +193,7 @@ export function BoardHeader({
           <Outline text={title} size={46 * k} />
         </View>
       </View>
-      <Push box={[558, 40, 88, 106]} at={at} label={playerLabel} onPress={onPlayer}>
+      <Push box={[540, 40, 88, 106]} at={at} label={playerLabel} onPress={onPlayer}>
         <Art source={BOARD_ART.player} />
         <View style={[styles.abs, { left: 10 * k, right: 10 * k, top: 66 * k, height: 26 * k }]}>
           <Label text={level} size={18} k={k} />

@@ -54,6 +54,22 @@ public static class Brett {
     }
     return Regal.Write(res, cw, ch);
   }
+
+  static int Bounce(int d, int a) { int m = d % (2 * a); return m < a ? m : 2 * a - 1 - m; }
+  /// Loch (Karte) mit echter Landschaft füllen: obere Hälfte aus den `above` Zeilen darüber gespiegelt, untere aus
+  /// den `below` Zeilen darunter, Naht weich überblendet. Kein glatter „Nebel“, wo das Loch unter der Karte hervorschaut.
+  public static void Mirror(int[] img, int w, int x0, int y0, int x1, int y1, int above, int below, int blend) {
+    int mid = (y0 + y1) / 2;
+    for (int y = y0; y < y1; y++) {
+      int ya = y0 - 1 - Bounce(y - y0, above), yb = y1 + Bounce(y1 - 1 - y, below);
+      double t = Math.Max(0, Math.Min(1, (y - (mid - blend)) / (2.0 * blend)));
+      for (int x = x0; x < x1; x++) {
+        int a = img[ya * w + x], b = img[yb * w + x];
+        int r = (int)(R(a) * (1 - t) + R(b) * t), g = (int)(G(a) * (1 - t) + G(b) * t), bb = (int)(B(a) * (1 - t) + B(b) * t);
+        img[y * w + x] = (255 << 24) | (r << 16) | (g << 8) | bb;
+      }
+    }
+  }
 }
 "@
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition ($code + "`n" + $brett)
@@ -69,12 +85,13 @@ $base = [Regal]::Read($two)
 $one = [Regal]::Read($srcBmp)
 $png = [System.Drawing.Imaging.ImageFormat]::Png
 
-# ── Kulisse: Kopf und alle Karten weg ──
+# ── Kulisse: Kopf und alle Karten weg (glatt gefüllt – liegt genau unter den Karten) ──
 $bgRects = @(
   24, 42, 126, 146,     # Zurück
   212, 44, 544, 164,    # Titel-Schild
   556, 38, 732, 146,    # Spieler und Sterne
-  46, 258, 714, 806,    # Tafel
+  50, 302, 710, 804,    # Tafel (Rahmen; die Ecken neben dem Kopfbrett bleiben Bäume)
+  118, 258, 642, 304,   # Kopfbrett der Tafel
   44, 820, 712, 1000,   # Wettkampf
   44, 1014, 712, 1238   # Freunde und Rangliste
 )
@@ -86,10 +103,20 @@ $kul = [Regal]::Write($bg, $W2, $H2)
 $enc = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq "image/jpeg" }
 $ep = [System.Drawing.Imaging.EncoderParameters]::new(1)
 $ep.Param[0] = [System.Drawing.Imaging.EncoderParameter]::new([System.Drawing.Imaging.Encoder]::Quality, [long]84)
-# halbe Größe reicht (liegt weichgezeichnet hinter den Karten)
-$small = [System.Drawing.Bitmap]::new($W1, $H1)
-$g = [System.Drawing.Graphics]::FromImage($small); $g.InterpolationMode = "HighQualityBicubic"
-$g.DrawImage($kul, 0, 0, $W1, $H1); $g.Dispose()
+# Einfache Größe; oben $PAD Zeilen Himmel, unten $PAD Zeilen gespiegelte Wiese dazu – so deckt die Kulisse auch
+# hohe Bildschirme, ohne gestreckt zu werden (app: components/online/online-board.tsx, SCENE_PAD)
+$PAD = 200
+$small = [System.Drawing.Bitmap]::new($W1, $H1 + 2 * $PAD)
+$g = [System.Drawing.Graphics]::FromImage($small); $g.InterpolationMode = "HighQualityBicubic"; $g.PixelOffsetMode = "Half"
+$g.DrawImage($kul, 0, $PAD, $W1, $H1)
+# Himmel oben: Zeile 4 (2x) unverändert gestreckt (Bikubisch hellt den Rand auf)
+$g.InterpolationMode = "NearestNeighbor"
+$g.DrawImage($kul, [System.Drawing.Rectangle]::new(0, 0, $W1, $PAD + 3), [System.Drawing.Rectangle]::new(0, 8, $W2, 1), [System.Drawing.GraphicsUnit]::Pixel)
+$g.InterpolationMode = "HighQualityBicubic"
+$foot = $kul.Clone([System.Drawing.Rectangle]::new(0, $H2 - 2 * $PAD, $W2, 2 * $PAD), $kul.PixelFormat)
+$foot.RotateFlip([System.Drawing.RotateFlipType]::RotateNoneFlipY)
+$g.DrawImage($foot, 0, $PAD + $H1, $W1, $PAD)
+$g.Dispose()
 $small.Save((Join-Path $Out "kulisse.jpg"), $enc, $ep)
 
 # ── Leere Bretter und Tafel: Inhalte glatt füllen ──

@@ -85,8 +85,7 @@ function Frame({
     <View style={styles.flex} onLayout={(e) => onHeight(e.nativeEvent.layout.height)}>
       {tab === "duel" ? (
         <View style={styles.board}>
-          {/* unten: füllt jede Bildschirmform; darauf die Kulisse deckungsgleich unter den Karten */}
-          <Image source={BOARD_ART.scene} contentFit="cover" blurRadius={4} style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
+          {/* Kulisse mit Himmel oben und Wiese unten – deckt den ganzen Bildschirm, liegt genau unter den Karten */}
           <Image source={BOARD_ART.scene} contentFit="fill" style={scene} accessibilityIgnoresInvertColors />
           {children}
         </View>
