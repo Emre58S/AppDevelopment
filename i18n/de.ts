@@ -101,6 +101,8 @@ export const de = {
   "book.wrong": "Falsch",
   "book.belongsIn": "Gehört in:",
   "book.lockedItem": "Unbekannter Gegenstand",
+  "book.found": "Gefunden",
+  "book.notFound": "Noch nicht gefunden",
 
   "mode.endless.title": "Üben",
   "mode.endless.desc": "Ohne Zeit, ohne Druck.",

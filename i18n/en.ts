@@ -102,6 +102,8 @@ export const en: Translations = {
   "book.wrong": "Wrong",
   "book.belongsIn": "Goes into:",
   "book.lockedItem": "Unknown item",
+  "book.found": "Found",
+  "book.notFound": "Not found yet",
 
   "mode.endless.title": "Practice",
   "mode.endless.desc": "No timer, no pressure.",
