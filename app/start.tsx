@@ -4,7 +4,9 @@
 // wie im Pfad – grün = Pfad, blau = Online, gelb = Regal. Antippen oder das Papier hineinwerfen (Wurf wie
 // in den Leveln) öffnet den Bereich. Am Anfang ist der Hof grau und vermüllt, mit jeder geschafften Welt
 // wird er sauberer. Kopf (Spieler, Sterne, Zahnrad) und Tagesmission sind Bilder aus
-// dem Entwurf (tools/start-sprites.mjs). Alle Maße unten sind Punkte im Entwurf (357 × 773).
+// dem Entwurf (tools/start-sprites.mjs). Knöpfe im Holz-Look wie Pfad, Online und Regal (Nutzer, 13.12.):
+// Holzschilder unter den Tonnen, Zahnrad auf Holz, „Werfen“ als blauer Spielknopf. Alle Maße unten sind Punkte
+// im Entwurf (357 × 773).
 
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
@@ -24,12 +26,16 @@ import { refreshSfxSetting, sfx } from "@/utils/sfx";
 import { getCampaignStars, getLevelProgress, getMissionDay, getNumber, StorageKeys } from "@/utils/storage";
 
 const TITLE = require("../assets/start/titel.png");
+/** Knöpfe aus dem Online-Entwurf: Holz (288 × 136) und Blau (348 × 188). */
+const WOOD_BUTTON = require("../assets/online/entwurf/knopf-holz.png");
+const BLUE_BUTTON = require("../assets/online/entwurf/knopf.png");
 const WIDTH = 357;
 const HEIGHT = 773;
 
 const NAVY = "#3E4D72";
 const CREAM = "#FFF8E6";
-const INK = "#33313F";
+/** Schrift auf Holz (wie Online). */
+const INK = "#4A2B14";
 /** Dunkle Tinte auf dem Pergament (wie im Regal). */
 const WOOD_INK = "#5A3517";
 
@@ -39,7 +45,7 @@ type Box = [x: number, y: number, width: number, height: number];
 const PARTS = {
   spieler: { image: require("../assets/start/spieler.png"), box: [14, 47, 193, 70] as Box },
   sterne: { image: require("../assets/start/sterne.png"), box: [197, 53, 90, 46] as Box },
-  zahnrad: { image: require("../assets/start/zahnrad.png"), box: [294, 50, 53, 58] as Box },
+  zahnrad: { image: WOOD_BUTTON, box: [293, 54, 56, 50] as Box },
   mission: { image: require("../assets/regal/pergament-breit.png"), box: [124, 670, 223, 89] as Box },
 };
 
@@ -158,34 +164,24 @@ function BinSign({
     Animated.spring(enter, { toValue: 1, delay, speed: 10, bounciness: 10, useNativeDriver: true }).start();
   }, [enter, delay, reduceMotion]);
   const a = AREAS[area];
-  const w = 80 * s;
+  const w = 90 * s;
+  const h = 44 * s;
   const cx = rect.x + rect.w / 2;
-  const top = rect.y + rect.h - 6 * s;
+  const top = rect.y + rect.h - 10 * s;
   const rise = enter.interpolate({ inputRange: [0, 1], outputRange: [30 * s, 0] });
   return (
     <>
       <Animated.View
         pointerEvents="none"
-        style={[
-          styles.sign,
-          {
-            left: cx - w / 2,
-            top,
-            width: w,
-            height: 34 * s,
-            borderRadius: 17 * s,
-            borderBottomWidth: 4 * s,
-            borderBottomColor: a.edge,
-            gap: 4 * s,
-            opacity: enter,
-            transform: [{ translateY: rise }],
-          },
-        ]}
+        style={{ position: "absolute", left: cx - w / 2, top, width: w, height: h, opacity: enter, transform: [{ translateY: rise }] }}
       >
-        <MaterialCommunityIcons name={a.icon} size={17 * s} color={a.edge} />
-        <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={[styles.signText, { fontSize: 16 * s }]}>
-          {label}
-        </Text>
+        <Image source={WOOD_BUTTON} contentFit="fill" style={StyleSheet.absoluteFill as ImageStyle} />
+        <View style={[StyleSheet.absoluteFill, styles.sign, { gap: 3 * s, paddingHorizontal: 9 * s, paddingBottom: 3 * s }]}>
+          <MaterialCommunityIcons name={a.icon} size={16 * s} color={a.edge} style={styles.signIcon} />
+          <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={[styles.signText, { fontSize: 15.5 * s }]}>
+            {label}
+          </Text>
+        </View>
         {dot ? <View style={[styles.dot, { width: 11 * s, height: 11 * s, borderRadius: 6 * s, top: -3 * s, right: -1 * s }]} /> : null}
       </Animated.View>
       {/* Tippfläche: Tonne und Schild zusammen */}
@@ -197,7 +193,7 @@ function BinSign({
           tapHaptic();
           onPress();
         }}
-        style={{ position: "absolute", left: rect.x, top: rect.y, width: rect.w, height: top + 34 * s - rect.y }}
+        style={{ position: "absolute", left: rect.x, top: rect.y, width: rect.w, height: top + h - rect.y }}
       />
     </>
   );
@@ -364,7 +360,11 @@ export default function StartScreen() {
             </Text>
           </View>
         </Part>
-        <Part part="zahnrad" s={s} from="top" delay={120} label={t("home.settings")} onPress={() => router.push("/einstellung")} />
+        <Part part="zahnrad" s={s} from="top" delay={120} label={t("home.settings")} onPress={() => router.push("/einstellung")}>
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.gear, { paddingBottom: 3 * s }]}>
+            <MaterialCommunityIcons name="cog" size={30 * s} color={INK} />
+          </View>
+        </Part>
 
         {/* Werfen: Trick-Level zum Ausprobieren */}
         <Pressable
@@ -375,14 +375,16 @@ export default function StartScreen() {
             tapHaptic();
             router.push("/trickmodus");
           }}
-          style={({ pressed }) => [
-            styles.throwBtn,
-            { left: 35 * s, top: 662 * s, width: 88 * s, height: 32 * s, borderRadius: 16 * s, borderBottomWidth: 4 * s },
-            pressed && styles.down,
-          ]}
+          style={({ pressed }) => [styles.throwBtn, { left: 14 * s, top: 668 * s, width: 104 * s, height: 56 * s }, pressed && styles.down]}
         >
-          <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={[styles.throwText, { fontSize: 16 * s }]}>
-            {t("start.throw")}
+          <Image source={BLUE_BUTTON} contentFit="fill" style={StyleSheet.absoluteFill as ImageStyle} />
+          <Text
+            allowFontScaling={false}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={[styles.throwText, { fontSize: 19 * s, paddingHorizontal: 12 * s, paddingBottom: 3 * s }]}
+          >
+            {t("start.throw").toUpperCase()}
           </Text>
         </Pressable>
 
@@ -438,19 +440,13 @@ const styles = StyleSheet.create({
   title: { position: "absolute", left: 0, right: 0, alignItems: "center" },
   // weißer Rand ums Zeichen (wie im Entwurf)
   recycle: { textShadowColor: "#FFFFFF", textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 4 },
-  sign: {
-    position: "absolute",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 6,
-    backgroundColor: CREAM,
-    boxShadow: "0px 2px 4px rgba(30,30,40,0.25)",
-  },
+  sign: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
+  signIcon: { textShadowColor: "rgba(255,240,210,0.9)", textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 3 },
   signText: { flexShrink: 1, fontFamily: "Fredoka_700Bold", color: INK },
+  gear: { alignItems: "center", justifyContent: "center" },
   dot: { position: "absolute", backgroundColor: "#E2483D", borderWidth: 2, borderColor: "#FFFFFF" },
-  throwBtn: { position: "absolute", alignItems: "center", justifyContent: "center", backgroundColor: NAVY, borderColor: "#232E4B" },
-  throwText: { fontFamily: "Fredoka_700Bold", color: "#FFFFFF" },
+  throwBtn: { position: "absolute", alignItems: "center", justifyContent: "center" },
+  throwText: { fontFamily: "Fredoka_700Bold", color: "#FFFFFF", textShadowColor: "#1D4470", textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
   down: { transform: [{ scale: 0.94 }] },
   mission: { justifyContent: "center", paddingLeft: 2 },
   gift: { textAlign: "center", textShadowColor: "rgba(90,53,23,0.35)", textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 2 },
