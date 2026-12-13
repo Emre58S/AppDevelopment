@@ -9,6 +9,8 @@ export const en: Translations = {
   "header.level.title": "Level {n}",
   "header.level.desc": "Every right throw earns XP. {xp} XP to go until level {next}.",
   "header.level.hint": "Shows how far it is to the next level",
+  "flame.days": "Mo,Tu,We,Th,Fr,Sa,Su",
+  "flame.close": "Close",
   "header.flame.title": "🔥 {n} days in a row",
   "header.flame.desc": "Play every day to keep your flame burning. One daily mission or the daily task is enough.",
   "header.flame.hint": "Explains how the flame works",

@@ -8,6 +8,8 @@ export const de = {
   "header.level.title": "Level {n}",
   "header.level.desc": "Jeder richtige Wurf bringt XP. Noch {xp} XP bis Level {next}.",
   "header.level.hint": "Zeigt, wie weit es bis zum nächsten Level ist",
+  "flame.days": "Mo,Di,Mi,Do,Fr,Sa,So",
+  "flame.close": "Schließen",
   "header.flame.title": "🔥 {n} Tage in Folge",
   "header.flame.desc": "Spiele jeden Tag, dann brennt deine Flamme weiter. Eine Tagesmission oder die Tagesaufgabe reicht.",
   "header.flame.hint": "Erklärt, wie die Flamme funktioniert",

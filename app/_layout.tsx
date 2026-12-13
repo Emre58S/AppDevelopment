@@ -86,6 +86,8 @@ function RootStack({ fontsDone }: { fontsDone: boolean }) {
         {/* Nach dem Wurf in die Menü-Tonne blendet die Runde weich ein statt
             seitlich zu schieben (hier gesetzt, damit es schon beim ersten Mal gilt) */}
         <Stack.Screen name="runde" options={{ animation: "fade", animationDuration: 280 }} />
+        {/* Flamme (Tage in Folge): kommt von unten wie im Entwurf */}
+        <Stack.Screen name="flamme" options={{ animation: reduceMotion ? "fade" : "slide_from_bottom" }} />
       </Stack>
       <StatusBar style="dark" />
     </>

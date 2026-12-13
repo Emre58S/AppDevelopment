@@ -381,7 +381,7 @@ export default function StartScreen() {
           from="top"
           delay={90}
           label={`${flame.count} ${t("home.daysInRow")}${flame.status === "atRisk" ? `. ${t("home.flameAtRisk")}` : ""}`}
-          onPress={() => open(screenOf(266, 79), CREAM, "/missionen")}
+          onPress={() => router.push("/flamme")}
         >
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.chip, { gap: 2 * s, paddingBottom: 3 * s }]}>
             <MaterialCommunityIcons
