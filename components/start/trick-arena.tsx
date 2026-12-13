@@ -24,7 +24,6 @@ import { sfx } from "@/utils/sfx";
 import { getCampaignStars, getMissionDay, getNumber, setNumber, StorageKeys } from "@/utils/storage";
 
 const WOOD_BUTTON = require("@/assets/online/entwurf/knopf-holz.png");
-const BLUE_BUTTON = require("@/assets/online/entwurf/knopf.png");
 const PARCHMENT = require("@/assets/regal/pergament-breit.png");
 const INK = "#4A2B14";
 const WOOD_INK = "#5A3517";
@@ -152,7 +151,7 @@ export function TrickArena() {
         </View>
       )}
 
-      {/* Unten: Trick-Orte (blauer Knopf) und die kompakte Tagesmission */}
+      {/* Unten, klein und dezent: Trick-Orte und die kompakte Tagesmission */}
       <View pointerEvents="box-none" style={[styles.bottomRow, { bottom }]}>
         <Pressable
           accessibilityRole="button"
@@ -164,9 +163,9 @@ export function TrickArena() {
           }}
           style={({ pressed }) => [styles.places, pressed && styles.down]}
         >
-          <Image source={BLUE_BUTTON} contentFit="fill" style={StyleSheet.absoluteFill as ImageStyle} />
-          <MaterialCommunityIcons name="map-marker-star" size={20} color="#FFFFFF" />
-          <Text allowFontScaling={false} numberOfLines={2} adjustsFontSizeToFit style={styles.placesText}>
+          <Image source={WOOD_BUTTON} contentFit="fill" style={StyleSheet.absoluteFill as ImageStyle} />
+          <MaterialCommunityIcons name="map-marker-star" size={15} color={INK} />
+          <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={styles.placesText}>
             {t("arena.places")}
           </Text>
         </Pressable>
@@ -181,11 +180,8 @@ export function TrickArena() {
           style={({ pressed }) => [styles.mission, pressed && styles.down]}
         >
           <Image source={PARCHMENT} contentFit="fill" style={StyleSheet.absoluteFill as ImageStyle} />
-          <MaterialCommunityIcons name="gift" size={22} color="#D9472F" />
+          <MaterialCommunityIcons name="gift" size={16} color="#D9472F" />
           <View style={styles.missionBody}>
-            <Text allowFontScaling={false} numberOfLines={1} style={styles.missionTitle}>
-              {t("mission.one")}
-            </Text>
             <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={styles.missionText}>
               {mission ? missionText(mission) : t("mission.allDone")}
             </Text>
@@ -226,24 +222,16 @@ const styles = StyleSheet.create({
   },
   hintText: { fontFamily: "Fredoka_700Bold", fontSize: 15, color: WOOD_INK, textAlign: "center" },
   bottomRow: { position: "absolute", left: 10, right: 10, flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" },
-  places: { width: 100, height: 56, alignItems: "center", justifyContent: "center", paddingHorizontal: 10, paddingBottom: 3 },
-  placesText: {
-    fontFamily: "Fredoka_700Bold",
-    fontSize: 13,
-    color: "#FFFFFF",
-    textAlign: "center",
-    textShadowColor: "#1D4470",
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 0,
-  },
+  // Klein und dezent (Nutzer, 14.12.): kleines Holzschild statt großem blauem Knopf
+  places: { height: 34, flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 11, paddingBottom: 2, opacity: 0.92 },
+  placesText: { fontFamily: "Fredoka_700Bold", fontSize: 12, color: INK },
   // Mitte frei lassen: dort liegt der nächste Gegenstand
-  mission: { width: 156, height: 70, flexDirection: "row", alignItems: "center", gap: 5, paddingLeft: 13, paddingRight: 15 },
+  mission: { width: 132, height: 44, flexDirection: "row", alignItems: "center", gap: 4, paddingLeft: 10, paddingRight: 11, opacity: 0.92 },
   missionBody: { flex: 1, justifyContent: "center" },
-  missionTitle: { fontFamily: "Fredoka_700Bold", fontSize: 12.5, color: WOOD_INK },
-  missionText: { fontFamily: "Fredoka_600SemiBold", fontSize: 11, color: WOOD_INK },
-  progressRow: { flexDirection: "row", alignItems: "center", gap: 7, marginTop: 3 },
-  track: { flex: 1, height: 9, borderRadius: 5, backgroundColor: "#E3C99A", borderWidth: 1, borderColor: "#B98A55", overflow: "hidden" },
+  missionText: { fontFamily: "Fredoka_700Bold", fontSize: 10.5, color: WOOD_INK },
+  progressRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 },
+  track: { flex: 1, height: 6, borderRadius: 3, backgroundColor: "#E3C99A", borderWidth: 1, borderColor: "#B98A55", overflow: "hidden" },
   fill: { height: "100%", backgroundColor: "#56C23F" },
-  count: { fontFamily: "Fredoka_600SemiBold", fontSize: 11, color: WOOD_INK },
+  count: { fontFamily: "Fredoka_600SemiBold", fontSize: 9.5, color: WOOD_INK },
   down: { transform: [{ scale: 0.94 }] },
 });
