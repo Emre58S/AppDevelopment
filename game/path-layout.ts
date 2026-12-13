@@ -1,35 +1,48 @@
 // Datei: game/path-layout.ts — Lage der Level auf der Gipfel-Karte
 //
 // Die Karte ist ein Streifen aus sechs Welt-Bildern (Welt 6 oben), gebaut mit tools/karte.ps1: alle Welten im
-// Maßstab von Welt 6 (gleiche Steingröße, gleicher Abstand), Level auf jedem dritten Stein, Weg an den Nähten
+// Maßstab von Welt 6 (gleiche Steingröße, gleicher Abstand), jeder Stein ein Level, Weg an den Nähten
 // gleich breit. Zerteilt in assets/pfad/karte-N.jpg (1008 breit).
 // Nach außen gelten Karten-Einheiten: Breite PATH_WIDTH = Bildschirmbreite.
 //
-// Auf den Bildern liegen rund 125 Steine; ein Level liegt auf jedem dritten (gleichmäßig je Welt gewählt),
-// der Boss auf der Plattform am Schloss. Die übrigen Steine sind nur Bild.
+// Auf den Bildern liegen 115 Steine, jeder ist ein Level (Welt 1: 21, 2: 17, 3: 23, 4: 23, 5: 20, 6: 11),
+// dazu der Boss auf der Plattform am Schloss.
 
 export const PATH_WIDTH = 1000;
 /** Höhe je Bildteil von oben nach unten, in Karten-Einheiten. */
 export const TILE_HEIGHTS: readonly number[] = [1333, 1333, 1333, 1333, 1333, 1333, 1333, 1333];
 export const PATH_HEIGHT = 10664;
 /** Oberkante der Welt N (Index = Weltnummer) in Karten-Einheiten. */
-export const WORLD_TOPS: readonly number[] = [0, 9073, 6905, 4991, 3157, 1433, 0];
+export const WORLD_TOPS: readonly number[] = [0, 8982, 7165, 5003, 3022, 1350, 0];
 
 /** Stein auf der Karte: Mitte und Breite in Karten-Einheiten. */
 export type Stone = { x: number; y: number; w: number };
 
 /** Breite der Tippfläche (die Steine im Bild sind etwa 90 Bildpunkte breit). */
-const STONE_W = 120;
+const STONE_W = 86;
 
-/** Ein Stein je Level, Level 1 (ganz unten) bis Level 40 (Plattform am Schloss): x, y in Karten-Einheiten. */
+/** Ein Stein je Level, Level 1 (ganz unten) bis Level 116 (Plattform am Schloss): x, y in Karten-Einheiten. */
 export const STONES: readonly Stone[] = (
   [
-  [530, 10549], [405, 10315], [724, 10122], [457, 9905], [401, 9610], [751, 9383],
-  [312, 9197], [354, 8949], [648, 8630], [397, 8261], [685, 7953], [480, 7636],
-  [406, 7342], [483, 7082], [561, 6728], [617, 6451], [282, 6180], [625, 5912],
-  [341, 5630], [690, 5386], [441, 5134], [597, 4849], [242, 4598], [620, 4326],
-  [306, 4063], [692, 3807], [400, 3558], [766, 3246], [284, 3068], [520, 2856],
-  [564, 2622], [331, 2336], [732, 2027], [278, 1842], [521, 1558], [645, 1308],
-  [237, 1116], [654, 933], [414, 728], [508, 553],
+  [530, 10549], [630, 10445], [519, 10377], [405, 10315], [493, 10234], [619, 10178],
+  [724, 10122], [710, 10046], [597, 9993], [457, 9905], [301, 9835], [257, 9720],
+  [401, 9610], [578, 9548], [726, 9475], [750, 9383], [637, 9306], [479, 9252],
+  [311, 9197], [221, 9112], [291, 9016], [359, 8949], [429, 8825], [542, 8732],
+  [651, 8630], [632, 8484], [503, 8388], [397, 8261], [469, 8116], [569, 8013],
+  [685, 7953], [692, 7828], [600, 7717], [480, 7636], [348, 7567], [301, 7429],
+  [406, 7342], [571, 7249], [489, 7082], [349, 6958], [440, 6829], [561, 6728],
+  [701, 6674], [718, 6556], [617, 6451], [480, 6369], [324, 6306], [282, 6180],
+  [423, 6108], [613, 6028], [625, 5912], [493, 5844], [408, 5776], [341, 5630],
+  [535, 5588], [682, 5498], [690, 5386], [582, 5321], [432, 5237], [438, 5134],
+  [617, 5052], [697, 4954], [601, 4849], [452, 4776], [290, 4720], [242, 4598],
+  [397, 4520], [609, 4438], [620, 4326], [471, 4265], [377, 4204], [306, 4063],
+  [524, 4017], [683, 3923], [692, 3807], [569, 3743], [391, 3665], [400, 3558],
+  [587, 3473], [746, 3375], [766, 3246], [615, 3157], [428, 3125], [287, 3068],
+  [260, 2976], [345, 2916], [519, 2856], [584, 2768], [600, 2697], [564, 2622],
+  [435, 2554], [280, 2455], [331, 2336], [522, 2255], [690, 2160], [732, 2027],
+  [595, 1934], [405, 1896], [278, 1842], [267, 1739], [391, 1643], [523, 1558],
+  [660, 1506], [716, 1391], [644, 1308], [436, 1275], [270, 1225], [236, 1116],
+  [367, 1034], [520, 984], [654, 933], [698, 839], [569, 770], [414, 728],
+  [360, 644], [508, 553],
   ] as const
 ).map(([x, y]) => ({ x, y, w: STONE_W }));

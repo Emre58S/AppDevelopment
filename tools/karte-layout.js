@@ -1,7 +1,7 @@
 // Schreibt game/path-layout.ts und die Bildliste in components/pfad/path-map.tsx aus der info.txt von tools/karte.ps1.
 // Aufruf: node tools/karte-layout.js <ausgabe>/info.txt
-// Level liegen auf jedem dritten Stein entlang des Weges (über die ganze Karte gleichmäßig): Welt 1–5 je 7, Welt 6
-// 4 + Endgegner (Burg).
+// Jeder Stein ist ein Level (Nutzer, 13.12.): Welt N bekommt die Steine ihres Bildes, Welt 6 dazu den Endgegner
+// auf der Burg. Die Zahlen müssen zu WORLD_STATIONS in game/campaign.ts passen (Test path-layout).
 const fs = require("fs");
 const info = fs.readFileSync(process.argv[2], "utf8").split(/\r?\n/);
 const OW = 756; // Einheiten in info.txt (Bildbreite 1008 px = 756 Einheiten)
@@ -17,13 +17,9 @@ for (const l of info) {
 }
 // Wegreihenfolge: info.txt listet je Welt die Steine von unten nach oben; Welt 1 zuerst
 const path = [1, 2, 3, 4, 5, 6].flatMap((w) => stones.filter((s) => s.w === w));
-const counts = [7, 7, 7, 7, 7, 4];
-const need = counts.reduce((a, b) => a + b, 0);
-const levels = [];
-// Stehen nur noch Level-Steine in info.txt (karte.ps1 hat die übrigen entfernt), jeden nehmen, sonst jeden dritten
-const step = path.length >= need * 3 - 2 ? 3 : 1;
-for (let i = 0; levels.length < need && i < path.length; i += step) levels.push(path[i]);
-if (levels.length < need) throw new Error(`zu wenige Steine: ${path.length} für ${need} Level`);
+const counts = [1, 2, 3, 4, 5, 6].map((w) => stones.filter((s) => s.w === w).length);
+console.log(`Steine je Welt: ${counts.join(", ")} (+ Boss) – so in WORLD_STATIONS eintragen`);
+const levels = path;
 let at = 0;
 counts.forEach((n, wi) => {
   const ls = levels.slice(at, at + n); at += n;
@@ -47,7 +43,7 @@ const wt = [0, 1, 2, 3, 4, 5, 6].map((w) => {
 });
 let s = fs.readFileSync("game/path-layout.ts", "utf8").split("\r\n").join("\n");
 const sub = (re, t) => { if (!re.test(s)) throw new Error(String(re)); s = s.replace(re, () => t); };
-sub(/\/\/ Die Karte ist[\s\S]*?\/\/ Nach außen/, "// Die Karte ist ein Streifen aus sechs Welt-Bildern (Welt 6 oben), gebaut mit tools/karte.ps1: alle Welten im\n// Maßstab von Welt 6 (gleiche Steingröße, gleicher Abstand), Level auf jedem dritten Stein, Weg an den Nähten\n// gleich breit. Zerteilt in assets/pfad/karte-N.jpg (1008 breit).\n// Nach außen");
+sub(/\/\/ Die Karte ist[\s\S]*?\/\/ Nach außen/, "// Die Karte ist ein Streifen aus sechs Welt-Bildern (Welt 6 oben), gebaut mit tools/karte.ps1: alle Welten im\n// Maßstab von Welt 6 (gleiche Steingröße, gleicher Abstand), jeder Stein ein Level, Weg an den Nähten\n// gleich breit. Zerteilt in assets/pfad/karte-N.jpg (1008 breit).\n// Nach außen");
 sub(/export const TILE_HEIGHTS[^\n]*/, `export const TILE_HEIGHTS: readonly number[] = [${tileH.join(", ")}];`);
 sub(/export const PATH_HEIGHT = [^\n]*/, `export const PATH_HEIGHT = ${total};`);
 sub(/export const WORLD_TOPS[^\n]*/, `export const WORLD_TOPS: readonly number[] = [${wt.join(", ")}];`);

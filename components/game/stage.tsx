@@ -12,7 +12,7 @@ import { useFrame } from "@react-three/fiber/native";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 
-import { BACKYARD_SKY, BackyardScene } from "./backyard";
+import { BackyardScene, backyardSky } from "./backyard";
 import { lowpoly } from "./materials";
 import { Baked } from "./model-cache";
 
@@ -936,11 +936,14 @@ export const Stage = memo(function Stage({
   fever,
   calm,
   kind,
+  dirt = 0,
 }: {
   fever: boolean;
   calm: boolean;
   /** Feste Szene (sonst wechselt sie pro Runde). */
   kind?: SceneKind;
+  /** Hinterhof: Verschmutzung 0 … 1 (Startschirm; grauer Himmel, Müll am Boden). */
+  dirt?: number;
 }) {
   const [scene] = useState<SceneKind>(() => kind ?? nextScene());
   const [weather] = useState<Weather>(() =>
@@ -948,9 +951,12 @@ export const Stage = memo(function Stage({
   );
   const p = useMemo(() => {
     // Hinterhof: kräftig blauer Himmel wie im Entwurf, immer trocken
-    if (scene === "hinterhof") return { ...LIGHT, skyTop: BACKYARD_SKY.top, skyHorizon: BACKYARD_SKY.horizon };
+    if (scene === "hinterhof") {
+      const sky = backyardSky(dirt);
+      return { ...LIGHT, skyTop: sky.top, skyHorizon: sky.horizon, sun: LIGHT.sun * (1 - 0.3 * dirt), cloud: dirt > 0.4 ? "#AEB3B8" : LIGHT.cloud };
+    }
     return weather === "rain" ? overcast(LIGHT) : LIGHT;
-  }, [weather, scene]);
+  }, [weather, scene, dirt]);
   const garden = scene === "garten";
 
   // Drinnen: kein Himmel, kein Wetter – Küche mit Fliesenboden oder Büro mit Teppichfliesen
@@ -1041,7 +1047,7 @@ export const Stage = memo(function Stage({
       <Baked>
         {!garden && scene !== "hinterhof" && <PavingJoints p={p} />}
         {!garden && scene !== "hinterhof" && <Gully />}
-        {scene === "hinterhof" && <BackyardScene />}
+        {scene === "hinterhof" && <BackyardScene dirt={dirt} />}
         {scene === "haus" && <HouseScene p={p} />}
         {scene === "ziegel" && <BrickScene p={p} />}
         {scene === "hof" && <YardScene p={p} />}

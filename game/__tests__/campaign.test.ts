@@ -138,7 +138,7 @@ describe("Freischalten", () => {
     expect(isUnlocked({}, "1-1")).toBe(true);
     expect(isUnlocked({}, "1-2")).toBe(false);
     expect(isUnlocked({ "1-1": 1 }, "1-2")).toBe(true);
-    expect(isUnlocked({ "1-7": 1 }, "2-1")).toBe(true);
+    expect(isUnlocked({ "1-21": 1 }, "2-1")).toBe(true);
     // schon gespielt bleibt frei, auch wenn davor eine Station dazukam
     expect(isUnlocked({ "1-6": 1, "2-1": 2 }, "2-1")).toBe(true);
     expect(isUnlocked({ "1-6": 1 }, "2-1")).toBe(false);
@@ -202,17 +202,20 @@ describe("Runde einer Station", () => {
 
   test("nächste Station", () => {
     expect(nextStation("1-1")?.id).toBe("1-2");
-    expect(nextStation("1-7")?.id).toBe("2-1");
+    expect(nextStation(`1-${WORLDS[0].stations.length}`)?.id).toBe("2-1");
     expect(nextStation(STATIONS[STATIONS.length - 1].id)).toBeUndefined();
   });
 });
 
 describe("Stations-Arten", () => {
-  test("jede Lern-Welt: einmal Ohne Fehler, einmal Zeit, Start normal, vor dem Boss normal", () => {
+  test("jede Lern-Welt: je sechs Level einmal Ohne Fehler und Zeit, Start normal, vor dem Boss normal", () => {
     for (const w of WORLDS.filter((wo) => wo.newBins.length > 0)) {
       const kinds = w.stations.map((s) => s.kind);
-      expect(kinds.filter((k) => k === "survival")).toHaveLength(1);
-      expect(kinds.filter((k) => k === "time")).toHaveLength(1);
+      const rounds = Math.ceil((w.stations.length - 1) / 6);
+      expect(kinds.filter((k) => k === "survival").length).toBeGreaterThanOrEqual(rounds - 1);
+      expect(kinds.filter((k) => k === "time").length).toBeGreaterThanOrEqual(rounds - 1);
+      // nie zwei Sonder-Arten direkt hintereinander
+      for (let i = 1; i < kinds.length; i++) expect(!!kinds[i] && !!kinds[i - 1] && kinds[i] !== "boss").toBe(false);
       expect(kinds[0]).toBeUndefined();
       expect(kinds[kinds.length - 2]).toBeUndefined();
     }

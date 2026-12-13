@@ -55,17 +55,25 @@ export const BOSS_THROWS = 20;
 /** Boss mit höchstens so vielen Fehlern = 2 Sterne (fehlerfrei = 3). */
 const BOSS_FEW_MISTAKES = 3;
 
-/** Stationen einer Welt: erst leichte Gegenstände, dann alle, Ziel steigt;
- *  dazwischen „Ohne Fehler“ und „Zeit“ (die bisherigen Spielarten). */
-const STEPS: { upTo: Difficulty; goal: number; total?: number; kind?: StationKind }[] = [
-  { upTo: "leicht", goal: 6 },
-  { upTo: "mittel", goal: 7 },
-  { upTo: "mittel", goal: 4, kind: "survival" },
-  { upTo: "schwer", goal: 7 },
-  { upTo: "schwer", goal: 5, total: 8, kind: "time" },
-  { upTo: "schwer", goal: 8 },
-  { upTo: "schwer", goal: BOSS_STREAK, total: BOSS_THROWS, kind: "boss" },
-];
+/** Level je Welt = Steine auf ihrem Bild der Gipfel-Karte (jeder Stein ein Level, Nutzer 13.12.);
+ *  Welt 6: elf Steine plus der Boss auf der Burg. Muss zu game/path-layout.ts passen (Test). */
+export const WORLD_STATIONS = [21, 17, 23, 23, 20, 12];
+
+type Step = { upTo: Difficulty; goal: number; total?: number; kind?: StationKind };
+
+/** Stationen einer Lern-Welt mit n Leveln: erst leichte Gegenstände, dann alle, das Ziel steigt;
+ *  im Wechsel „Ohne Fehler“ und „Zeit“ (je sechs Level einmal), am Ende der Boss. */
+function worldSteps(n: number): Step[] {
+  const last = n - 2;
+  const steps = Array.from({ length: n - 1 }, (_, i): Step => {
+    const p = last > 0 ? i / last : 1;
+    const upTo: Difficulty = p < 0.2 ? "leicht" : p < 0.5 ? "mittel" : "schwer";
+    if (i % 6 === 2) return { upTo: upTo === "leicht" ? "mittel" : upTo, goal: p < 0.5 ? 4 : 5, kind: "survival" };
+    if (i % 6 === 4) return { upTo: "schwer", goal: 5, total: 8, kind: "time" };
+    return { upTo, goal: 6 + Math.round(2 * p) };
+  });
+  return [...steps, { upTo: "schwer", goal: BOSS_STREAK, total: BOSS_THROWS, kind: "boss" }];
+}
 
 /** Tonnen je Welt: nie mehr als drei. Welt 1 Papier vs. Rest, dann je eine neue Tonne
  *  mit zwei, die man schon kennt – so, dass typische Verwechslungen früh geübt werden
@@ -84,7 +92,7 @@ const LEARN_WORLDS: World[] = WORLD_BINS.map((bins, w) => ({
   bins,
   // „Neu“ = in keiner früheren Welt vorgekommen (Papier in Welt 4 ist nicht neu)
   newBins: bins.filter((b) => !WORLD_BINS.slice(0, w).some((earlier) => earlier.includes(b))),
-  stations: STEPS.map((step, s) => ({
+  stations: worldSteps(WORLD_STATIONS[w]).map((step, s) => ({
     id: `${w + 1}-${s + 1}`,
     bins,
     upTo: step.upTo,
@@ -143,13 +151,13 @@ const TRICKY: string[][] = [
     "Kerzenreste",
   ],
 ];
-/** Tonnen der drei Fallen-Stationen (je drei, passend zu den Gegenständen). */
+/** Tonnen der drei Fallen-Listen (je drei, passend zu den Gegenständen). */
 const TRICKY_BINS: BinKey[][] = [
   ["papier", "glas", "rest"],
   ["gelb", "sonder", "rest"],
   ["bio", "gelb", "rest"],
 ];
-/** Vierte Station: Verwechslungen aus allen drei Listen, die in Papier, Gelb oder Rest gehören. */
+/** Jedes vierte Level: Verwechslungen aus allen drei Listen, die in Papier, Gelb oder Rest gehören. */
 const MIXED: string[] = [
   "Kassenzettel",
   "Geschenkpapier (mit Folie)",
@@ -185,25 +193,22 @@ const TRICKY_WORLD: World = {
   bins: MIXED_BINS,
   newBins: [],
   stations: [
-    ...TRICKY.map((items, s): Station => ({
-      id: `${TRICKY_INDEX}-${s + 1}`,
-      bins: TRICKY_BINS[s],
-      upTo: "schwer",
-      items,
-      total: 10,
-      goal: 6,
-    })),
-    {
-      id: `${TRICKY_INDEX}-${TRICKY.length + 1}`,
-      bins: MIXED_BINS,
-      upTo: "schwer",
-      items: MIXED,
-      total: 10,
-      goal: 7,
-    },
+    // Die drei Fallen-Listen im Wechsel, jedes vierte Level gemischt; später ein Treffer mehr als Ziel
+    ...Array.from({ length: WORLD_STATIONS[TRICKY_INDEX - 1] - 1 }, (_, s): Station => {
+      const k = s % (TRICKY.length + 1);
+      const mixed = k === TRICKY.length;
+      return {
+        id: `${TRICKY_INDEX}-${s + 1}`,
+        bins: mixed ? MIXED_BINS : TRICKY_BINS[k],
+        upTo: "schwer",
+        items: mixed ? MIXED : TRICKY[k],
+        total: 10,
+        goal: mixed ? 7 : s < 4 ? 6 : 7,
+      };
+    }),
     // Boss: gemischte Fallen aus allen Listen im Dauerlauf
     {
-      id: `${TRICKY_INDEX}-${TRICKY.length + 2}`,
+      id: `${TRICKY_INDEX}-${WORLD_STATIONS[TRICKY_INDEX - 1]}`,
       bins: MIXED_BINS,
       upTo: "schwer",
       items: BOSS_ITEMS,
@@ -218,6 +223,11 @@ export const WORLDS: World[] = [...LEARN_WORLDS, TRICKY_WORLD];
 
 /** Alle Stationen in Pfad-Reihenfolge. */
 export const STATIONS: Station[] = WORLDS.flatMap((w) => w.stations);
+
+/** Gemischte Fallen-Station (Welt 6) – für den Namen auf dem Pfad. */
+export function isMixedStation(station: Station): boolean {
+  return station.items === MIXED;
+}
 
 export function getStation(id: string): Station | undefined {
   return STATIONS.find((s) => s.id === id);

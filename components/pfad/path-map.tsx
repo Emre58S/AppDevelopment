@@ -11,7 +11,7 @@ import { Animated, Easing, Pressable, StyleSheet, View } from "react-native";
 
 import { AppText } from "@/components/ui/app-text";
 import { tapHaptic } from "@/components/ui/press";
-import { type CampaignStars, isUnlocked, type Station, STATIONS, type World, WORLDS } from "@/game/campaign";
+import { type CampaignStars, isMixedStation, isUnlocked, type Station, STATIONS, type World, WORLDS } from "@/game/campaign";
 import { PATH_HEIGHT, PATH_WIDTH, type Stone, STONES, TILE_HEIGHTS, WORLD_TOPS } from "@/game/path-layout";
 import type { TranslationKey } from "@/i18n";
 import { useAppSettings, useI18n } from "@/providers/app-settings";
@@ -34,11 +34,11 @@ function labelKey(world: World, station: Station, index: number): TranslationKey
   if (station.kind === "boss") return "path.boss";
   if (station.kind === "survival") return "path.survival";
   if (station.kind === "time") return "path.time";
-  if (world.newBins.length === 0) return index === world.stations.length - 2 ? "path.mixed" : "path.trap";
+  if (world.newBins.length === 0) return isMixedStation(station) ? "path.mixed" : "path.trap";
   return `path.${station.upTo}` as TranslationKey;
 }
 
-/** Nummer einer Station im ganzen Pfad (1…40), wie auf den Steinen. */
+/** Nummer einer Station im ganzen Pfad (1…116), wie auf den Steinen. */
 export function stationNumber(id: string): number {
   return STATIONS.findIndex((s) => s.id === id) + 1;
 }

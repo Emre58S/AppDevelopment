@@ -178,6 +178,7 @@ export const GameScene = memo(function GameScene({
   openLids = false,
   trick,
   warmItems,
+  dirt,
 }: {
   layout: GameLayout;
   bins: BinDef[];
@@ -198,6 +199,8 @@ export const GameScene = memo(function GameScene({
   trick?: { props: TrickProp[]; colliders: PropCollider[]; binSlide?: BinSlideSpec };
   /** Items, deren Modelle vorab aufgebaut werden (ganzer Item-Pool). */
   warmItems: Item[];
+  /** Hinterhof auf dem Startschirm: Verschmutzung 0 … 1. */
+  dirt?: number;
 }) {
   const openings = useMemo(
     () =>
@@ -211,7 +214,7 @@ export const GameScene = memo(function GameScene({
   return (
     <>
       <CameraRig layout={layout} fx={fx} calm={calm} />
-      <Stage fever={fever} calm={calm} kind={scene} />
+      <Stage fever={fever} calm={calm} kind={scene} dirt={dirt} />
 
       {bins.map((bin, i) => {
         const tonne = (
