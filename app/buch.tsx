@@ -1,22 +1,22 @@
-// Datei: app/buch.tsx — Sammelbuch als „Regal“ nach Entwurf (Nutzer, 13.12.), Low-Poly-Holz
+// Datei: app/buch.tsx — Sammelbuch als „Regal“, 1:1 nach dem Entwurf des Nutzers (13.12.)
 //
-// Oben ein Pergament-Schild im Holzrahmen: der gewählte Gegenstand schwebt als Spielmodell darüber, darunter
-// Name, Fakt und „Gefunden“. Unten ein Holzregal mit einem Reiter je Tonne (Bio, Gelb, Rest, Papier, Glas,
-// Sondermüll); im Fach alle Gegenstände dieser Tonne als Spielmodell – noch nicht entdeckte blass mit Schloss.
-// Antippen zeigt den Gegenstand oben. Alle Werte kommen aus dem echten Spielstand. Maße: Punkte im Entwurf
-// (378 breit), skaliert auf die Bildschirmbreite.
+// Kulisse, Pergament-Schild, Holzregal, Titel-Schild, Reiter, Kacheln und Zurück-Knopf sind aus dem Entwurf
+// ausgeschnitten (tools/regal-bilder.ps1 → assets/regal). Darauf liegen nur die echten Inhalte: der gewählte
+// Gegenstand schwebt als Bild seines Spielmodells über dem Schild, darunter Name, Fakt und „Gefunden“; im Regal
+// ein Reiter je Tonne und alle Gegenstände dieser Tonne als Modell (noch nicht entdeckte blass mit Schloss).
+// Alle Maße sind Bildpunkte im Entwurf (756 × 1344), k = Punkte je Bildpunkt; die Kulisse steht unten bündig,
+// darüber geht der Himmel weiter.
 
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Animated, Easing, type ImageStyle, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Animated, Easing, type ImageStyle, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { ItemPreview3D } from "@/components/game/item-preview";
 import { tapHaptic } from "@/components/ui/press";
 import { BOOK_IMAGES } from "@/constants/book-images";
-import { ITEM_IMAGE_BG, ITEM_IMAGES } from "@/constants/item-images";
 import { type Category, type Item, ITEMS } from "@/constants/items";
 import { BinColors } from "@/constants/theme";
 import { MEDAL_ICON, medalFor } from "@/game/mastery";
@@ -24,13 +24,23 @@ import { type TranslationKey } from "@/i18n";
 import { BOOK_FACTS } from "@/i18n/book-facts";
 import { useAppSettings, useI18n } from "@/providers/app-settings";
 import { sfx } from "@/utils/sfx";
-import { getCampaignStars, getItemStats, getLevelProgress, getNumber, type ItemStats, StorageKeys } from "@/utils/storage";
+import { getItemStats, type ItemStats } from "@/utils/storage";
 
 import { CATEGORY_BIN } from "./sammelbuch";
 
-const BACKGROUND = require("../assets/book/hintergrund.png");
-const AVATAR = require("../assets/start/spieler.png");
-const W = 378;
+const ART = {
+  scene: require("../assets/regal/kulisse.jpg"),
+  back: require("../assets/regal/zurueck.png"),
+  banner: require("../assets/regal/schild.png"),
+  tabOn: require("../assets/regal/reiter-an.png"),
+  tabOff: require("../assets/regal/reiter-aus.png"),
+  tile: require("../assets/regal/kachel.png"),
+};
+/** Entwurf in Bildpunkten. */
+const W = 756;
+const H = 1344;
+/** Himmel oben im Entwurf (links → rechts), für den Streifen über der Kulisse. */
+const SKY = ["#B8E1F5", "#9CD8F0", "#91D2F0"] as const;
 
 /** Reiter: erst die drei Grund-Tonnen wie im Spiel, dann die freischaltbaren. */
 const CATEGORY_ORDER: Category[] = ["Biomüll", "Gelber Sack", "Restmüll", "Papier", "Glas", "Sondermüll"];
@@ -43,80 +53,64 @@ const TAB_ICON: Record<Category, keyof typeof MaterialCommunityIcons.glyphMap> =
   Sondermüll: "battery",
 };
 
-const WOOD = "#B07443";
-const WOOD_DARK = "#6E4424";
-const WOOD_LIGHT = "#C98B55";
-const PARCHMENT = "#F7E9CC";
-const INK = "#4A3424";
-const ROPE = "#D8C08E";
-const BLUE = "#3D82D9";
-const BLUE_DARK = "#245E9E";
+/** Lage im Entwurf: Reiter (Bildbreite 85), Regal-Inneres, Kacheln (127 inkl. Rand), Abstände. */
+const TAB = { x: 96, y: 797, w: 85, h: 52, step: 93 };
+const INSIDE = { x: 73, y: 870, w: 610, h: 403 };
+const TILE = 127;
+const TILE_GAP_X = 15;
+const TILE_GAP_Y = 8;
+/** Breite des Holzrahmens (Schild und Regal) im Entwurf. */
+const FRAME_W = 660;
 
+const INK = "#4A2F1E";
 const TITLE = "Fredoka_700Bold";
 const BODY = "Fredoka_600SemiBold";
 
-/** Eigene Seite (Knopf „Regal“ auf dem Startschirm): ganzer Bildschirm mit Garten und Kopf. */
+/** Eigene Seite (Knopf „Regal“ auf dem Startschirm). */
 export default function BookScreen() {
   return <Shelf />;
 }
 
-/** In der Sammlung (Reiter „Sammelbuch“): ohne Kopf und Garten. */
+/** In der Sammlung (Reiter „Sammelbuch“): ohne Kopf, Ausschnitt ab dem Schild. */
 export function BookInShelf() {
   return <Shelf embedded />;
 }
 
-/** Holzschild mit Nägeln (Titel oben, wie die Schilder im Pfad). */
-function Banner({ text, s }: { text: string; s: number }) {
+/** Text mit dunkelbraunem Rand wie im Entwurf (vier versetzte Kopien darunter). */
+function Outlined({ text, size, color, edge, k }: { text: string; size: number; color: string; edge: string; k: number }) {
+  const d = Math.max(1.5, 3 * k);
   return (
-    <View style={[styles.row, { alignItems: "center" }]}>
-      {/* Bandenden links und rechts */}
-      <View style={[styles.tail, { width: 22 * s, height: 30 * s, marginRight: -10 * s, borderRadius: 4 * s, transform: [{ skewY: "-12deg" }] }]} />
-      <View style={[styles.banner, { paddingHorizontal: 22 * s, height: 46 * s, borderRadius: 9 * s, borderBottomWidth: 5 * s }]}>
-        <Text accessibilityRole="header" allowFontScaling={false} numberOfLines={1} style={[styles.bannerText, { fontSize: 27 * s }]}>
+    <View>
+      {[
+        [-d, 0],
+        [d, 0],
+        [0, -d],
+        [0, d],
+        [0, d * 2],
+      ].map(([x, y]) => (
+        <Text key={`${x},${y}`} allowFontScaling={false} numberOfLines={1} style={[styles.outlined, { fontSize: size, color: edge, transform: [{ translateX: x }, { translateY: y }] }]}>
           {text}
         </Text>
-        {[
-          [true, true],
-          [true, false],
-          [false, true],
-          [false, false],
-        ].map(([left, top]) => (
-          <View
-            key={`${left}${top}`}
-            style={[
-              styles.nail,
-              { width: 5 * s, height: 5 * s, borderRadius: 3 * s },
-              left ? { left: 6 * s } : { right: 6 * s },
-              top ? { top: 6 * s } : { bottom: 6 * s },
-            ]}
-          />
-        ))}
-      </View>
-      <View style={[styles.tail, { width: 22 * s, height: 30 * s, marginLeft: -10 * s, borderRadius: 4 * s, transform: [{ skewY: "12deg" }] }]} />
+      ))}
+      <Text accessibilityRole="header" allowFontScaling={false} numberOfLines={1} style={{ fontFamily: TITLE, fontSize: size, color }}>
+        {text}
+      </Text>
     </View>
-  );
-}
-
-/** Kleines Seilstück, mit dem das Pergament am Rahmen hängt. */
-function Rope({ s, left, top, vertical }: { s: number; left: number; top: number; vertical?: boolean }) {
-  return (
-    <View
-      pointerEvents="none"
-      style={[styles.rope, { left: left * s, top: top * s, width: (vertical ? 9 : 16) * s, height: (vertical ? 16 : 9) * s, borderRadius: 5 * s }]}
-    />
   );
 }
 
 function Shelf({ embedded = false }: { embedded?: boolean }) {
   const window = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const s = Math.min(window.width, 520) / W;
+  // So groß, dass der Holzrahmen (660 Bildpunkte) gerade in die Breite passt – der Garten links und rechts
+  // darf abgeschnitten werden – und nie höher als der Schirm. In der Sammlung: Rand wie HubScreen (Spacing.md + 4).
+  const avail = embedded ? window.width - 40 : window.width;
+  const k = embedded ? (avail - 4) / FRAME_W : Math.min(window.height / H, (Math.min(avail, 560) - 12) / FRAME_W);
+  const left0 = (avail - W * k) / 2;
   const { t, lang, itemName, itemFact } = useI18n();
   const { reduceMotion } = useAppSettings();
 
   const [stats, setStats] = useState<ItemStats>({});
-  const [stars, setStars] = useState(0);
-  const [xp, setXp] = useState(0);
   const [tab, setTab] = useState<Category>(CATEGORY_ORDER[0]);
   const [picked, setPicked] = useState<string | null>(null);
   useFocusEffect(
@@ -124,12 +118,6 @@ function Shelf({ embedded = false }: { embedded?: boolean }) {
       let active = true;
       getItemStats()
         .then((v) => active && setStats(v))
-        .catch(() => undefined);
-      getCampaignStars()
-        .then((all) => active && setStars(Object.values(all).reduce((a, b) => a + b, 0)))
-        .catch(() => undefined);
-      getNumber(StorageKeys.TOTAL_XP)
-        .then((v) => active && setXp(v))
         .catch(() => undefined);
       return () => {
         active = false;
@@ -143,17 +131,17 @@ function Shelf({ embedded = false }: { embedded?: boolean }) {
   const open = known(selected);
   const medal = open ? medalFor(stats[selected.name]?.correct ?? 0) : null;
   const factOf = (item: Item) => itemFact(item) ?? BOOK_FACTS[item.name]?.[lang];
-  const { level, xpIntoLevel, nextLevelXP, levelStartXP } = getLevelProgress(xp);
+  const binKey = CATEGORY_BIN[selected.category];
 
-  // Gegenstand schwebt sanft über dem Schild; beim Wechsel springt er kurz auf
+  // Gegenstand schwebt sanft; beim Wechsel springt er kurz auf
   const [float] = useState(() => new Animated.Value(0));
   const [pop] = useState(() => new Animated.Value(1));
   useEffect(() => {
     if (reduceMotion) return;
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(float, { toValue: 1, duration: 1400, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-        Animated.timing(float, { toValue: 0, duration: 1400, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+        Animated.timing(float, { toValue: 1, duration: 1500, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+        Animated.timing(float, { toValue: 0, duration: 1500, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
       ]),
     );
     loop.start();
@@ -164,7 +152,7 @@ function Shelf({ embedded = false }: { embedded?: boolean }) {
     tapHaptic();
     setPicked(item.name);
     if (reduceMotion) return;
-    pop.setValue(0.8);
+    pop.setValue(0.82);
     Animated.spring(pop, { toValue: 1, speed: 18, bounciness: 12, useNativeDriver: true }).start();
   };
   const chooseTab = (category: Category) => {
@@ -174,168 +162,107 @@ function Shelf({ embedded = false }: { embedded?: boolean }) {
     setPicked(null);
   };
 
-  const binKey = CATEGORY_BIN[selected.category];
-  const model = 118 * s;
+  // Kulisse unten bündig (eigene Seite) bzw. ab dem Schild (in der Sammlung)
+  const cropTop = embedded ? 190 : 0;
+  const sceneH = (H - cropTop - (embedded ? 50 : 0)) * k;
+  const top = embedded ? -cropTop * k : window.height - H * k;
+  /** Lage im Entwurf → Style (relativ zur Kulisse). */
+  const at = (x: number, y: number, w: number, h: number): ViewStyle => ({ position: "absolute", left: left0 + x * k, top: top + y * k, width: w * k, height: h * k });
 
-  const header = !embedded && (
-    <View style={[styles.header, { paddingTop: insets.top + 8 * s, paddingHorizontal: 16 * s, height: insets.top + 74 * s }]}>
-      {/* Zurück: blauer Knopf */}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t("common.back")}
-        hitSlop={8}
-        onPress={() => {
-          sfx("tap");
-          tapHaptic();
-          if (router.canGoBack()) router.back();
-          else router.replace("/start");
-        }}
-        style={({ pressed }) => [styles.back, { width: 42 * s, height: 42 * s, borderRadius: 13 * s, borderBottomWidth: 4 * s }, pressed && styles.down]}
-      >
-        <MaterialCommunityIcons name="chevron-left" size={32 * s} color="#FFFFFF" />
-      </Pressable>
-      <Banner text={t("nav.regal").toUpperCase()} s={s} />
-      <View style={[styles.row, { gap: 6 * s }]}>
-        <View accessible accessibilityLabel={t("header.level.title", { n: level })} style={[styles.plate, { width: 44 * s, paddingBottom: 3 * s, borderRadius: 8 * s }]}>
-          <View style={[styles.avatar, { width: 32 * s, height: 32 * s, borderRadius: 16 * s, marginTop: -6 * s, borderWidth: 2 * s }]}>
-            <Image source={AVATAR} contentFit="cover" contentPosition="left" style={{ width: 32 * s * (193 / 70), height: 32 * s } as ImageStyle} />
-          </View>
-          <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={[styles.plateText, { fontSize: 8.5 * s }]}>
-            {t("header.level.title", { n: level })}
-          </Text>
-          <View style={[styles.xp, { width: 34 * s, height: 4 * s, borderRadius: 2 * s }]}>
-            <View style={{ width: `${Math.min(xpIntoLevel / Math.max(nextLevelXP - levelStartXP, 1), 1) * 100}%`, height: "100%", backgroundColor: "#56C23F" }} />
-          </View>
-        </View>
-        <View accessible accessibilityLabel={`${t("common.stars")}: ${stars}`} style={[styles.plate, { width: 38 * s, height: 44 * s, borderRadius: 8 * s }]}>
-          <Text allowFontScaling={false} style={{ fontSize: 20 * s, color: "#FFC12E" }}>
-            ★
-          </Text>
-          <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={[styles.plateText, { fontSize: 11 * s }]}>
-            {stars}
-          </Text>
-        </View>
-      </View>
-    </View>
-  );
+  const model = 236;
+  const scene = (
+    <>
+      <Image source={ART.scene} contentFit="fill" style={at(0, 0, W, H) as ImageStyle} />
 
-  /** Pergament-Schild mit dem gewählten Gegenstand. */
-  const sign = (
-    <View style={{ height: 300 * s, marginTop: embedded ? 16 * s : 6 * s }}>
-      <View style={[styles.frame, { left: 26 * s, right: 26 * s, top: 0, bottom: 0, borderRadius: 10 * s, borderWidth: 7 * s, borderBottomWidth: 10 * s }]}>
-        <View style={[styles.parchment, { borderRadius: 4 * s }]} />
-      </View>
-      {/* Seile an den Ecken und Seiten */}
+      {/* Schatten und Funkeln wie im Entwurf */}
+      <View pointerEvents="none" style={[at(326, 458, 108, 16), styles.shadow, { borderRadius: 54 * k, opacity: open ? 1 : 0.5, boxShadow: `0px 0px ${10 * k}px ${6 * k}px rgba(120,86,40,0.10)` }]} />
       {(
         [
-          [34, -6, true],
-          [336, -6, true],
-          [18, 60, false],
-          [344, 60, false],
-          [18, 226, false],
-          [344, 226, false],
-          [64, 286, true],
-          [306, 286, true],
+          [289, 246, 30],
+          [264, 276, 20],
+          [466, 220, 24],
+          [452, 390, 22],
         ] as const
-      ).map(([x, y, v]) => (
-        <Rope key={`${x}-${y}`} s={s} left={x} top={y} vertical={v} />
-      ))}
-
-      {/* Spielmodell schwebt über der Oberkante (auch noch nicht entdeckt: dann blass) */}
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          styles.model,
-          {
-            top: 14 * s,
-            left: (W * s - model) / 2,
-            width: model,
-            height: model,
-            opacity: open ? 1 : 0.45,
-            transform: [{ translateY: float.interpolate({ inputRange: [0, 1], outputRange: [0, -6 * s] }) }, { scale: pop }],
-          },
-        ]}
-      >
-        <Image source={BOOK_IMAGES[selected.name]} contentFit="contain" style={[StyleSheet.absoluteFill as ImageStyle, { margin: 18 * s }]} />
-        <ItemPreview3D item={selected} size={model} background={PARCHMENT} calm={reduceMotion} label={open ? itemName(selected) : t("book.lockedItem")} />
-      </Animated.View>
-      {/* Funkeln */}
-      {[
-        [112, 30, 15],
-        [252, 20, 11],
-        [262, 104, 14],
-        [104, 100, 9],
-      ].map(([x, y, size]) => (
-        <Text key={x} pointerEvents="none" allowFontScaling={false} style={[styles.sparkle, { left: x * s, top: y * s, fontSize: size * s, opacity: open ? 1 : 0.4 }]}>
+      ).map(([x, y, size]) => (
+        <Text key={x} pointerEvents="none" allowFontScaling={false} style={[styles.sparkle, { left: left0 + x * k, top: top + y * k, fontSize: size * k, opacity: open ? 1 : 0.45 }]}>
           ✦
         </Text>
       ))}
+      {/* Gegenstand: Bild seines Spielmodells, schwebt über der Oberkante des Schilds */}
+      <Animated.View
+        pointerEvents="none"
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={open ? itemName(selected) : t("book.lockedItem")}
+        style={[
+          at(380 - model / 2, 220, model, model),
+          { opacity: open ? 1 : 0.5, transform: [{ translateY: float.interpolate({ inputRange: [0, 1], outputRange: [0, -8 * k] }) }, { scale: pop }] },
+        ]}
+      >
+        <Image source={BOOK_IMAGES[selected.name]} contentFit="contain" style={StyleSheet.absoluteFill as ImageStyle} />
+      </Animated.View>
 
-      <View style={{ position: "absolute", left: 46 * s, right: 46 * s, top: 140 * s, alignItems: "center" }}>
-        <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={[styles.name, { fontSize: 24 * s }]}>
+      {/* Name, Fakt, Gefunden */}
+      <View style={[at(110, 500, 536, 140), styles.center]}>
+        <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: TITLE, fontSize: 40 * k, color: INK }}>
           {open ? itemName(selected) : t("book.locked")}
         </Text>
-        <View style={[styles.row, { alignItems: "center", gap: 6 * s, marginTop: 6 * s, paddingHorizontal: 4 * s }]}>
-          <MaterialCommunityIcons name="recycle" size={17 * s} color="#3BA53A" />
-          <Text allowFontScaling={false} numberOfLines={3} adjustsFontSizeToFit style={[styles.fact, { fontSize: 13.5 * s, flexShrink: 1 }]}>
+        <View style={[styles.row, { gap: 8 * k, marginTop: 10 * k }]}>
+          <MaterialCommunityIcons name="recycle" size={30 * k} color="#3BA53A" />
+          <Text allowFontScaling={false} numberOfLines={2} adjustsFontSizeToFit style={{ flexShrink: 1, fontFamily: BODY, fontSize: 25 * k, color: "#3A2A20", textAlign: "center" }}>
             {open ? factOf(selected) : t("book.lockedHint")}
           </Text>
         </View>
-        {/* Gefunden (grün) oder noch nicht (grau mit Schloss) – dazu die Tonne */}
-        <View style={[styles.row, { gap: 8 * s, marginTop: 12 * s }]}>
-          <View style={[styles.pill, open ? styles.pillFound : styles.pillLocked, { height: 30 * s, borderRadius: 9 * s, paddingHorizontal: 11 * s, gap: 5 * s, borderWidth: 1.5 * s }]}>
-            <MaterialCommunityIcons name={open ? "check-circle" : "lock"} size={16 * s} color={open ? "#3BA53A" : "#8C8F99"} />
-            <Text allowFontScaling={false} style={[styles.pillText, { fontSize: 13.5 * s, color: open ? "#2F7F2E" : "#6E717B" }]}>
-              {open ? t("book.found") : t("book.notFound")}
+      </View>
+      <View style={[at(150, 642, 456, 60), styles.row, { justifyContent: "center", gap: 12 * k }]}>
+        <View style={[styles.pill, open ? styles.found : styles.locked, { borderRadius: 14 * k, borderWidth: 3 * k, paddingHorizontal: 20 * k, gap: 9 * k }]}>
+          <MaterialCommunityIcons name={open ? "check-circle" : "lock"} size={30 * k} color={open ? "#3E9A3C" : "#8C8F99"} />
+          <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: BODY, fontSize: 27 * k, color: open ? "#3E8E3E" : "#6E717B" }}>
+            {open ? t("book.found") : t("book.notFound")}
+          </Text>
+          {medal && (
+            <Text allowFontScaling={false} style={{ fontSize: 24 * k }}>
+              {MEDAL_ICON[medal]}
             </Text>
-            {medal && (
-              <Text allowFontScaling={false} style={{ fontSize: 13 * s }}>
-                {MEDAL_ICON[medal]}
-              </Text>
-            )}
-          </View>
-          <View style={[styles.pill, { height: 30 * s, borderRadius: 9 * s, paddingHorizontal: 11 * s, backgroundColor: BinColors[binKey].fill }]}>
-            <Text allowFontScaling={false} numberOfLines={1} style={[styles.pillText, { fontSize: 13 * s, color: BinColors[binKey].on }]}>
-              {t(`bin.${binKey}` as TranslationKey)}
-            </Text>
-          </View>
+          )}
+        </View>
+        <View style={[styles.pill, { borderRadius: 14 * k, paddingHorizontal: 18 * k, backgroundColor: BinColors[binKey].fill }]}>
+          <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: TITLE, fontSize: 24 * k, color: BinColors[binKey].on }}>
+            {t(`bin.${binKey}` as TranslationKey)}
+          </Text>
         </View>
       </View>
-    </View>
-  );
 
-  /** Holzregal: Reiter je Tonne, darunter das Fach mit den Gegenständen. */
-  const tile = 66 * s;
-  const gap = 10 * s;
-  const shelf = (
-    <View style={{ marginTop: 22 * s, paddingHorizontal: 22 * s, flex: 1, minHeight: 300 * s }}>
-      <View style={[styles.row, { gap: 5 * s, paddingHorizontal: 14 * s, zIndex: 1, alignItems: "flex-end" }]}>
-        {CATEGORY_ORDER.map((category) => {
-          const on = category === tab;
-          const key = CATEGORY_BIN[category];
-          const all = ITEMS.filter((i) => i.category === category);
-          const got = all.filter(known).length;
-          return (
-            <Pressable
-              key={category}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
-              accessibilityLabel={`${t(`bin.${key}` as TranslationKey)}, ${got} / ${all.length}`}
-              onPress={() => chooseTab(category)}
-              style={({ pressed }) => [
-                styles.tab,
-                on && styles.tabOn,
-                { flex: 1, height: (on ? 36 : 31) * s, borderTopLeftRadius: 10 * s, borderTopRightRadius: 10 * s, borderWidth: 2 * s },
-                pressed && styles.down,
-              ]}
-            >
-              <MaterialCommunityIcons name={TAB_ICON[category]} size={(on ? 21 : 17) * s} color={on ? BinColors[key].fill : "#4B2E16"} />
-            </Pressable>
-          );
-        })}
-      </View>
-      <View style={[styles.cabinet, { flex: 1, borderRadius: 8 * s, borderWidth: 6 * s, borderTopWidth: 11 * s, borderBottomWidth: 12 * s }]}>
-        <ScrollView contentContainerStyle={[styles.grid, { padding: 12 * s, gap }]} showsVerticalScrollIndicator={false}>
+      {/* Reiter: einer je Tonne */}
+      {CATEGORY_ORDER.map((category, i) => {
+        const on = category === tab;
+        const key = CATEGORY_BIN[category];
+        const all = ITEMS.filter((it) => it.category === category);
+        const got = all.filter(known).length;
+        return (
+          <Pressable
+            key={category}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            accessibilityLabel={`${t(`bin.${key}` as TranslationKey)}, ${got} / ${all.length}`}
+            onPress={() => chooseTab(category)}
+            style={({ pressed }) => [at(TAB.x + i * TAB.step, TAB.y + (on ? 0 : 4), TAB.w, TAB.h - (on ? 0 : 4)), styles.center, pressed && styles.down]}
+          >
+            <Image source={on ? ART.tabOn : ART.tabOff} contentFit="fill" style={StyleSheet.absoluteFill as ImageStyle} />
+            <MaterialCommunityIcons name={TAB_ICON[category]} size={(on ? 34 : 30) * k} color={on ? "#5B3A1F" : "#6B4527"} style={{ marginTop: 4 * k }} />
+          </Pressable>
+        );
+      })}
+
+      {/* Regal-Inneres: alle Gegenstände der Tonne */}
+      <View style={at(INSIDE.x, INSIDE.y, INSIDE.w, INSIDE.h)}>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[
+            styles.grid,
+            { paddingHorizontal: ((INSIDE.w - 4 * TILE - 3 * TILE_GAP_X) / 2) * k, paddingVertical: 12 * k, columnGap: TILE_GAP_X * k, rowGap: TILE_GAP_Y * k },
+          ]}
+        >
           {items.map((item) => {
             const isOpen = known(item);
             const on = item.name === selected.name;
@@ -346,77 +273,66 @@ function Shelf({ embedded = false }: { embedded?: boolean }) {
                 accessibilityState={{ selected: on }}
                 accessibilityLabel={isOpen ? itemName(item) : t("book.lockedItem")}
                 onPress={() => choose(item)}
-                style={({ pressed }) => [
-                  isOpen ? styles.slot : styles.slotLocked,
-                  { width: tile, height: tile * 0.94, borderRadius: 9 * s, borderBottomWidth: 4 * s },
-                  on && { borderWidth: 2.5 * s, borderColor: "#FFC12E" },
-                  pressed && styles.down,
-                ]}
+                style={({ pressed }) => [{ width: TILE * k, height: TILE * k }, styles.center, pressed && styles.down]}
               >
-                {/* Spielmodell – entdeckt farbig, sonst blass mit Schloss in der Ecke */}
-                <Image source={ITEM_IMAGES[item.name]} contentFit="cover" style={[StyleSheet.absoluteFill as ImageStyle, !isOpen && styles.faded]} />
-                {!isOpen && (
-                  <View style={[styles.lockBadge, { width: 22 * s, height: 22 * s, borderRadius: 11 * s, top: 3 * s, right: 3 * s }]}>
-                    <MaterialCommunityIcons name="lock" size={14 * s} color="#F2B530" />
-                  </View>
-                )}
+                {/* Kachel: entdeckt hell, sonst durchscheinend auf dem Holz (wie im Entwurf) */}
+                <Image source={ART.tile} contentFit="fill" style={[StyleSheet.absoluteFill as ImageStyle, !isOpen && styles.ghost]} />
+                {on && <View pointerEvents="none" style={[styles.picked, { left: 5 * k, right: 5 * k, top: 5 * k, bottom: 5 * k, borderRadius: 16 * k, borderWidth: 4 * k }]} />}
+                <Image source={BOOK_IMAGES[item.name]} contentFit="contain" style={[{ width: 92 * k, height: 92 * k } as ImageStyle, !isOpen && styles.faded]} />
+                {!isOpen && <MaterialCommunityIcons name="lock" size={40 * k} color="#F4B82E" style={[styles.lock, { right: 10 * k, bottom: 10 * k, textShadowRadius: 4 * k }]} />}
               </Pressable>
             );
           })}
         </ScrollView>
       </View>
-      <View style={{ height: embedded ? 8 * s : insets.bottom + 10 * s }} />
-    </View>
+    </>
   );
 
-  if (embedded)
-    return (
-      <View style={{ height: 720 * s }}>
-        {sign}
-        {shelf}
-      </View>
-    );
+  if (embedded) return <View style={{ width: avail, height: sceneH, overflow: "hidden", alignSelf: "center" }}>{scene}</View>;
   return (
     <View style={styles.root}>
-      <Image source={BACKGROUND} contentFit="cover" style={StyleSheet.absoluteFill as ImageStyle} />
-      {header}
-      {sign}
-      {shelf}
+      {/* Himmel über der Kulisse (hohe Bildschirme) */}
+      <LinearGradient colors={SKY} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+      {scene}
+      {/* Kopf: Zurück-Knopf und Titel-Schild genau in der Mitte */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t("common.back")}
+        hitSlop={8}
+        onPress={() => {
+          sfx("tap");
+          tapHaptic();
+          if (router.canGoBack()) router.back();
+          else router.replace("/start");
+        }}
+        style={({ pressed }) => [{ position: "absolute", left: Math.max(12, left0 + 40 * k), top: insets.top + 6, width: 94 * k, height: 97 * k }, pressed && styles.down]}
+      >
+        <Image source={ART.back} contentFit="contain" style={StyleSheet.absoluteFill as ImageStyle} />
+      </Pressable>
+      <View pointerEvents="none" style={[styles.center, { position: "absolute", left: window.width / 2 - 167 * k, top: insets.top + 6 + (97 - 120) * k * 0.5, width: 334 * k, height: 120 * k }]}>
+        <Image source={ART.banner} contentFit="contain" style={StyleSheet.absoluteFill as ImageStyle} />
+        <View style={{ marginTop: -14 * k }}>
+          <Outlined text={t("nav.regal").toUpperCase()} size={50 * k} color="#FFF1D6" edge="#5A3517" k={k} />
+        </View>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#8CCB5E" },
-  row: { flexDirection: "row" },
+  root: { flex: 1, backgroundColor: SKY[1] },
+  row: { flexDirection: "row", alignItems: "center" },
+  center: { alignItems: "center", justifyContent: "center" },
   down: { transform: [{ scale: 0.93 }] },
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  back: { backgroundColor: BLUE, borderColor: BLUE_DARK, alignItems: "center", justifyContent: "center" },
-  banner: { backgroundColor: WOOD_LIGHT, borderColor: WOOD_DARK, alignItems: "center", justifyContent: "center", zIndex: 1 },
-  bannerText: { fontFamily: TITLE, color: "#FFF6E6", textShadowColor: WOOD_DARK, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
-  tail: { backgroundColor: WOOD, borderWidth: 1, borderColor: WOOD_DARK },
-  nail: { position: "absolute", backgroundColor: "#7C7F86" },
-  plate: { backgroundColor: "#FFF6E0", alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: "#E2CE9F" },
-  plateText: { fontFamily: TITLE, color: INK },
-  avatar: { overflow: "hidden", borderColor: "#FFFFFF", backgroundColor: "#BFE3F7" },
-  xp: { backgroundColor: "#D4D7DE", overflow: "hidden", marginTop: 1 },
-  frame: { position: "absolute", backgroundColor: PARCHMENT, borderColor: WOOD, borderBottomColor: WOOD_DARK },
-  parchment: { flex: 1, backgroundColor: PARCHMENT, borderWidth: 1, borderColor: "#E6D2A8" },
-  rope: { position: "absolute", backgroundColor: ROPE, borderWidth: 1.5, borderColor: "#A88B57" },
-  model: { position: "absolute", overflow: "hidden", alignItems: "center", justifyContent: "center", backgroundColor: PARCHMENT },
-  sparkle: { position: "absolute", color: "#FFC93C", textShadowColor: "rgba(120,90,40,0.35)", textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 3 },
-  name: { fontFamily: TITLE, color: INK, textAlign: "center" },
-  fact: { fontFamily: BODY, color: INK, textAlign: "center" },
-  pill: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
-  pillFound: { backgroundColor: "#E4F2D6", borderColor: "#A8D58C" },
-  pillLocked: { backgroundColor: "#ECE7DD", borderColor: "#C9C3B6" },
-  pillText: { fontFamily: TITLE },
-  tab: { backgroundColor: WOOD, borderColor: WOOD_DARK, borderBottomWidth: 0, alignItems: "center", justifyContent: "center" },
-  tabOn: { backgroundColor: "#F3DDB4" },
-  cabinet: { backgroundColor: "#7A4A26", borderColor: WOOD, borderTopColor: WOOD_LIGHT, borderBottomColor: WOOD_DARK, overflow: "hidden", marginTop: -2 },
-  grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center" },
-  slot: { backgroundColor: ITEM_IMAGE_BG, borderColor: "#D8BE8C", overflow: "hidden" },
-  slotLocked: { backgroundColor: "#5E3A1D", borderColor: "#4A2D16", overflow: "hidden" },
+  outlined: { position: "absolute", fontFamily: TITLE },
+  shadow: { backgroundColor: "rgba(120,86,40,0.10)" },
+  sparkle: { position: "absolute", color: "#FFFFFF", textShadowColor: "rgba(150,120,60,0.45)", textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 4 },
+  pill: { flexDirection: "row", alignItems: "center", justifyContent: "center", height: "100%" },
+  found: { backgroundColor: "#E3EFD0", borderColor: "#A9CF8E" },
+  locked: { backgroundColor: "#ECE6DA", borderColor: "#C9C1B2" },
+  grid: { flexDirection: "row", flexWrap: "wrap" },
+  ghost: { opacity: 0.32 },
   faded: { opacity: 0.5 },
-  lockBadge: { position: "absolute", backgroundColor: "rgba(60,36,16,0.75)", alignItems: "center", justifyContent: "center" },
+  picked: { position: "absolute", borderColor: "#FFC93C" },
+  lock: { position: "absolute", textShadowColor: "rgba(60,30,0,0.55)", textShadowOffset: { width: 0, height: 1 } },
 });
