@@ -1,5 +1,8 @@
 // Datei: app/online.tsx — Bereich „Online“ (Mehrspieler)
 //
+// Aussehen nach dem Entwurf des Nutzers (13.12., components/online/online-board.tsx): Tafel „Parcours des
+// Tages“, Brett „Wettkampf“ (Zeit-Sprint, Survival, 10er-Rennen im Blatt), Bretter Freunde und Rangliste.
+//
 // Ein Bildschirm mit drei Reitern statt einer langen Kartenliste:
 //  · Duell     – Zeit-Sprint (R4a), Survival (R4b), Parcours des Tages (R4c) und das
 //                Ghost-Rennen gegen den Besten von heute
@@ -8,27 +11,19 @@
 //  · Rangliste – je Modus (R4f)
 // „Zu zweit an einem Handy“ gibt es nicht mehr (Nutzer, 4.11.).
 
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { Image } from "expo-image";
 import { router, useFocusEffect } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { AppText } from "@/components/ui/app-text";
 import { Avatar } from "@/components/areas/people";
 import { Button } from "@/components/ui/button";
 import { cardEdge } from "@/components/ui/chunky";
 import { ModeRow } from "@/components/areas/mode-cards";
-import {
-  AreaCard,
-  areaRowStyle,
-  CompactCard,
-  DailyCard,
-  ONLINE_ICONS,
-  OnlineHeader,
-  OnlinePanel,
-  OnlineScene,
-  OptionRow,
-  RuleRow,
-} from "@/components/online/online-look";
+import { Art, BOARD_ART, BoardHeader, INK, Label, Push, useBoardLayout } from "@/components/online/online-board";
+import { ONLINE_ICONS, OnlinePanel, OnlineScene, OptionRow, RuleRow } from "@/components/online/online-look";
 import { GHOST_ITEMS, parseRun } from "@/game/ghost";
 import { NEW_ONLINE_LOOK } from "@/game/juice";
 import { HubScreen } from "@/components/ui/hub";
@@ -40,7 +35,7 @@ import { Radius, Spacing } from "@/constants/theme";
 import { dailyParcoursId } from "@/game/parcours";
 import { PARCOURS } from "@/game/trick-levels";
 import { useAppTheme, useI18n } from "@/providers/app-settings";
-import { type Friend, fetchFriends, fetchOpenChallenges, getPlayer, leaderboardReady, setPlayerName } from "@/utils/leaderboard";
+import { type Friend, fetchFriends, fetchOpenChallenges, fetchParcoursBoard, getPlayer, leaderboardReady, setPlayerName } from "@/utils/leaderboard";
 import { parseSprint } from "@/game/sprint";
 import { getGhostBest, getParcoursBest, getSprintBest, getSurvivalBest, todayKey } from "@/utils/storage";
 
@@ -58,11 +53,40 @@ type Tab = "duel" | "friends" | "rank";
 type Versus = "sprint" | "survival" | "parcours" | "ghost";
 
 /** Rahmen des Bereichs: neuer Look (Wiese, Holzschild) oder der bisherige Hub. */
-function Frame({ title, subtitle, tab, children }: { title: string; subtitle: string; tab: string; children: ReactNode }) {
+function Frame({
+  title,
+  subtitle,
+  tab,
+  header,
+  height,
+  onHeight,
+  children,
+}: {
+  title: string;
+  subtitle: string;
+  tab: string;
+  header: ReactNode;
+  height: number | null;
+  onHeight: (h: number) => void;
+  children: ReactNode;
+}) {
+  const { k, scene } = useBoardLayout(height);
   return NEW_ONLINE_LOOK ? (
-    <OnlineScene scrollKey={tab} area="online">
-      {children}
-    </OnlineScene>
+    <View style={styles.flex} onLayout={(e) => onHeight(e.nativeEvent.layout.height)}>
+      {tab === "duel" ? (
+        <View style={styles.board}>
+          {/* unten: füllt jede Bildschirmform; darauf die Kulisse deckungsgleich unter den Karten */}
+          <Image source={BOARD_ART.scene} contentFit="cover" blurRadius={4} style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
+          <Image source={BOARD_ART.scene} contentFit="fill" style={scene} accessibilityIgnoresInvertColors />
+          {children}
+        </View>
+      ) : (
+        <OnlineScene scrollKey={tab} area="online" padTop={120 * k + 8}>
+          {children}
+        </OnlineScene>
+      )}
+      {header}
+    </View>
   ) : (
     <HubScreen title={title} subtitle={subtitle} emoji="🌍" area={AREAS.online} scrollKey={tab}>
       {children}
@@ -117,6 +141,13 @@ export default function OnlineScreen() {
   const [infoOpen, setInfoOpen] = useState(false);
   /** Offene Duelle (Freunde waren heute besser) → roter Punkt an „Freunde“. */
   const [openDuels, setOpenDuels] = useState(0);
+  /** Platz im heutigen Parcours (Brett „Rangliste“). */
+  const [place, setPlace] = useState<number | null>(null);
+  /** Blatt „Wettkampf“: Zeit-Sprint, Survival, 10er-Rennen. */
+  const [competeOpen, setCompeteOpen] = useState(false);
+  /** Gemessene Höhe der Seite (für die Anordnung nach Entwurf). */
+  const [areaH, setAreaH] = useState<number | null>(null);
+  const { k, at } = useBoardLayout(areaH);
 
   useFocusEffect(
     useCallback(() => {
@@ -139,10 +170,14 @@ export default function OnlineScreen() {
       getPlayer()
         .then((p) => active && setPlayerNameState(p.name))
         .catch(() => undefined);
-      if (leaderboardReady)
+      if (leaderboardReady) {
         fetchOpenChallenges()
           .then((list) => active && setOpenDuels(list.length))
           .catch(() => undefined);
+        fetchParcoursBoard(parcoursOfDay(now).id, now, 1)
+          .then((board) => active && setPlace(board.me?.rank ?? null))
+          .catch(() => undefined);
+      }
       return () => {
         active = false;
       };
@@ -200,24 +235,30 @@ export default function OnlineScreen() {
     { value: "rank", label: `🏆 ${t("home.rank")}` },
   ];
 
+  /** Wettkampf-Modus wählen: erst das Blatt schließen, dann Gegner wählen. */
+  const pickCompete = (mode: Versus) => {
+    setCompeteOpen(false);
+    setTimeout(() => openSheet(mode), 350);
+  };
+  const header = NEW_ONLINE_LOOK ? (
+    <BoardHeader
+      height={areaH}
+      title={headerTitle}
+      onBack={() => (tab === "duel" ? router.dismissTo("/start") : setTab("duel"))}
+      backLabel={tab === "duel" ? t("home.start") : t("common.back")}
+      name={playerName ?? "…"}
+      nameLabel={t("online.nameEdit")}
+      onName={() => {
+        setNameDraft(playerName ?? "");
+        setNameInvalid(false);
+        setNameOpen(true);
+      }}
+    />
+  ) : null;
+
   return (
-    <Frame title={t("hub.online.title")} subtitle={t("hub.online.subtitle")} tab={tab}>
-      {NEW_ONLINE_LOOK ? (
-        <OnlineHeader
-          title={headerTitle}
-          onBack={() => (tab === "duel" ? router.dismissTo("/start") : setTab("duel"))}
-          backLabel={tab === "duel" ? t("home.start") : t("common.back")}
-          name={playerName}
-          nameLabel={t("online.nameEdit")}
-          onName={() => {
-            setNameDraft(playerName ?? "");
-            setNameInvalid(false);
-            setNameOpen(true);
-          }}
-          onInfo={() => setInfoOpen(true)}
-          infoLabel={t("online.info")}
-        />
-      ) : (
+    <Frame title={t("hub.online.title")} subtitle={t("hub.online.subtitle")} tab={tab} header={header} height={areaH} onHeight={setAreaH}>
+      {NEW_ONLINE_LOOK ? null : (
       <Segmented<Tab>
         value={tab}
         onChange={setTab}
@@ -229,47 +270,117 @@ export default function OnlineScreen() {
 
       {NEW_ONLINE_LOOK && tab === "duel" && (
         <>
-          <DailyCard
-            title={t("hub.parcours.title")}
-            task={t(today.task)}
-            left={t("online.tag.left", { h: hoursLeft })}
-            best={parcoursBest > 0 ? t("online.bestPoints", { n: parcoursBest }) : t("online.bestNone")}
-            playLabel={t("online.play")}
-            friendLabel={t("online.pickFriend")}
-            onPlay={() => start("parcours")}
-            onFriend={() => openSheet("parcours")}
-          />
-          <CompactCard
-            icon={ONLINE_ICONS.uhr}
-            title={t("sprint.title")}
-            stand={todayText(sprintToday)}
-            a11y={`${t("sprint.title")}. ${t("online.tag.sprint")}. ${todayText(sprintToday)}`}
-            onPress={() => openSheet("sprint")}
-          />
-          <CompactCard
-            icon={ONLINE_ICONS.schild}
-            title={t("survival.title")}
-            stand={todayText(survivalToday)}
-            a11y={`${t("survival.title")}. ${t("online.tag.survival")}. ${todayText(survivalToday)}`}
-            onPress={() => openSheet("survival")}
-          />
-          <CompactCard
-            icon={ONLINE_ICONS.geist}
-            title={t("home.ghostShort")}
-            stand={ghostToday === null ? t("online.bestNone") : t("online.bestOf", { n: ghostToday, total: GHOST_ITEMS })}
-            a11y={`${t("home.ghostShort")}. ${t("online.ghostShort")}`}
-            onPress={() => openSheet("ghost")}
-          />
-          <View style={areaRowStyle}>
-            <AreaCard
-              icon={ONLINE_ICONS.freunde}
-              title={t("friends.title")}
-              dot={openDuels > 0}
-              a11y={openDuels > 0 ? `${t("friends.title")}, ${t("online.openDuels", { n: openDuels })}` : t("friends.title")}
-              onPress={() => setTab("friends")}
-            />
-            <AreaCard icon={ONLINE_ICONS.pokal} title={t("home.rank")} a11y={t("home.rank")} onPress={() => setTab("rank")} />
+          {/* Tafel „Parcours des Tages“ */}
+          <View pointerEvents="none" style={at([50, 258, 660, 546])}>
+            <Art source={BOARD_ART.board} />
           </View>
+          <View style={at([150, 278, 456, 62])}>
+            <Label text={t("hub.parcours.title").toUpperCase()} size={38} k={k} header />
+          </View>
+          <View pointerEvents="none" style={at([118, 380, 232, 240])}>
+            <Art source={BOARD_ART.target} />
+          </View>
+          <View style={[at([392, 412, 200, 46]), { borderRadius: 10 * k, backgroundColor: "#F8B54A" }]}>
+            <Label text={t("online.tag.left", { h: hoursLeft })} size={27} k={k} align="left" left={42 * k} />
+          </View>
+          <View style={[at([392, 476, 246, 48]), { borderRadius: 10 * k, backgroundColor: "#ECD0A8" }]}>
+            <Label text={parcoursBest > 0 ? t("online.bestPoints", { n: parcoursBest }) : t("online.bestNone")} size={27} k={k} bold={false} align="left" left={42 * k} />
+          </View>
+          <View style={[at([392, 538, 246, 54]), { borderRadius: 10 * k, backgroundColor: "#ECD0A8" }]}>
+            <Label text={t(today.task)} size={21} k={k} bold={false} align="left" left={42 * k} lines={2} />
+          </View>
+          <View pointerEvents="none" style={at([370, 402, 58, 64])}>
+            <Art source={BOARD_ART.clock} />
+          </View>
+          <View pointerEvents="none" style={at([370, 470, 58, 62])}>
+            <Art source={BOARD_ART.cup} />
+          </View>
+          <View pointerEvents="none" style={at([372, 534, 54, 64])}>
+            <Art source={BOARD_ART.list} />
+          </View>
+          <Push box={[220, 640, 316, 108]} at={at} label={`${t("online.play")}: ${t("hub.parcours.title")}`} onPress={() => start("parcours")}>
+            <Art source={BOARD_ART.bigButton} />
+            <View style={[StyleSheet.absoluteFill, styles.row, { gap: 14 * k, paddingBottom: 6 * k }]}>
+              <MaterialCommunityIcons name="play" size={46 * k} color="#FFFFFF" />
+              <Text allowFontScaling={false} numberOfLines={1} style={[styles.btnText, { fontSize: 44 * k }]}>
+                {t("online.play").toUpperCase()}
+              </Text>
+            </View>
+          </Push>
+          <Push box={[628, 372, 44, 44]} at={at} label={t("online.info")} onPress={() => setInfoOpen(true)}>
+            <View style={[StyleSheet.absoluteFill, styles.info, { borderRadius: 22 * k }]}>
+              <MaterialCommunityIcons name="information-variant" size={30 * k} color={INK} />
+            </View>
+          </Push>
+
+          {/* Brett „Wettkampf“ */}
+          <Push box={[46, 822, 664, 176]} at={at} label={`${t("online.compete")}. ${t("online.competeSub")}`} onPress={() => setCompeteOpen(true)}>
+            <Art source={BOARD_ART.plankWide} />
+            <View pointerEvents="none" style={[styles.abs, { left: 26 * k, top: 24 * k, width: 154 * k, height: 126 * k }]}>
+              <Art source={BOARD_ART.flags} />
+            </View>
+            <View style={[styles.abs, { left: 192 * k, top: 40 * k, width: 270 * k, height: 48 * k }]}>
+              <Label text={t("online.compete").toUpperCase()} size={34} k={k} align="left" />
+            </View>
+            <View style={[styles.abs, { left: 192 * k, top: 90 * k, width: 270 * k, height: 38 * k }]}>
+              <Label text={t("online.competeSub")} size={25} k={k} bold={false} align="left" color="#5B4330" />
+            </View>
+            <View style={[styles.abs, { left: 462 * k, top: 40 * k, width: 174 * k, height: 94 * k }]}>
+              <Art source={BOARD_ART.button} />
+              <View style={[StyleSheet.absoluteFill, { bottom: 6 * k }]}>
+                <Text allowFontScaling={false} numberOfLines={1} style={[styles.btnText, styles.btnCenter, { fontSize: 34 * k, lineHeight: 88 * k }]}>
+                  {t("online.start")}
+                </Text>
+              </View>
+            </View>
+          </Push>
+
+          {/* Bretter „Freunde“ und „Rangliste“ */}
+          <Push
+            box={[50, 1016, 320, 212]}
+            at={at}
+            label={openDuels > 0 ? `${t("friends.title")}, ${t("online.openDuels", { n: openDuels })}` : t("friends.title")}
+            onPress={() => setTab("friends")}
+          >
+            <Art source={BOARD_ART.plank} />
+            <View style={[styles.abs, { left: 20 * k, right: 20 * k, top: 28 * k, height: 50 * k }]}>
+              <Label text={t("friends.title").toUpperCase()} size={34} k={k} />
+            </View>
+            <View pointerEvents="none" style={[styles.abs, { left: 18 * k, top: 92 * k, width: 134 * k, height: 102 * k }]}>
+              <Art source={BOARD_ART.friends} />
+            </View>
+            <View style={[styles.abs, { left: 152 * k, top: 124 * k, width: 144 * k, height: 68 * k }]}>
+              <Art source={BOARD_ART.woodButton} />
+              <View style={[StyleSheet.absoluteFill, { left: 10 * k, right: 10 * k, bottom: 4 * k }]}>
+                <Label text={t("online.challenge")} size={25} k={k} />
+              </View>
+            </View>
+          </Push>
+          {openDuels > 0 && (
+            <View pointerEvents="none" style={[at([334, 1018, 40, 40]), styles.badge, { borderRadius: 20 * k, borderWidth: 3 * k }]}>
+              <Text allowFontScaling={false} style={[styles.badgeText, { fontSize: 20 * k }]}>
+                {openDuels}
+              </Text>
+            </View>
+          )}
+          <Push box={[386, 1016, 320, 212]} at={at} label={place ? `${t("home.rank")}, ${t("online.place", { n: place })}` : t("home.rank")} onPress={() => setTab("rank")}>
+            <Art source={BOARD_ART.plank} />
+            <View style={[styles.abs, { left: 20 * k, right: 20 * k, top: 28 * k, height: 50 * k }]}>
+              <Label text={t("home.rank").toUpperCase()} size={34} k={k} />
+            </View>
+            <View pointerEvents="none" style={[styles.abs, { left: 30 * k, top: 78 * k, width: 104 * k, height: 116 * k }]}>
+              <Art source={BOARD_ART.trophy} />
+            </View>
+            <View style={[styles.abs, { left: 140 * k, top: 92 * k, width: 166 * k, height: 40 * k }]}>
+              <Label text={place ? t("online.place", { n: place }) : t("online.placeNone")} size={27} k={k} bold={false} />
+            </View>
+            <View style={[styles.abs, { left: 146 * k, top: 124 * k, width: 144 * k, height: 68 * k }]}>
+              <Art source={BOARD_ART.woodButton} />
+              <View style={[StyleSheet.absoluteFill, { left: 10 * k, right: 10 * k, bottom: 4 * k }]}>
+                <Label text={t("online.view")} size={25} k={k} />
+              </View>
+            </View>
+          </Push>
         </>
       )}
 
@@ -426,6 +537,18 @@ export default function OnlineScreen() {
         )}
       </Sheet>
 
+      <Sheet visible={competeOpen} title={t("online.compete")} onClose={() => setCompeteOpen(false)}>
+        <OptionRow icon={ONLINE_ICONS.uhr} title={t("sprint.title")} desc={todayText(sprintToday)} onPress={() => pickCompete("sprint")} />
+        <OptionRow icon={ONLINE_ICONS.schild} title={t("survival.title")} desc={todayText(survivalToday)} onPress={() => pickCompete("survival")} />
+        <OptionRow
+          icon={ONLINE_ICONS.geist}
+          title={t("home.ghostShort")}
+          desc={ghostToday === null ? t("online.ghostShort") : t("online.bestOf", { n: ghostToday, total: GHOST_ITEMS })}
+          onPress={() => pickCompete("ghost")}
+        />
+        <OptionRow icon={ONLINE_ICONS.ziel} title={t("hub.parcours.title")} desc={t("online.pickFriend")} onPress={() => pickCompete("parcours")} />
+      </Sheet>
+
       <Sheet visible={nameOpen} title={t("online.nameEdit")} onClose={() => setNameOpen(false)}>
         <TextInput
           value={nameDraft}
@@ -461,9 +584,17 @@ export default function OnlineScreen() {
 }
 
 const styles = StyleSheet.create({
+  board: { flex: 1, overflow: "hidden", backgroundColor: "#8FD0F0" },
+  abs: { position: "absolute" },
+  pill: { paddingRight: 8 },
+  info: { alignItems: "center", justifyContent: "center", backgroundColor: "#ECD0A8", borderWidth: 2, borderColor: "#B98A55" },
+  btnText: { fontFamily: "Fredoka_700Bold", color: "#FFFFFF", textShadowColor: "#1D4470", textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
+  btnCenter: { textAlign: "center" },
+  badge: { alignItems: "center", justifyContent: "center", backgroundColor: "#E2483D", borderColor: "#FFFFFF" },
+  badgeText: { fontFamily: "Fredoka_700Bold", color: "#FFFFFF" },
   // Überschrift einer Gruppe: wenige, klare Abschnitte statt vieler gleicher Karten
   group: { marginTop: Spacing.sm },
-  row: { flexDirection: "row", gap: Spacing.md },
+  row: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
   friendList: { maxHeight: 300 },
   friendCards: { gap: Spacing.sm, paddingBottom: Spacing.xs },
   friendRow: {

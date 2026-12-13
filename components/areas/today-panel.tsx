@@ -166,6 +166,8 @@ export function MissionCard({
               accessibilityRole={go ? "button" : undefined}
               accessibilityLabel={`${text(m)}: ${done ? t("mission.doneA11y") : `${n}/${m.goal}`}`}
             >
+              {/* helles Holzbrett aus dem Online-Entwurf */}
+              <Image source={require("@/assets/online/entwurf/brett-breit.png")} contentFit="fill" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
               <View style={[styles.badge, { backgroundColor: BADGE[i % BADGE.length] }]}>
                 <MaterialCommunityIcons name={icon} size={28} color="#FFFFFF" />
               </View>
@@ -376,19 +378,19 @@ const styles = StyleSheet.create({
   stageText: { fontFamily: "Fredoka_600SemiBold", fontSize: 15, color: WOOD_INK, textAlign: "center", paddingHorizontal: 16 },
   openBtn: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 50, justifyContent: "center", paddingHorizontal: 26, borderRadius: 25, backgroundColor: "#FFC83A", borderBottomWidth: 4, borderColor: "#D99A10" },
   openText: { fontFamily: "Fredoka_700Bold", fontSize: 18, color: "#3A2A00" },
-  card: { flexDirection: "row", alignItems: "center", gap: 14, padding: 14, borderRadius: 20, backgroundColor: "#FFFFFF", boxShadow: "0px 4px 12px rgba(20,40,80,0.14)" },
-  cardDone: { backgroundColor: "#EAF8E4" },
+  card: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 18, paddingHorizontal: 20 },
+  cardDone: { opacity: 0.9 },
   badge: { width: 50, height: 50, borderRadius: 16, alignItems: "center", justifyContent: "center" },
-  cardTitle: { fontFamily: "Fredoka_700Bold", fontSize: 16, lineHeight: 20, color: "#33303F" },
+  cardTitle: { fontFamily: "Fredoka_700Bold", fontSize: 16, lineHeight: 20, color: WOOD_INK },
   barRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 6 },
-  track: { flex: 1, height: 10, borderRadius: 5, backgroundColor: "rgba(51,48,63,0.10)", overflow: "hidden" },
+  track: { flex: 1, height: 10, borderRadius: 5, backgroundColor: "rgba(90,53,23,0.16)", overflow: "hidden" },
   fill: { height: 10, borderRadius: 5 },
-  count: { fontFamily: "Fredoka_700Bold", fontSize: 14, color: "#6B6477", minWidth: 32, textAlign: "right" },
-  coin: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 14, backgroundColor: "#FFF0C2" },
-  coinText: { fontFamily: "Fredoka_700Bold", fontSize: 12, color: "#8A5A00" },
+  count: { fontFamily: "Fredoka_700Bold", fontSize: 14, color: "#7A5434", minWidth: 32, textAlign: "right" },
+  coin: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10, backgroundColor: "#F8B54A", borderWidth: 1.5, borderColor: "#C98A2E" },
+  coinText: { fontFamily: "Fredoka_700Bold", fontSize: 12, color: WOOD_INK },
   stamp: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "#3FB45A" },
-  note: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 16, backgroundColor: "rgba(255,255,255,0.9)", paddingHorizontal: 14, paddingVertical: 10 },
-  noteText: { flex: 1, fontFamily: "Fredoka_600SemiBold", fontSize: 13, color: "#33303F" },
+  note: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 12, backgroundColor: "#FBE7C6", borderWidth: 3, borderColor: "#A0683A", paddingHorizontal: 14, paddingVertical: 10 },
+  noteText: { flex: 1, fontFamily: "Fredoka_600SemiBold", fontSize: 13, color: WOOD_INK },
   result: { borderRadius: 20, backgroundColor: "#FFF4D1", padding: 16, gap: 8, alignItems: "center" },
   resultSub: { fontFamily: "Fredoka_600SemiBold", fontSize: 13, color: "#6B6477", textAlign: "center" },
   choose: { minHeight: 44, justifyContent: "center", paddingHorizontal: 20, borderRadius: 22, backgroundColor: "#FFC83A", borderBottomWidth: 5, borderColor: "#C98A00" },
