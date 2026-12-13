@@ -2,7 +2,8 @@
 //
 // Große Steinplatten, brauner Holzzaun, dahinter zwei Häuser, runde Bäume an den
 // Seiten und ein Basketballkorb. Reine Deko hinter den Tonnen – nichts davon
-// berührt den Wurf.
+// berührt den Wurf. Auf dem Startschirm (painted) steht statt Häusern die gemalte Kulisse aus dem
+// Regal-Entwurf hinter dem Zaun (Nutzer, 13.12.: Hintergrund im Stil von Pfad/Online/Regal).
 
 import * as THREE from "three";
 
@@ -17,6 +18,39 @@ const JOINT = "#CBAE88";
 const WOOD = ["#C98A4B", "#BC7D40"];
 const WOOD_DARK = "#9C6331";
 const LEAVES = ["#8FCB3C", "#6FB432", "#A9D94B"];
+
+/** Oberer Teil von assets/regal/kulisse.jpg ohne die leere Himmelsmitte (tools/kulisse-hof.ps1), 1122 × 600. */
+const PAINTED = require("../../assets/start/kulisse-hof.jpg");
+let paintedTexture: THREE.Texture | null = null;
+function paintedMap() {
+  if (!paintedTexture) {
+    // R3F (native) lädt Asset-Module über expo-asset – Modul-ID als „URL“ (wie bin-label-textures.ts)
+    paintedTexture = new THREE.TextureLoader().load(PAINTED as unknown as string);
+    paintedTexture.colorSpace = THREE.SRGBColorSpace;
+  }
+  return paintedTexture;
+}
+
+/** Gemalte Kulisse hinter dem Zaun; je schmutziger der Hof, desto grauer. Bei z = −7 zeigt der Schirm etwa
+ *  y = 1,6 (Zaunkante) bis 6,4 (oberer Rand): die Baumreihe des Bildes steht knapp über dem Zaun, darüber
+ *  geht der Himmel in seiner Farbe weiter (oberste Bildzeile ≈ #9DD4EE). */
+export function PaintedBackdrop({ dirt }: { dirt: number }) {
+  const W = 8.4;
+  const H = W * (600 / 1122);
+  const BOTTOM = 1.15;
+  return (
+    <>
+      <mesh position={[0, BOTTOM + H / 2, -7]}>
+        <planeGeometry args={[W, H]} />
+        <meshBasicMaterial map={paintedMap()} color={mix("#FFFFFF", "#A4A8AC", dirt)} fog={false} toneMapped={false} />
+      </mesh>
+      <mesh position={[0, BOTTOM + H + 3, -7.05]}>
+        <planeGeometry args={[W, 6.4]} />
+        <meshBasicMaterial color={mix("#9DD4EE", "#658CA1", dirt)} fog={false} toneMapped={false} />
+      </mesh>
+    </>
+  );
+}
 
 const PLANKS = Array.from({ length: 45 }, (_, i) => -8.8 + i * 0.4);
 
@@ -191,26 +225,27 @@ function Cloud({ x, y, s, color }: { x: number; y: number; s: number; color: str
   );
 }
 
-export function BackyardScene({ dirt = 0 }: { dirt?: number }) {
+export function BackyardScene({ dirt = 0, painted = false }: { dirt?: number; painted?: boolean }) {
   const c = palette(dirt);
   const litter = Math.round(dirt * LITTER.length);
   return (
     <>
       <Floor c={c} />
       {/* Baumreihe in der Ferne zwischen den Häusern */}
-      {[-1.5, -0.9, -0.3, 0.35, 0.95, 1.55].map((x, i) => (
+      {!painted && [-1.5, -0.9, -0.3, 0.35, 0.95, 1.55].map((x, i) => (
         <mesh key={x} position={[x, 1.75 + (i % 2) * 0.18, -6.5]} material={lowpoly(c.leaves[i % 3])}>
           <icosahedronGeometry args={[0.55, 1]} />
         </mesh>
       ))}
-      <Cloud x={-2.1} y={4.9} s={1} color={c.cloud} />
-      <Cloud x={1.9} y={5.5} s={0.75} color={c.cloud} />
+      {!painted && <Cloud x={-2.1} y={4.9} s={1} color={c.cloud} />}
+      {!painted && <Cloud x={1.9} y={5.5} s={0.75} color={c.cloud} />}
       <Fence c={c} dirt={dirt} />
       <Hoop />
-      <House x={-2.5} wall={c.walls[0]} c={c} />
-      <House x={2.55} wall={c.walls[1]} c={c} />
-      <Tree x={-3} z={-3.4} s={1.05} c={c} />
-      <Tree x={3.1} z={-3.6} s={0.95} c={c} />
+      {!painted && <House x={-2.5} wall={c.walls[0]} c={c} />}
+      {!painted && <House x={2.55} wall={c.walls[1]} c={c} />}
+      {/* gemalte Kulisse hat eigene Bäume an den Seiten */}
+      {!painted && <Tree x={-3} z={-3.4} s={1.05} c={c} />}
+      {!painted && <Tree x={3.1} z={-3.6} s={0.95} c={c} />}
       {[-3.1, -2.6, 2.7, 3.2].map((x, i) => (
         <mesh key={x} position={[x, 0.24, FENCE_Z + 0.45]} material={lowpoly(c.leaves[i % 3])} castShadow>
           <icosahedronGeometry args={[0.34, 1]} />
