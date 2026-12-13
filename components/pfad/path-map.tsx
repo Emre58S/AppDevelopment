@@ -1,15 +1,15 @@
 // Datei: components/pfad/path-map.tsx — der Lernpfad als Gipfel-Karte
 //
-// Sechs gezeichnete Bilder, eines je Welt (game/path-layout.ts): jedes dritte Stück Stein ist ein Level, 1 unten bis 40 am Schloss.
-// Darüber liegen je Stein eine Nummer (gesperrt: dunkel mit Schloss), Sterne, Krone beim Boss und
-// „Los!“ an der aktuellen Station. Die Welt steht im Schild oben (app/kampagne.tsx).
+// Gezeichnete Karte (game/path-layout.ts), am Weg stehen Holzschilder in gleichem Abstand (Nutzer, 13.12.), eines
+// je Level, 1 unten bis 116 am Schloss. Alles steht auf dem Schild selbst: Nummer, darunter Sterne (gesperrt:
+// Schloss, Schild dunkler; Boss: Krone). Das aktuelle Level hüpft, Antippen lässt das Schild wackeln.
+// Die Welt steht im Schild oben (app/kampagne.tsx).
 
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Animated, Easing, Pressable, StyleSheet, View } from "react-native";
+import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 
-import { AppText } from "@/components/ui/app-text";
 import { tapHaptic } from "@/components/ui/press";
 import { type CampaignStars, isMixedStation, isUnlocked, type Station, STATIONS, type World, WORLDS } from "@/game/campaign";
 import { PATH_HEIGHT, PATH_WIDTH, type Stone, STONES, TILE_HEIGHTS, WORLD_TOPS } from "@/game/path-layout";
@@ -29,6 +29,11 @@ const TILES: number[] = [
   require("@/assets/pfad/karte-8.jpg"),
 ];
 
+/** Holzschild (aus dem Entwurf des Nutzers, tools/pfad-schilder.ps1), 360 × 474; Fußpunkt = Mitte der Grasinsel. */
+const SIGN = require("@/assets/pfad/schild.png");
+const SIGN_RATIO = 474 / 360;
+const SIGN_FOOT = 0.86;
+
 /** Schlüssel des Namens der Station (nur für Vorleser): Schwierigkeit bzw. Spielart. */
 function labelKey(world: World, station: Station, index: number): TranslationKey {
   if (station.kind === "boss") return "path.boss";
@@ -43,7 +48,7 @@ export function stationNumber(id: string): number {
   return STATIONS.findIndex((s) => s.id === id) + 1;
 }
 
-/** Höhe einer Station im Pfad (Bildpunkte) – zum Hinscrollen. */
+/** Höhe einer Station im Pfad (Karten-Einheiten) – zum Hinscrollen. */
 export function stationY(id: string): number | undefined {
   return STONES[stationNumber(id) - 1]?.y;
 }
@@ -81,7 +86,7 @@ export function PathMap({
           accessibilityIgnoresInvertColors
         />
       ))}
-      {/* Von oben nach unten gezeichnet: untere (nähere) Steine liegen vorn */}
+      {/* Von oben nach unten gezeichnet: untere (nähere) Schilder stehen vorn */}
       {WORLDS.flatMap((world) => world.stations.map((station, i) => ({ world, station, i })))
         .reverse()
         .map(({ world, station, i }) => {
@@ -130,7 +135,9 @@ function Spot({
   const { t } = useI18n();
   const { reduceMotion } = useAppSettings();
   const [hop] = useState(() => new Animated.Value(0));
-  const [lift] = useState(() => new Animated.Value(0));
+  const [press] = useState(() => new Animated.Value(1));
+  const [tilt] = useState(() => new Animated.Value(0));
+  // Aktuelles Level: hüpft immer wieder kurz
   useEffect(() => {
     if (!isCurrent || reduceMotion) return;
     const loop = Animated.loop(
@@ -146,8 +153,13 @@ function Spot({
       hop.setValue(0);
     };
   }, [isCurrent, reduceMotion, hop]);
-  const raise = (to: number) => {
-    Animated.spring(lift, { toValue: to, friction: 5, tension: 160, useNativeDriver: true }).start();
+  const squeeze = (to: number) => Animated.spring(press, { toValue: to, friction: 5, tension: 200, useNativeDriver: true }).start();
+  /** Wackeln beim Antippen (gesperrt: kurzes Nein-Schütteln). */
+  const wobble = (strong: boolean) => {
+    if (reduceMotion) return;
+    tilt.setValue(0);
+    const step = (v: number, d: number) => Animated.timing(tilt, { toValue: v, duration: d, easing: Easing.inOut(Easing.quad), useNativeDriver: true });
+    Animated.sequence(strong ? [step(1, 70), step(-1, 110), step(0.5, 90), step(0, 80)] : [step(0.4, 60), step(-0.4, 80), step(0, 60)]).start();
   };
 
   // Neue Sterne (zurück aus der Runde): springen kurz auf
@@ -178,101 +190,85 @@ function Spot({
     ? `${name}, ${t("common.starsOf", { n: stars })}, ${goal}`
     : `${name}, ${t("campaign.locked")}`;
 
-  /** Tippfläche: so groß wie der Stein, aber nie kleiner als ein Finger braucht. */
-  const w = Math.max(stone.w * scale, 38);
-  const h = Math.max(stone.w * scale * 0.62, 28);
-  /** Nummern-Knopf, mittig auf dem Stein und deutlich kleiner als er (der Stein bleibt als Rand sichtbar). */
-  const d = Math.max(Math.min(stone.w * scale * 0.56, 40), 24);
+  /** Schild: Breite aus der Karte (Boss etwas größer), Fußpunkt auf dem Weg. */
+  const w = stone.w * scale * (boss ? 1.25 : 1);
+  const h = w * SIGN_RATIO;
+  const rotate = tilt.interpolate({ inputRange: [-1, 1], outputRange: ["-9deg", "9deg"] });
   return (
-    <View
+    <Animated.View
       pointerEvents="box-none"
-      style={{ position: "absolute", width: w, height: h, left: stone.x * scale - w / 2, top: stone.y * scale - h / 2 }}
+      style={{
+        position: "absolute",
+        width: w,
+        height: h,
+        left: stone.x * scale - w / 2,
+        top: stone.y * scale - h * SIGN_FOOT,
+        // Drehpunkt unten am Fuß: das Schild wackelt auf seiner Insel
+        transform: [{ translateY: h / 2 }, { translateY: hop }, { rotate }, { scale: press }, { translateY: -h / 2 }],
+      }}
     >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={a11y}
         accessibilityState={{ disabled: !unlocked }}
-        onHoverIn={() => raise(1)}
-        onHoverOut={() => raise(0)}
-        onPressIn={() => raise(1)}
-        onPressOut={() => raise(0)}
+        hitSlop={4}
+        onHoverIn={() => squeeze(1.06)}
+        onHoverOut={() => squeeze(1)}
+        onPressIn={() => squeeze(0.92)}
+        onPressOut={() => squeeze(1)}
         onPress={() => {
           tapHaptic();
+          wobble(unlocked);
           if (!unlocked) return;
           sfx("tap");
           onPress();
         }}
-        style={styles.spot}
+        style={StyleSheet.absoluteFill}
       >
-        {isCurrent && <View pointerEvents="none" style={[styles.glow, { width: w, height: h, borderRadius: h / 2 }]} />}
+        <Image source={SIGN} contentFit="fill" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
+        {/* Gesperrt: Schild im Schatten */}
+        {!unlocked && <Image source={SIGN} contentFit="fill" tintColor="#1E1308" style={[StyleSheet.absoluteFill, styles.shade]} accessibilityIgnoresInvertColors />}
+        {/* Auf dem Brett: Nummer oben, darunter Sterne / Schloss / Krone */}
+        <View pointerEvents="none" style={[styles.board, { top: h * 0.07, height: h * 0.27 }]}>
+          <Text
+            allowFontScaling={false}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={[styles.number, { fontSize: w * (number > 99 ? 0.3 : 0.36), lineHeight: w * 0.42 }, boss && styles.numberBoss, !unlocked && styles.numberLocked]}
+          >
+            {number}
+          </Text>
+        </View>
         <Animated.View
           pointerEvents="none"
-          style={[
-            styles.knob,
-            { width: d, height: d, borderRadius: d / 2 },
-            boss && styles.knobBoss,
-            !unlocked && styles.knobLocked,
-            boss && !unlocked && styles.knobBossLocked,
-            { transform: [{ translateY: Animated.add(hop, lift.interpolate({ inputRange: [0, 1], outputRange: [0, -6] })) }, { scale: lift.interpolate({ inputRange: [0, 1], outputRange: [1, 1.18] }) }] },
-          ]}
+          style={[styles.board, styles.row, { top: h * 0.33, height: h * 0.15, opacity: pop, transform: [{ scale: pop }] }]}
         >
-          <AppText maxFontSizeMultiplier={1} style={[styles.number, { fontSize: d * 0.5, lineHeight: d * 0.62 }, !unlocked && styles.numberLocked]}>
-            {number}
-          </AppText>
-          {!unlocked && <MaterialCommunityIcons name="lock" size={d * 0.45} color="#F4E7CC" style={styles.lock} />}
-          {boss && <MaterialCommunityIcons name="crown" size={d * 0.7} color="#FFD23E" style={[styles.crown, { top: -d * 0.52 }]} />}
+          {boss ? (
+            <MaterialCommunityIcons name="crown" size={w * 0.24} color={unlocked ? "#FFD23E" : "#9C8A6A"} />
+          ) : !unlocked ? (
+            <MaterialCommunityIcons name="lock" size={w * 0.2} color="#E8D9BC" />
+          ) : (
+            [0, 1, 2].map((k) => <MaterialCommunityIcons key={k} name="star" size={w * 0.17} color={k < stars ? "#FFC400" : "#7A5434"} style={styles.star} />)
+          )}
         </Animated.View>
       </Pressable>
-      {unlocked && stars > 0 && (
-        <Animated.View pointerEvents="none" style={[styles.stars, { top: h / 2 + d / 2 - 5, opacity: pop, transform: [{ scale: pop }] }]}>
-          <View style={styles.starPill}>
-            {[0, 1, 2].map((k) => (
-              <MaterialCommunityIcons key={k} name="star" size={Math.max(d * 0.46, 13)} color={k < stars ? "#FFC400" : "#8C7A5E"} />
-            ))}
-          </View>
-        </Animated.View>
-      )}
-      {isCurrent && unlocked && stars < 3 && (
-        <Animated.View pointerEvents="none" style={[styles.goWrap, { bottom: h / 2 + d / 2 + (boss ? d * 0.5 : 2), transform: [{ translateY: hop }] }]}>
-          <View style={styles.go}>
-            <AppText variant="label" color="#4A2A00" style={styles.goText}>
-              {t("campaign.go").toUpperCase()}
-            </AppText>
-          </View>
-        </Animated.View>
-      )}
-    </View>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  spot: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },
-  glow: { position: "absolute", boxShadow: "0px 0px 16px 6px rgba(255,225,90,0.95)" },
-  knob: {
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 2.5,
-    borderColor: "#FFF3D6",
-    backgroundColor: "#2F9E4F",
-    boxShadow: "0px 3px 0px rgba(40,25,10,0.55)",
+  shade: { opacity: 0.38 },
+  board: { position: "absolute", left: "10%", right: "10%", alignItems: "center", justifyContent: "center" },
+  row: { flexDirection: "row", gap: 1 },
+  number: {
+    fontFamily: "Fredoka_700Bold",
+    color: "#FFF4DC",
+    textAlign: "center",
+    textShadowColor: "#3B2210",
+    textShadowOffset: { width: 0, height: 1.5 },
+    textShadowRadius: 1.5,
   },
-  knobBoss: { backgroundColor: "#C23B2B", borderColor: "#FFD23E" },
-  knobLocked: { backgroundColor: "#5C5A63", borderColor: "#C9C3B6" },
-  knobBossLocked: { backgroundColor: "#7A423B", borderColor: "#FFD23E" },
-  number: { color: "#FFFFFF", fontWeight: "900", textAlign: "center" },
-  numberLocked: { color: "#EDE6D8" },
-  lock: { position: "absolute", right: -6, bottom: -5 },
-  crown: { position: "absolute" },
-  stars: { position: "absolute", left: -12, right: -12, alignItems: "center" },
-  starPill: { flexDirection: "row", paddingHorizontal: 4, borderRadius: 10, backgroundColor: "rgba(52,32,14,0.85)" },
-  goWrap: { position: "absolute", left: -30, right: -30, alignItems: "center" },
-  go: {
-    paddingHorizontal: 10,
-    paddingVertical: 1,
-    borderRadius: 12,
-    borderWidth: 2.5,
-    borderColor: "#5B3A1D",
-    backgroundColor: "#FFE9A6",
-  },
-  goText: { fontSize: 14, lineHeight: 18, fontWeight: "900" },
+  numberBoss: { color: "#FFE07A" },
+  numberLocked: { color: "#D9CBB0" },
+  star: { textShadowColor: "#3B2210", textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 1 },
 });

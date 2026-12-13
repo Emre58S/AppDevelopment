@@ -168,7 +168,11 @@ export default function KampagneScreen() {
           accessibilityRole="header"
           accessibilityLabel={`${title}. ${sub}`}
         >
-          <Image source={require("@/assets/pfad/sign-plaque.png")} contentFit="fill" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
+          {/* Holzbrett im Stil der Level-Schilder (tools/pfad-schilder.ps1), hängt an zwei Seilen */}
+          {[0.2, 0.8].map((at) => (
+            <View key={at} style={[styles.rope, { left: plaqueW * at - 3, top: -(insets.top + 6), height: insets.top + 6 + plaqueW * 0.05 }]} />
+          ))}
+          <Image source={require("@/assets/pfad/welt-schild.png")} contentFit="fill" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
           <View style={styles.plaqueText}>
             <Outlined text={title} style={styles.plaqueTitle} width={2.5} />
             <Outlined text={sub} style={styles.plaqueSub} width={1.5} />
@@ -184,7 +188,8 @@ const styles = StyleSheet.create({
   sky: { backgroundColor: "#3C9AE0" },
   outline: { position: "absolute", left: 0, right: 0, color: "#3A2210", textShadowColor: "transparent", textAlign: "center" },
   plaqueWrap: { position: "absolute", top: 0, left: 0, right: 0, alignItems: "center" },
-  plaqueText: { position: "absolute", left: "7%", right: "7%", top: "30%", height: "60%", alignItems: "center", justifyContent: "center" },
+  plaqueText: { position: "absolute", left: "7%", right: "7%", top: "8%", height: "84%", alignItems: "center", justifyContent: "center" },
+  rope: { position: "absolute", width: 6, borderRadius: 3, backgroundColor: "#C9A36B", borderLeftWidth: 1.5, borderRightWidth: 1.5, borderColor: "#7A5530" },
   plaqueTitle: { color: "#FFF3D6", fontSize: 19, lineHeight: 24, fontWeight: "900", textAlign: "center" },
   plaqueSub: { color: "#FFD98A", fontSize: 13, lineHeight: 17, fontWeight: "800", textAlign: "center" },
 });

@@ -1,7 +1,8 @@
 // Datei: app/einstellung.tsx — Einstellungen im neuen Entwurfs-Look
 //
 // Wie die Figma-Frames „60 Einstellungen“ und „61 Online-Daten löschen?“:
-// unscharfes Dorf, Creme-Karten, große Schalter; Rückfragen als eigenes Fenster.
+// unscharfes Dorf, große Schalter; Rückfragen als eigenes Fenster. Holz-Look wie Regal und Pfad (Nutzer, 13.12.):
+// Holzschild mit Titel, blauer Zurück-Knopf, Pergament-Karten mit Holzrand.
 // Sprachen werden in ihrer eigenen Schrift gezeigt.
 
 import { Feather } from "@expo/vector-icons";
@@ -25,11 +26,13 @@ import { getBoolean, removeItems, resetProgress, resetSeenTips, setBoolean, Stor
 
 const BACKGROUND = require("../assets/book/hintergrund.png");
 
-const NAVY = "#3E4D72";
 const NAVY_DARK = "#232E4B";
 const INK = "#33303F";
-const CREAM = "#FFF8E6";
-const SAND = "#F2E2B8";
+const SAND = "#E9CFA2";
+/** Pergament und Holzrand (wie im Regal und im Online-Bereich). */
+const PARCHMENT = "#FBE7C6";
+const WOOD = "#A0683A";
+const WOOD_INK = "#5A3517";
 const GREEN = "#56C23F";
 const RED = "#E5453A";
 const YELLOW = "#FFC83A";
@@ -107,11 +110,15 @@ export default function EinstellungenScreen() {
       <Image source={BACKGROUND} contentFit="cover" blurRadius={8} style={StyleSheet.absoluteFill} />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.content, { paddingTop: insets.top + 10, paddingBottom: insets.bottom + 24 }]}>
         <View style={styles.header}>
-          <Pressable accessibilityRole="button" accessibilityLabel={t("common.back")} onPress={tap(goBack)} style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
-            <Feather name="chevron-left" size={32} color={NAVY} />
+          <View style={styles.plaque}>
+            <Image source={require("../assets/regal/schild.png")} contentFit="contain" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
+            <View style={styles.plaqueText}>
+              <Outlined text={t("settings.title").toUpperCase()} />
+            </View>
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel={t("common.back")} hitSlop={8} onPress={tap(goBack)} style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
+            <Image source={require("../assets/regal/zurueck.png")} contentFit="contain" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
           </Pressable>
-          <Outlined text={t("settings.title")} />
-          <View style={styles.backSpace} />
         </View>
 
         <Card>
@@ -239,9 +246,9 @@ function Outlined({ text }: { text: string }) {
   );
   return (
     <View style={styles.titleBox} accessible accessibilityRole="header" accessibilityLabel={text}>
-      {line(NAVY_DARK, 0, 7)}
-      {OUTLINE.map(([x, y], i) => line(NAVY_DARK, x, y, i))}
-      {line("#FFFFFF", 0, 0)}
+      {line(WOOD_INK, 0, 4)}
+      {OUTLINE.map(([x, y], i) => line(WOOD_INK, x, y, i))}
+      {line("#FFF1D6", 0, 0)}
     </View>
   );
 }
@@ -336,35 +343,29 @@ function LinkRow({ icon, title, danger, divider, onPress }: { icon: string; titl
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#4F8FCB" },
   content: { width: "100%", maxWidth: 430, alignSelf: "center", paddingHorizontal: 20, gap: 12 },
-  header: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 4, marginHorizontal: -4 },
-  back: {
-    width: 54,
-    height: 58,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: CREAM,
-    borderBottomWidth: 6,
-    borderColor: "#CFBB8C",
-  },
-  backSpace: { width: 54 },
-  titleBox: { flex: 1, height: 52, justifyContent: "center" },
-  titleLayer: { position: "absolute", left: 6, right: 6 },
-  title: { fontFamily: "Fredoka_700Bold", fontSize: 30, lineHeight: 40, textAlign: "center" },
+  header: { alignItems: "center", justifyContent: "center", minHeight: 94, marginBottom: 4 },
+  // Schild aus dem Regal (334 × 120), Schrift genau auf dem Brett
+  plaque: { width: 262, height: 94 },
+  plaqueText: { position: "absolute", left: "16%", right: "17%", top: "14%", height: "52%", justifyContent: "center" },
+  back: { position: "absolute", left: -8, top: 10, width: 60, height: 62 },
+  titleBox: { height: 40, justifyContent: "center" },
+  titleLayer: { position: "absolute", left: 0, right: 0 },
+  title: { fontFamily: "Fredoka_700Bold", fontSize: 22, lineHeight: 30, textAlign: "center" },
   card: {
     paddingHorizontal: 16,
     paddingVertical: 8,
-    borderRadius: 28,
-    backgroundColor: CREAM,
-    borderBottomWidth: 9,
-    borderColor: "#CFBB8C",
+    borderRadius: 16,
+    backgroundColor: PARCHMENT,
+    borderWidth: 4,
+    borderBottomWidth: 6,
+    borderColor: WOOD,
   },
   row: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 56 },
   linkRow: { minHeight: 52 },
   linkBody: { flex: 1, alignSelf: "stretch", flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 8 },
   divider: { borderTopWidth: 2, borderTopColor: SAND },
   icon: { width: 30, fontSize: 22, textAlign: "center", color: NAVY_DARK },
-  label: { flex: 1, fontFamily: "Fredoka_700Bold", fontSize: 18, color: INK },
+  label: { flex: 1, fontFamily: "Fredoka_700Bold", fontSize: 18, color: WOOD_INK },
   dangerText: { color: RED },
   track: { width: 54, height: 32, padding: 3, borderRadius: 16, backgroundColor: "#D3D6DF" },
   trackOn: { backgroundColor: GREEN },
@@ -384,10 +385,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 12,
     padding: 24,
-    borderRadius: 28,
-    backgroundColor: CREAM,
-    borderBottomWidth: 9,
-    borderColor: "#CFBB8C",
+    borderRadius: 20,
+    backgroundColor: PARCHMENT,
+    borderWidth: 4,
+    borderBottomWidth: 7,
+    borderColor: WOOD,
   },
   circle: {
     width: 100,

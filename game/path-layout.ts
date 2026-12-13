@@ -5,25 +5,24 @@
 // gleich breit. Zerteilt in assets/pfad/karte-N.jpg (1008 breit).
 // Nach außen gelten Karten-Einheiten: Breite PATH_WIDTH = Bildschirmbreite.
 //
-// Auf den Bildern liegen 115 Steine, jeder ist ein Level (Welt 1: 21, 2: 17, 3: 23, 4: 23, 5: 20, 6: 11),
-// dazu der Boss auf der Plattform am Schloss.
+// Statt Steinen stehen Holzschilder am Weg (Nutzer, 13.12.; Steine aus den Bildern genommen mit
+// tools/pfad-schilder.ps1): ROUTE ist der Verlauf des Wegs (die früheren Steine), darauf stehen die 115 Level in
+// exakt gleichem Abstand (entlang des Wegs gemessen), dazu der Boss auf der Plattform am Schloss.
+
+import { WORLD_STATIONS } from "@/game/campaign";
 
 export const PATH_WIDTH = 1000;
 /** Höhe je Bildteil von oben nach unten, in Karten-Einheiten. */
 export const TILE_HEIGHTS: readonly number[] = [1333, 1333, 1333, 1333, 1333, 1333, 1333, 1333];
 export const PATH_HEIGHT = 10664;
-/** Oberkante der Welt N (Index = Weltnummer) in Karten-Einheiten. */
-export const WORLD_TOPS: readonly number[] = [0, 8982, 7165, 5003, 3022, 1350, 0];
-
-/** Stein auf der Karte: Mitte und Breite in Karten-Einheiten. */
+/** Standort eines Levels: Fußpunkt des Schilds (Mitte der Grasinsel) und Breite des Schilds, in Karten-Einheiten. */
 export type Stone = { x: number; y: number; w: number };
 
-/** Breite der Tippfläche (die Steine im Bild sind etwa 90 Bildpunkte breit). */
-const STONE_W = 86;
+/** Breite eines Schilds (Bild assets/pfad/schild.png, 360 × 474). */
+export const SIGN_W = 128;
 
-/** Ein Stein je Level, Level 1 (ganz unten) bis Level 116 (Plattform am Schloss): x, y in Karten-Einheiten. */
-export const STONES: readonly Stone[] = (
-  [
+/** Verlauf des Wegs von unten (Level 1) nach oben, dazu als letzter Punkt die Plattform am Schloss (Boss). */
+const ROUTE: readonly (readonly [number, number])[] = [
   [530, 10549], [630, 10445], [519, 10377], [405, 10315], [493, 10234], [619, 10178],
   [724, 10122], [710, 10046], [597, 9993], [457, 9905], [301, 9835], [257, 9720],
   [401, 9610], [578, 9548], [726, 9475], [750, 9383], [637, 9306], [479, 9252],
@@ -44,5 +43,40 @@ export const STONES: readonly Stone[] = (
   [660, 1506], [716, 1391], [644, 1308], [436, 1275], [270, 1225], [236, 1116],
   [367, 1034], [520, 984], [654, 933], [698, 839], [569, 770], [414, 728],
   [360, 644], [508, 553],
-  ] as const
-).map(([x, y]) => ({ x, y, w: STONE_W }));
+];
+
+/** n Punkte in gleichem Abstand entlang des Linienzugs (erster und letzter Punkt bleiben). */
+function evenly(line: readonly (readonly [number, number])[], n: number): [number, number][] {
+  const seg = line.slice(1).map((p, i) => Math.hypot(p[0] - line[i][0], p[1] - line[i][1]));
+  const total = seg.reduce((a, b) => a + b, 0);
+  const out: [number, number][] = [];
+  let i = 0;
+  let before = 0;
+  for (let k = 0; k < n; k++) {
+    const at = (total * k) / (n - 1);
+    while (i < seg.length - 1 && before + seg[i] < at) before += seg[i++];
+    const t = seg[i] > 0 ? Math.min(1, (at - before) / seg[i]) : 0;
+    out.push([line[i][0] + (line[i + 1][0] - line[i][0]) * t, line[i][1] + (line[i + 1][1] - line[i][1]) * t]);
+  }
+  return out;
+}
+
+const LEVELS = ROUTE.length - 1;
+
+/** Ein Schild je Level, Level 1 (ganz unten) bis Level 116 (Plattform am Schloss): x, y in Karten-Einheiten. */
+export const STONES: readonly Stone[] = [...evenly(ROUTE.slice(0, LEVELS), LEVELS), ROUTE[LEVELS]].map(([x, y]) => ({
+  x: Math.round(x),
+  y: Math.round(y),
+  w: SIGN_W,
+}));
+
+/** Oberkante der Welt N (Index = Weltnummer): mitten zwischen ihrem letzten und dem ersten Level der nächsten Welt. */
+export const WORLD_TOPS: readonly number[] = (() => {
+  const tops = [0];
+  let at = 0;
+  WORLD_STATIONS.forEach((n, i) => {
+    at += n;
+    tops.push(i === WORLD_STATIONS.length - 1 ? 0 : Math.round((STONES[at - 1].y + STONES[at].y) / 2));
+  });
+  return tops;
+})();
