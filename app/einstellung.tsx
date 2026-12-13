@@ -41,7 +41,7 @@ const WOOD_INK = "#5A3517";
 const GREEN = "#56C23F";
 const RED = "#E5453A";
 
-const HIGHSCORE_KEYS = [StorageKeys.HIGHSCORE_RUNDEN, StorageKeys.HIGHSCORE_ZEIT, StorageKeys.HIGHSCORE_ENDLOS, StorageKeys.HIGHSCORE_ZIELWURF];
+const HIGHSCORE_KEYS = [StorageKeys.HIGHSCORE_RUNDEN, StorageKeys.HIGHSCORE_ZEIT, StorageKeys.HIGHSCORE_ENDLOS, StorageKeys.HIGHSCORE_ZIELWURF, StorageKeys.ARENA_BEST];
 
 /** Rückfrage (mit `confirm`) oder Meldung (ohne). */
 type Dialog = { icon: string; title: string; message?: string; confirm?: { label: string; run: () => Promise<Dialog | null> } };

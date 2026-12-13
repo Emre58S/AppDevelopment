@@ -24,6 +24,8 @@ export const StorageKeys = {
   HIGHSCORE_ZEIT: "muell_highscore_zeit",
   HIGHSCORE_ENDLOS: "muell_highscore_endlos",
   HIGHSCORE_ZIELWURF: "muell_highscore_zielwurf",
+  /** Längste Serie richtiger Würfe in der Trickwurf-Arena (Hauptseite). */
+  ARENA_BEST: "muell_arena_best",
   STREAK_COUNT: "muell_streak_count",
   STREAK_LAST_DATE: "muell_streak_last_date",
   STREAK_RESCUE: "muell_streak_rescue",

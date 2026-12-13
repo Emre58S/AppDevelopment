@@ -1,203 +1,118 @@
-// Datei: app/bereiche.tsx — neue Hülle: Pfad · Online · Regal mit unterer Leiste
+// Datei: app/bereiche.tsx — Hülle der vier Hauptseiten: Pfad · Trickwurf · Online · Regal
 //
-// Die drei Bereiche liegen nebeneinander (wischen oder unten antippen). Alles
-// andere (Runden, Freunde, Rangliste, Sammelbuch …) öffnet darüber und führt mit
-// „Zurück“ wieder hierher, in denselben Bereich. Das ist der Start der App.
+// Nach dem Entwurf des Nutzers (13.12.): oben auf allen vier Seiten dieselbe Holz-Kopfleiste (Level + XP links,
+// Sterne, Flamme, Zahnrad rechts), unten die feste Holz-Reiterleiste. Kein Zurück-Pfeil auf den Hauptseiten –
+// der gehört nur in Unteransichten (Einstellungen, Runden …), die darüber öffnen und mit „Zurück“ hierher führen.
+// Der Pfad ist der Einstieg beim App-Start; „Trickwurf“ ist die freie Wurf-Arena (components/start/trick-arena.tsx).
+// Gezeigt wird nur der gewählte Reiter (die 3D-Arena läuft so nicht im Hintergrund weiter); gewechselt wird
+// mit kurzem Überblenden.
 
-import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Animated, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { AREA_BAR_HEIGHT, AreaBar } from "@/components/nav/area-bar";
-import { AreaPager } from "@/components/nav/area-pager";
-import { IconButton } from "@/components/ui/icon-button";
-import { ShellHeader } from "@/components/nav/shell-header";
 import { type Shell, ShellContext } from "@/components/nav/shell-context";
-import { AREA_ORDER, type AreaKey } from "@/constants/areas";
-import { homeHint } from "@/game/home-hint";
-import { useAppSettings, useAppTheme, useI18n } from "@/providers/app-settings";
-import { type DayGhost, fetchDayGhost, fetchOpenChallenges } from "@/utils/leaderboard";
+import { MAIN_TABS, type MainTab, WOOD_TAB_BAR, WoodTabBar } from "@/components/nav/wood-tab-bar";
+import { WOOD_TOP_BAR, WoodTopBar } from "@/components/nav/wood-top-bar";
+import { TrickArena } from "@/components/start/trick-arena";
+import { type AreaKey } from "@/constants/areas";
+import { useAppSettings } from "@/providers/app-settings";
+import { fetchOpenChallenges, leaderboardReady } from "@/utils/leaderboard";
 import { playMusic, refreshMusicSetting } from "@/utils/music";
 import { refreshSfxSetting } from "@/utils/sfx";
-import {
-  flushThrowRecords,
-  getBoolean,
-  getCampaignStars,
-  getChests,
-  getFlame,
-  getLevelProgress,
-  getNumber,
-  getTodayDaily,
-  StorageKeys,
-  takeRescueNotice,
-  todayKey,
-} from "@/utils/storage";
-import type { FlameStatus } from "@/utils/streak";
+import { flushThrowRecords, getChests } from "@/utils/storage";
 
+import BookScreen from "./buch";
 import KampagneScreen from "./kampagne";
 import OnlineScreen from "./online";
-import SammlungScreen from "./sammlung";
+
+const asTab = (value: string | undefined): MainTab => (MAIN_TABS as readonly string[]).includes(value ?? "") ? (value as MainTab) : "pfad";
 
 export default function BereicheScreen() {
   const { start, tab } = useLocalSearchParams<{ start?: string; tab?: string }>();
-  const { colors } = useAppTheme();
   const { reduceMotion } = useAppSettings();
   const insets = useSafeAreaInsets();
-  const [index, setIndex] = useState(() => Math.max(0, AREA_ORDER.indexOf(start as AreaKey)));
-  const [wiggles, setWiggles] = useState<Record<AreaKey, number>>({ pfad: 0, online: 0, regal: 0 });
-  /** Jeder Wechsel (auch Antippen des schon gewählten Bereichs) lässt die Seite oben beginnen. */
+  const [active, setActive] = useState<MainTab>(() => asTab(start));
+  /** Jeder Wechsel (auch Antippen des schon gewählten Reiters) lässt die Seite oben beginnen. */
   const [tops, setTops] = useState<Record<AreaKey, number>>({ pfad: 0, online: 0, regal: 0 });
-
-  // Kopfzeile und Punkte: bei jedem Zurückkommen frisch (wie das alte Menü)
-  const [loaded, setLoaded] = useState(false);
-  const [totalXP, setTotalXP] = useState(0);
-  const [streak, setStreak] = useState(0);
-  const [flame, setFlame] = useState<FlameStatus>("none");
-  const [seenTutorial, setSeenTutorial] = useState(true);
-  const [dailyDone, setDailyDone] = useState(true);
+  const [tabs, setTabs] = useState<Shell["tabs"]>(() => (start && tab ? { [start]: { tab, n: 1 } } : {}));
   const [chestWaiting, setChestWaiting] = useState(false);
-  const [starTotal, setStarTotal] = useState(0);
-  const [friend, setFriend] = useState<{ name: string } | null>(null);
-  const [dayBest, setDayBest] = useState<DayGhost | null>(null);
+  const [duels, setDuels] = useState(0);
+
   useFocusEffect(
     useCallback(() => {
       let active = true;
       refreshSfxSetting();
       // Ruhige Menü-Musik (blendet sanft von der Runde herüber)
       refreshMusicSetting().then(() => playMusic("menu"));
-      // Erst gesammelte Würfe der letzten Runde schreiben, dann lesen
-      flushThrowRecords()
-        .then(() =>
-          Promise.all([
-            getFlame(),
-            getNumber(StorageKeys.TOTAL_XP),
-            getTodayDaily(),
-            getBoolean(StorageKeys.HAS_SEEN_TUTORIAL, false),
-          ]),
-        )
-        // „Gerettet“ nur beim ersten Besuch danach zeigen, später wie normal
-        .then(async ([flameNow, xp, today, seen]) => {
-          const rescueNew = flameNow.status === "rescued" && (await takeRescueNotice());
-          return [flameNow, xp, today, seen, rescueNew] as const;
-        })
-        .then(([flameNow, xp, today, seen, rescueNew]) => {
-          if (!active) return;
-          setSeenTutorial(seen);
-          setDailyDone(today !== null);
-          setStreak(flameNow.count);
-          setFlame(flameNow.status === "rescued" && !rescueNew ? "ok" : flameNow.status);
-          setTotalXP(xp);
-        })
-        .catch((error) => console.warn("[Bereiche] Fortschritt konnte nicht geladen werden:", error))
-        .finally(() => active && setLoaded(true));
-      getCampaignStars()
-        .then((s) => active && setStarTotal(Object.values(s).reduce((a, b) => a + b, 0)))
-        .catch(() => undefined);
+      // Gesammelte Würfe der letzten Runde schreiben (Kopfleiste und Seiten lesen danach frisch)
+      flushThrowRecords().catch(() => undefined);
       getChests()
         .then((c) => active && setChestWaiting(c.earned - c.opened > 0))
         .catch(() => undefined);
-      // Offene Herausforderung eines Freundes (still, falls offline; höchstens 1 min alt)
-      fetchOpenChallenges(60_000)
-        .then((open) => active && setFriend(open[0] ? { name: open[0].name } : null))
-        .catch(() => undefined);
-      // Tagesbester im Ghost-Rennen (still, falls offline)
-      fetchDayGhost(todayKey())
-        .then((best) => active && setDayBest(best))
-        .catch(() => undefined);
+      // Offene Herausforderungen → roter Punkt am Reiter „Online“ (still, falls offline)
+      if (leaderboardReady)
+        fetchOpenChallenges(60_000)
+          .then((open) => active && setDuels(open.length))
+          .catch(() => undefined);
       return () => {
         active = false;
       };
     }, []),
   );
-  const { level, progress, xpRemaining } = getLevelProgress(totalXP);
-  const { t } = useI18n();
 
-  const select = useCallback((i: number) => {
-    setIndex(i);
-    const key = AREA_ORDER[i];
-    setWiggles((w) => ({ ...w, [key]: w[key] + 1 }));
-    setTops((n) => ({ ...n, [key]: n[key] + 1 }));
+  // Kurzes Überblenden beim Wechsel
+  const [fade] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    if (reduceMotion) return;
+    fade.setValue(0);
+    Animated.timing(fade, { toValue: 1, duration: 180, useNativeDriver: true }).start();
+  }, [active, fade, reduceMotion]);
+
+  const select = useCallback((key: MainTab) => {
+    setActive(key);
+    if (key !== "trick") setTops((n) => ({ ...n, [key]: n[key] + 1 }));
   }, []);
-  const [tabs, setTabs] = useState<Shell["tabs"]>(() => (start && tab ? { [start]: { tab, n: 1 } } : {}));
   const goArea = useCallback(
-    (key: AreaKey, tab?: string) => {
-      if (tab) setTabs((old) => ({ ...old, [key]: { tab, n: (old[key]?.n ?? 0) + 1 } }));
-      select(AREA_ORDER.indexOf(key));
+    (key: AreaKey, wish?: string) => {
+      if (wish) setTabs((old) => ({ ...old, [key]: { tab: wish, n: (old[key]?.n ?? 0) + 1 } }));
+      select(key);
     },
     [select],
   );
 
-  // Ein Hinweis mit Vorrang-Regel (game/home-hint.ts). „Wirf in eine Tonne“ gibt es hier nicht.
-  const h = homeHint({ totalXP, flame, dailyDone, dayBest, friend });
-  const toOnline = h.key === "home.hintFriend" || h.key === "home.hintDayBest" || h.key === "home.hintDayBestMe";
-  const hint =
-    !loaded || h.key === "home.throwHint"
-      ? null
-      : {
-          text: h.key === "home.hintDayBest" || h.key === "home.hintFriend" ? t(h.key, { name: h.name }) : t(h.key),
-          onPress: () => goArea(toOnline ? "online" : "pfad"),
-        };
-
-  // Auf dem Pfad nur die Karte, im Online-Bereich nur die Seite nach Entwurf (Nutzer, 13.12.: „ganze Seite
-  // ausfüllen“): keine Kopfleiste, keine untere Leiste. Zurück zum Startschirm geht über die Seite selbst.
-  const onPath = AREA_ORDER[index] === "pfad";
-  const fullPage = onPath || AREA_ORDER[index] === "online";
-  const shell = useMemo(
+  const shell = useMemo<Shell>(
     () => ({
       inShell: true,
-      bottomInset: fullPage ? insets.bottom : AREA_BAR_HEIGHT + insets.bottom,
+      bottomInset: WOOD_TAB_BAR + insets.bottom,
+      topBar: WOOD_TOP_BAR,
       goArea,
       tabs,
       topSignal: tops,
       chestWaiting,
       setChestWaiting,
     }),
-    [insets.bottom, goArea, tabs, tops, chestWaiting, fullPage],
+    [insets.bottom, goArea, tabs, tops, chestWaiting],
   );
 
   return (
     <ShellContext.Provider value={shell}>
-      <View style={[styles.root, { backgroundColor: colors.bg }]}>
-        {!fullPage && (
-        <ShellHeader
-          loaded={loaded}
-          level={level}
-          progress={progress}
-          xpRemaining={xpRemaining}
-          streak={streak}
-          flame={flame}
-          seenTutorial={seenTutorial}
-          stars={starTotal}
-          hint={hint}
-        />
-        )}
-        <AreaPager index={index} onIndexChange={select} reduceMotion={reduceMotion} swipeEnabled={AREA_ORDER[index] !== "regal"}>
-          {[
-            () => <KampagneScreen />,
-            () => <OnlineScreen />,
-            () => <SammlungScreen />,
-          ]}
-        </AreaPager>
-        {!fullPage && (
-        <AreaBar
-          active={AREA_ORDER[index]}
-          wiggles={wiggles}
-          dots={{ pfad: loaded && !dailyDone, online: friend !== null, regal: chestWaiting }}
-          onSelect={goArea}
-        />
-        )}
-        {onPath && (
-          <View style={[styles.floating, { bottom: insets.bottom + 12 }]}>
-            <IconButton icon="home" label={t("home.start")} onPress={() => router.dismissTo("/start")} />
-          </View>
-        )}
+      <View style={styles.root}>
+        <Animated.View style={[styles.page, { opacity: fade }]}>
+          {active === "pfad" && <KampagneScreen />}
+          {active === "trick" && <TrickArena />}
+          {active === "online" && <OnlineScreen />}
+          {active === "regal" && <BookScreen />}
+        </Animated.View>
+        <WoodTopBar />
+        <WoodTabBar active={active} dots={{ online: duels > 0, regal: chestWaiting }} onSelect={select} />
       </View>
     </ShellContext.Provider>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
-  floating: { position: "absolute", left: 12 },
+  root: { flex: 1, backgroundColor: "#6B4321" },
+  page: { flex: 1 },
 });

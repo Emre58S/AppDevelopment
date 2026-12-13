@@ -13,6 +13,8 @@ export type Shell = {
   inShell: boolean;
   /** Höhe der unteren Leiste (inkl. Sicherheitsabstand), die der Inhalt frei lässt. */
   bottomInset: number;
+  /** Höhe der Holz-Kopfleiste unter dem Sicherheitsabstand oben (0 außerhalb der Hülle). */
+  topBar: number;
   /** In einen anderen Bereich wechseln, optional gleich in einen seiner Reiter (z. B. Regal → „today“). */
   goArea: (key: AreaKey, tab?: string) => void;
   /** Zuletzt gewünschter Reiter je Bereich; `n` zählt hoch, damit derselbe Wunsch erneut wirkt. */
@@ -24,7 +26,7 @@ export type Shell = {
   setChestWaiting: (waiting: boolean) => void;
 };
 
-const OUTSIDE: Shell = { inShell: false, bottomInset: 0, goArea: () => undefined,
+const OUTSIDE: Shell = { inShell: false, bottomInset: 0, topBar: 0, goArea: () => undefined,
   tabs: {},
   topSignal: { pfad: 0, online: 0, regal: 0 },
   chestWaiting: false,

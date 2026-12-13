@@ -63,9 +63,11 @@ export function useBoardLayout(height: number | null) {
   const insets = useSafeAreaInsets();
   const shell = useShell();
   const bottom = (shell.inShell ? shell.bottomInset : insets.bottom) + 6;
-  const avail = (height ?? window.height) - insets.top - bottom;
+  // In der Hülle beginnt die Seite unter der Holz-Kopfleiste
+  const head = insets.top + shell.topBar;
+  const avail = (height ?? window.height) - head - bottom;
   const k = Math.min(window.width / 680, avail / (BOTTOM - TOP));
-  const origin = insets.top + 2 + Math.max(0, avail - (BOTTOM - TOP) * k) / 3;
+  const origin = head + 2 + Math.max(0, avail - (BOTTOM - TOP) * k) / 3;
   const at = ([x, y, w, h]: Box) => ({
     position: "absolute" as const,
     // nie über den Bildschirmrand (Zurück-Knopf, Sterne-Chip)
@@ -173,7 +175,8 @@ export function BoardHeader({
   height: number | null;
   title: string;
   backLabel: string;
-  onBack: () => void;
+  /** null = kein Zurück-Pfeil (Hauptseite in der Hülle). */
+  onBack: (() => void) | null;
   level: string;
   playerLabel: string;
   onPlayer: () => void;
@@ -182,11 +185,14 @@ export function BoardHeader({
   onStars: () => void;
 }) {
   const { k, at } = useBoardLayout(height);
+  const shell = useShell();
   return (
     <>
-      <Push box={[28, 45, 94, 97]} at={at} label={backLabel} onPress={onBack}>
-        <Image source={BOARD_ART.back} contentFit="contain" style={StyleSheet.absoluteFill as ImageStyle} accessibilityIgnoresInvertColors />
-      </Push>
+      {onBack && (
+        <Push box={[28, 45, 94, 97]} at={at} label={backLabel} onPress={onBack}>
+          <Image source={BOARD_ART.back} contentFit="contain" style={StyleSheet.absoluteFill as ImageStyle} accessibilityIgnoresInvertColors />
+        </Push>
+      )}
       <View pointerEvents="none" style={at([211, 44, 334, 120])}>
         <Image source={BOARD_ART.banner} contentFit="contain" style={StyleSheet.absoluteFill as ImageStyle} accessibilityIgnoresInvertColors />
         <View style={[StyleSheet.absoluteFill, { left: 50 * k, right: 50 * k, bottom: 26 * k }]}>
@@ -199,12 +205,15 @@ export function BoardHeader({
           <Label text={level} size={18} k={k} />
         </View>
       </Push>
-      <Push box={[648, 52, 82, 92]} at={at} label={`${starsLabel}: ${stars}`} onPress={onStars}>
-        <Art source={BOARD_ART.stars} />
-        <View style={[styles.abs, { left: 8 * k, right: 8 * k, top: 52 * k, height: 30 * k }]}>
-          <Label text={String(stars)} size={25} k={k} />
-        </View>
-      </Push>
+      {/* Sterne stehen in der Hülle schon in der Holz-Kopfleiste */}
+      {!shell.inShell && (
+        <Push box={[648, 52, 82, 92]} at={at} label={`${starsLabel}: ${stars}`} onPress={onStars}>
+          <Art source={BOARD_ART.stars} />
+          <View style={[styles.abs, { left: 8 * k, right: 8 * k, top: 52 * k, height: 30 * k }]}>
+            <Label text={String(stars)} size={25} k={k} />
+          </View>
+        </Push>
+      )}
     </>
   );
 }

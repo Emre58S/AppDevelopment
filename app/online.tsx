@@ -19,6 +19,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 
 import { AppText } from "@/components/ui/app-text";
 import { Avatar } from "@/components/areas/people";
+import { useShell } from "@/components/nav/shell-context";
 import { Button } from "@/components/ui/button";
 import { cardEdge } from "@/components/ui/chunky";
 import { ModeRow } from "@/components/areas/mode-cards";
@@ -37,6 +38,7 @@ import { PARCOURS } from "@/game/trick-levels";
 import { useAppTheme, useI18n } from "@/providers/app-settings";
 import { type Friend, fetchFriends, fetchOpenChallenges, fetchParcoursBoard, getPlayer, leaderboardReady, setPlayerName } from "@/utils/leaderboard";
 import { parseSprint } from "@/game/sprint";
+import { goHome } from "@/utils/nav";
 import {
   getCampaignStars,
   getGhostBest,
@@ -105,6 +107,7 @@ function Frame({
 
 export default function OnlineScreen() {
   const { t } = useI18n();
+  const shell = useShell();
   const { colors } = useAppTheme();
   const [tab, setTab] = useState<Tab>("duel");
   /** Gewählter Modus – öffnet das Blatt „Zufallsgegner · Freund herausfordern“. */
@@ -261,7 +264,7 @@ export default function OnlineScreen() {
     <BoardHeader
       height={areaH}
       title={headerTitle}
-      onBack={() => (tab === "duel" ? router.dismissTo("/start") : setTab("duel"))}
+      onBack={tab !== "duel" ? () => setTab("duel") : shell.inShell ? null : goHome}
       backLabel={tab === "duel" ? t("home.start") : t("common.back")}
       level={t("header.level.title", { n: getLevelProgress(xp).level })}
       playerLabel={`${t("header.level.title", { n: getLevelProgress(xp).level })}. ${t("online.nameEdit")}${playerName ? `: ${playerName}` : ""}`}

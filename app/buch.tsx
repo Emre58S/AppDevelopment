@@ -15,6 +15,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Animated, Easing, type ImageStyle, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useShell } from "@/components/nav/shell-context";
 import { tapHaptic } from "@/components/ui/press";
 import { BOOK_IMAGES } from "@/constants/book-images";
 import { type Category, type Item, ITEMS } from "@/constants/items";
@@ -23,6 +24,7 @@ import { MEDAL_ICON, medalFor } from "@/game/mastery";
 import { type TranslationKey } from "@/i18n";
 import { BOOK_FACTS } from "@/i18n/book-facts";
 import { useAppSettings, useI18n } from "@/providers/app-settings";
+import { goHome } from "@/utils/nav";
 import { sfx } from "@/utils/sfx";
 import { getItemStats, type ItemStats } from "@/utils/storage";
 
@@ -64,6 +66,10 @@ const FRAME_W = 660;
 
 const INK = "#4A2F1E";
 const TITLE = "Fredoka_700Bold";
+/** In der Hülle (Reiter „Regal“): sichtbarer Ausschnitt des Entwurfs zwischen Kopf- und Reiterleiste
+ *  (ab dem schwebenden Gegenstand bis unters Regal; Titel-Schild und Zurück-Knopf entfallen). */
+const SHELL_TOP = 180;
+const SHELL_BOTTOM = 1290;
 const BODY = "Fredoka_600SemiBold";
 
 /** Eigene Seite (Knopf „Regal“ auf dem Startschirm). */
@@ -104,8 +110,16 @@ function Shelf({ embedded = false }: { embedded?: boolean }) {
   const insets = useSafeAreaInsets();
   // So groß, dass der Holzrahmen (660 Bildpunkte) gerade in die Breite passt – der Garten links und rechts
   // darf abgeschnitten werden – und nie höher als der Schirm. In der Sammlung: Rand wie HubScreen (Spacing.md + 4).
+  const shell = useShell();
+  const framed = shell.inShell && !embedded;
+  const headTop = insets.top + shell.topBar;
   const avail = embedded ? window.width - 40 : window.width;
-  const k = embedded ? (avail - 4) / FRAME_W : Math.min(window.height / H, (Math.min(avail, 560) - 12) / FRAME_W);
+  const widthK = (Math.min(avail, 560) - 12) / FRAME_W;
+  const k = embedded
+    ? (avail - 4) / FRAME_W
+    : framed
+      ? Math.min(widthK, (window.height - shell.bottomInset - headTop) / (SHELL_BOTTOM - SHELL_TOP))
+      : Math.min(window.height / H, widthK);
   const left0 = (avail - W * k) / 2;
   const { t, lang, itemName, itemFact } = useI18n();
   const { reduceMotion } = useAppSettings();
@@ -165,7 +179,7 @@ function Shelf({ embedded = false }: { embedded?: boolean }) {
   // Kulisse unten bündig (eigene Seite) bzw. ab dem Schild (in der Sammlung)
   const cropTop = embedded ? 190 : 0;
   const sceneH = (H - cropTop - (embedded ? 50 : 0)) * k;
-  const top = embedded ? -cropTop * k : window.height - H * k;
+  const top = embedded ? -cropTop * k : framed ? window.height - shell.bottomInset - SHELL_BOTTOM * k : window.height - H * k;
   /** Lage im Entwurf → Style (relativ zur Kulisse). */
   const at = (x: number, y: number, w: number, h: number): ViewStyle => ({ position: "absolute", left: left0 + x * k, top: top + y * k, width: w * k, height: h * k });
 
@@ -294,7 +308,9 @@ function Shelf({ embedded = false }: { embedded?: boolean }) {
       {/* Himmel über der Kulisse (hohe Bildschirme) */}
       <LinearGradient colors={SKY} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
       {scene}
-      {/* Kopf: Zurück-Knopf und Titel-Schild genau in der Mitte */}
+      {/* Kopf: Zurück-Knopf und Titel-Schild genau in der Mitte (nicht in der Hülle: dort Holz-Kopfleiste) */}
+      {!framed && (
+      <>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t("common.back")}
@@ -303,7 +319,7 @@ function Shelf({ embedded = false }: { embedded?: boolean }) {
           sfx("tap");
           tapHaptic();
           if (router.canGoBack()) router.back();
-          else router.replace("/start");
+          else goHome();
         }}
         style={({ pressed }) => [{ position: "absolute", left: Math.max(12, left0 + 40 * k), top: insets.top + 6, width: 94 * k, height: 97 * k }, pressed && styles.down]}
       >
@@ -315,6 +331,8 @@ function Shelf({ embedded = false }: { embedded?: boolean }) {
           <Outlined text={t("nav.regal").toUpperCase()} size={50 * k} color="#FFF1D6" edge="#5A3517" k={k} />
         </View>
       </View>
+      </>
+      )}
     </View>
   );
 }

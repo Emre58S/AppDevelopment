@@ -69,10 +69,12 @@ export default function KampagneScreen() {
   const [shownWorld, setShownWorld] = useState<number | null>(null);
   const shell = useShell();
   const insets = useSafeAreaInsets();
+  /** Oberkante unter der Holz-Kopfleiste der Hülle (außerhalb: unter dem Sicherheitsabstand). */
+  const headTop = insets.top + shell.topBar;
   const { width, height } = useWindowDimensions();
   const plaqueW = Math.min(width * 0.84, 340);
   /** Himmel über der Karte, damit das Holzschild oben das Schloss nicht verdeckt. */
-  const sky = insets.top + 6 + plaqueW * (250 / 760);
+  const sky = headTop + 6 + plaqueW * (250 / 760);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   // Bereich wieder gewählt (Leiste/Wischen): zur aktuellen Station – nicht beim ersten Aufbau
   const lastTop = useRef(shell.topSignal.pfad);
@@ -204,6 +206,7 @@ export default function KampagneScreen() {
         scrollEventThrottle={64}
         bounces={false}
         overScrollMode="never"
+        contentContainerStyle={{ paddingBottom: shell.bottomInset }}
       >
         <View style={[styles.sky, { height: sky }, cut > 0 && { backgroundColor: CLOUD_FILL }]} />
         {stars && current && reveal && (
@@ -216,7 +219,7 @@ export default function KampagneScreen() {
           />
         )}
       </ScrollView>
-      <View pointerEvents="none" style={[styles.plaqueWrap, { top: insets.top + 6 }]}>
+      <View pointerEvents="none" style={[styles.plaqueWrap, { top: headTop + 6 }]}>
         <Animated.View
           style={{
             width: plaqueW,
@@ -234,7 +237,7 @@ export default function KampagneScreen() {
         >
           {/* Holzbrett im Stil der Level-Schilder (tools/pfad-schilder.ps1), hängt an zwei Seilen */}
           {[0.2, 0.8].map((at) => (
-            <View key={at} style={[styles.rope, { left: plaqueW * at - 3, top: -(insets.top + 6), height: insets.top + 6 + plaqueW * 0.05 }]} />
+            <View key={at} style={[styles.rope, { left: plaqueW * at - 3, top: -(headTop + 6), height: headTop + 6 + plaqueW * 0.05 }]} />
           ))}
           <Image source={require("@/assets/pfad/welt-schild.png")} contentFit="fill" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
           <View style={styles.plaqueText}>
