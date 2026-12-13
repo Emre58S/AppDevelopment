@@ -1,11 +1,12 @@
 # Datei: tools/pfad-schilder.ps1 — Pfad mit Holzschildern statt Steinen (Nutzer, 13.12.)
 #
-# Aufruf: powershell -ExecutionPolicy Bypass -File tools/pfad-schilder.ps1 <schild.jpg> <karten-ordner> <ausgabe-ordner> <steine.txt>
+# Aufruf: powershell -ExecutionPolicy Bypass -File tools/pfad-schilder.ps1 <schild.jpg> <karten-ordner> <ausgabe-ordner> <steine.txt> [<hi/53.png>]
+#   hi/53.png    Welt 5 vierfach vergrößert (wie für tools/karte.ps1) – ersetzt den Block am Schild „Welt 5“
 #   schild.jpg   Entwurf des Holzschilds (heller Hintergrund)  → schild.png (freigestellt, 360 breit)
 #   karten-ordner  karte-1.jpg … karte-8.jpg (1008 breit, mit Steinen)  → dieselben Namen ohne Steine
 #   steine.txt   je Zeile „x y“ der Steine in Karten-Einheiten (1000 breit), z. B. aus der bisherigen game/path-layout.ts
 # Steine werden aus dem umgebenden Sand aufgefüllt (Laplace) und bekommen die Sand-Struktur einer Spender-Stelle daneben.
-param([string]$Sign, [string]$Maps, [string]$Out, [string]$StoneList)
+param([string]$Sign, [string]$Maps, [string]$Out, [string]$StoneList, [string]$World5Hi)
 Add-Type -AssemblyName System.Drawing
 $regal = Get-Content -Raw (Join-Path $PSScriptRoot "regal-bilder.ps1")
 $code = [regex]::Match($regal, '(?s)-TypeDefinition @"\r?\n(.*?)\r?\n"@').Groups[1].Value
@@ -89,7 +90,7 @@ public static class Pfad {
             }
           // Grünes (Bäume, Büsche, Gras vor oder neben dem Stein) bleibt stehen
           int gp = img[(y + y0) * w + x + x0];
-          m[y * rw + x] = near && !(G(gp) > R(gp) + 10 && G(gp) > B(gp) + 20);
+          m[y * rw + x] = near && !(G(gp) > R(gp) + 10 && G(gp) > B(gp) + 20) && !Wood(x + x0, y + y0, gp);
         }
       if (pass == 0) {
         for (int y = 0; y < rh; y++) for (int x = 0; x < rw; x++) if (m[y * rw + x]) forbid[(y + y0) * w + x + x0] = true;
@@ -121,6 +122,91 @@ public static class Pfad {
 
   /// Sperre für Quellen beim Füllen: alle Stein-Flächen (im ersten Durchgang gesetzt).
   static bool[] forbid;
+  /// Holz in diesen Rechtecken (x0, y0, x1, y1 in Bildpunkten) bleibt beim Füllen stehen – Holzschilder der Karte,
+  /// die halb auf einem Stein standen (Nutzer, 13.12.: Schild neben Level 44 war halb ausgeschnitten).
+  public static int[] Keep = new int[0];
+  static bool Wood(int x, int y, int p) {
+    for (int k = 0; k + 3 < Keep.Length; k += 4)
+      if (x >= Keep[k] && y >= Keep[k + 1] && x < Keep[k + 2] && y < Keep[k + 3])
+        return R(p) < 232 && R(p) > G(p) + 18 && G(p) > B(p) + 5;
+    return false;
+  }
+  /// Kopierten Block aus tools/karte.ps1 ersetzen (Nutzer, 13.12.: Wasserfall versetzt, Baum halb – dort lag das gemalte
+  /// Schild „Welt 5“, überdeckt mit einem Stück von weiter oben): Ausschnitt rect (x0, y0, x1, y1 in Kartenpunkten) aus
+  /// dem vierfach vergrößerten Welt-Bild neu einsetzen – Karte(x, y) = Quelle((x - ox) / s, (y - oy) / s) – mit weichem
+  /// Rand; nur das gemalte Schild darin (Holz, weiße Schrift, in sign) wird durch ein Waldstück desselben Bildes ersetzt,
+  /// um (ddx, ddy) Quellpunkte versetzt, mit weichem Rand (Auffüllen aus der Umgebung setzte Weg und Steine wild zusammen).
+  public static void Restore(int[] img, int w, int h, int[] src, int sw, int sh, double s, double ox, double oy, int[] rect, int[] sign, double ddx, double ddy) {
+    int x0 = rect[0], y0 = rect[1], rw = rect[2] - x0, rh = rect[3] - y0;
+    var m = new bool[rw * rh];
+    for (int y = 0; y < rh; y++)
+      for (int x = 0; x < rw; x++) {
+        int X = x + x0, Y = y + y0; if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
+        double fx = (X - ox) / s, fy = (Y - oy) / s;
+        int ix = (int)Math.Floor(fx), iy = (int)Math.Floor(fy); if (ix < 0 || iy < 0 || ix + 1 >= sw || iy + 1 >= sh) continue;
+        double tx = fx - ix, ty = fy - iy; double[] v = new double[3];
+        for (int k = 0; k < 3; k++) {
+          int sh2 = 16 - 8 * k;
+          double p00 = (src[iy * sw + ix] >> sh2) & 255, p10 = (src[iy * sw + ix + 1] >> sh2) & 255;
+          double p01 = (src[(iy + 1) * sw + ix] >> sh2) & 255, p11 = (src[(iy + 1) * sw + ix + 1] >> sh2) & 255;
+          v[k] = (p00 * (1 - tx) + p10 * tx) * (1 - ty) + (p01 * (1 - tx) + p11 * tx) * ty;
+        }
+        // weicher Rand zum Rest der Karte (am Bildrand links nicht nötig)
+        double d = Math.Min(Math.Min(X == 0 ? 99 : x, rw - 1 - x), Math.Min(y, rh - 1 - y));
+        double a = d >= 16 ? 1 : d / 16.0; a = a * a * (3 - 2 * a);
+        int p = img[Y * w + X];
+        int r = (int)(v[0] * a + R(p) * (1 - a)), g = (int)(v[1] * a + G(p) * (1 - a)), bb = (int)(v[2] * a + B(p) * (1 - a));
+        img[Y * w + X] = (255 << 24) | (r << 16) | (g << 8) | bb;
+        // gemaltes Schild: Holz (warmes Braun) oder weiße Schrift, nur im Schild-Rechteck
+        if (X >= sign[0] && Y >= sign[1] && X < sign[2] && Y < sign[3]) {
+          bool wood = v[0] > 70 && v[0] < 215 && v[0] > v[1] + 12 && v[1] > v[2] + 8;
+          bool text = Math.Min(v[0], Math.Min(v[1], v[2])) > 175 && v[0] >= v[2] - 4;
+          m[y * rw + x] = wood || text;
+        }
+      }
+    // Schild erweitern (Buchstaben-Ränder, Maserung), dann weich ausblenden
+    var mm = new bool[rw * rh];
+    for (int y = 0; y < rh; y++)
+      for (int x = 0; x < rw; x++) {
+        bool near = false;
+        for (int dy = -5; dy <= 5 && !near; dy++) for (int dx = -5; dx <= 5; dx++) {
+          int xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < rw && yy < rh && dx * dx + dy * dy <= 25 && m[yy * rw + xx]) { near = true; break; }
+        }
+        mm[y * rw + x] = near;
+      }
+    // Schild-Pixel, deren Umgebung (außerhalb des Schilds, 14 Punkte entfernt) überwiegend Weg-Sand ist, bekommen Sand
+    var sandy = new bool[rw * rh];
+    for (int y = 0; y < rh; y++)
+      for (int x = 0; x < rw; x++) {
+        if (!mm[y * rw + x]) continue;
+        int ns = 0, no = 0;
+        for (int k = 0; k < 16; k++) {
+          int xx = x + (int)Math.Round(14 * Math.Cos(k * Math.PI / 8)), yy = y + (int)Math.Round(14 * Math.Sin(k * Math.PI / 8));
+          if (xx < 0 || yy < 0 || xx >= rw || yy >= rh || mm[yy * rw + xx]) continue;
+          int X0 = xx + x0, Y0 = yy + y0; if (X0 < 0 || X0 >= w) continue;
+          int p = img[Y0 * w + X0];
+          if (R(p) > 150 && R(p) >= G(p) && G(p) > B(p) + 20) ns++; else no++;
+        }
+        sandy[y * rw + x] = ns > no;
+      }
+    for (int y = 0; y < rh; y++)
+      for (int x = 0; x < rw; x++) {
+        if (sandy[y * rw + x]) continue;
+        int n = 0, c = 0;
+        for (int dy = -4; dy <= 4; dy++) for (int dx = -4; dx <= 4; dx++) {
+          int xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= rw || yy >= rh) continue; n++; if (mm[yy * rw + xx]) c++;
+        }
+        double a = n > 0 ? (double)c / n : 0; if (a <= 0) continue;
+        int X = x + x0, Y = y + y0; if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
+        int sx = (int)Math.Round((X - ox) / s + ddx * 4), sy = (int)Math.Round((Y - oy) / s + ddy * 4);
+        if (sx < 0 || sy < 0 || sx >= sw || sy >= sh) continue;
+        int q = src[sy * sw + sx], p = img[Y * w + X];
+        int r = (int)(R(q) * a + R(p) * (1 - a)), g = (int)(G(q) * a + G(p) * (1 - a)), bb = (int)(B(q) * a + B(p) * (1 - a));
+        img[Y * w + X] = (255 << 24) | (r << 16) | (g << 8) | bb;
+      }
+    if (forbid == null) forbid = new bool[w * h];
+    Inpaint.Fill(img, w, h, sandy, x0, y0, rw, rh, forbid, 5);
+  }
   static void Prepare(int w, int h) { forbid = new bool[w * h]; }
 }
 /// Lücke füllen, indem die Umgebung in Stücken (7 × 7) hineingetragen wird (PatchMatch + Abstimmung, grob → fein,
@@ -398,7 +484,16 @@ $img = [Regal]::Read($all)
 $f = $TW / 1000.0
 $cs = New-Object System.Collections.Generic.List[double]
 foreach ($l in Get-Content $StoneList) { $q = $l.Trim() -split "\s+"; if ($q.Length -ge 2) { $cs.Add([double]$q[0] * $f); $cs.Add([double]$q[1] * $f) } }
+# Welt 5 links am Wasserfall (Level 51/52): Block aus tools/karte.ps1 durch das Original ersetzen, Schild „Welt 5“ füllen
+if ($World5Hi) {
+  $hb = [System.Drawing.Bitmap]::FromFile((Resolve-Path $World5Hi).Path)
+  [Pfad]::Restore($img, $TW, $TH, [Regal]::Read($hb), $hb.Width, $hb.Height, 0.379, -59, 1139, [int[]]@(0, 1440, 236, 1835), [int[]]@(0, 1540, 205, 1820), 60, 238)
+  $hb.Dispose()
+}
+# Holzschild der Karte neben Level 44 (stand halb auf einem Stein)
+[Pfad]::Keep = [int[]]@(350, 2925, 445, 3025)
 [Pfad]::Ellipses($img, $TW, $TH, $cs.ToArray(), 92, 50, 1500, 5)
+
 $clean = [Regal]::Write($img, $TW, $TH)
 $yy = 0; $i = 1
 foreach ($t in $tiles) {
