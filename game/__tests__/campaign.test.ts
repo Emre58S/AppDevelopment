@@ -138,7 +138,7 @@ describe("Freischalten", () => {
     expect(isUnlocked({}, "1-1")).toBe(true);
     expect(isUnlocked({}, "1-2")).toBe(false);
     expect(isUnlocked({ "1-1": 1 }, "1-2")).toBe(true);
-    expect(isUnlocked({ "1-21": 1 }, "2-1")).toBe(true);
+    expect(isUnlocked({ "1-11": 1 }, "2-1")).toBe(true);
     // schon gespielt bleibt frei, auch wenn davor eine Station dazukam
     expect(isUnlocked({ "1-6": 1, "2-1": 2 }, "2-1")).toBe(true);
     expect(isUnlocked({ "1-6": 1 }, "2-1")).toBe(false);

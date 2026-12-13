@@ -55,9 +55,9 @@ export const BOSS_THROWS = 20;
 /** Boss mit höchstens so vielen Fehlern = 2 Sterne (fehlerfrei = 3). */
 const BOSS_FEW_MISTAKES = 3;
 
-/** Level je Welt = Steine auf ihrem Bild der Gipfel-Karte (jeder Stein ein Level, Nutzer 13.12.);
- *  Welt 6: elf Steine plus der Boss auf der Burg. Muss zu game/path-layout.ts passen (Test). */
-export const WORLD_STATIONS = [21, 17, 23, 23, 20, 12];
+/** Level je Welt (Schilder am Weg der Gipfel-Karte; halbiert für größere Abstände, Nutzer 13.12.);
+ *  Welt 6: fünf Level plus der Boss auf der Burg. Muss zu game/path-layout.ts passen (Test). */
+export const WORLD_STATIONS = [11, 9, 12, 12, 10, 6];
 
 type Step = { upTo: Difficulty; goal: number; total?: number; kind?: StationKind };
 
@@ -68,8 +68,8 @@ function worldSteps(n: number): Step[] {
   const steps = Array.from({ length: n - 1 }, (_, i): Step => {
     const p = last > 0 ? i / last : 1;
     const upTo: Difficulty = p < 0.2 ? "leicht" : p < 0.5 ? "mittel" : "schwer";
-    if (i % 6 === 2) return { upTo: upTo === "leicht" ? "mittel" : upTo, goal: p < 0.5 ? 4 : 5, kind: "survival" };
-    if (i % 6 === 4) return { upTo: "schwer", goal: 5, total: 8, kind: "time" };
+    if (i < last && i % 6 === 2) return { upTo: upTo === "leicht" ? "mittel" : upTo, goal: p < 0.5 ? 4 : 5, kind: "survival" };
+    if (i < last && i % 6 === 4) return { upTo: "schwer", goal: 5, total: 8, kind: "time" };
     return { upTo, goal: 6 + Math.round(2 * p) };
   });
   return [...steps, { upTo: "schwer", goal: BOSS_STREAK, total: BOSS_THROWS, kind: "boss" }];

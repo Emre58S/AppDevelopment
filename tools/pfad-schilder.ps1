@@ -4,7 +4,7 @@
 #   schild.jpg   Entwurf des Holzschilds (heller Hintergrund)  → schild.png (freigestellt, 360 breit)
 #   karten-ordner  karte-1.jpg … karte-8.jpg (1008 breit, mit Steinen)  → dieselben Namen ohne Steine
 #   steine.txt   je Zeile „x y“ der Steine in Karten-Einheiten (1000 breit), z. B. aus der bisherigen game/path-layout.ts
-# Steine werden als Ellipse aus dem umgebenden Sand aufgefüllt (Laplace, mit feiner Körnung).
+# Steine werden aus dem umgebenden Sand aufgefüllt (Laplace) und bekommen die Sand-Struktur einer Spender-Stelle daneben.
 param([string]$Sign, [string]$Maps, [string]$Out, [string]$StoneList)
 Add-Type -AssemblyName System.Drawing
 $regal = Get-Content -Raw (Join-Path $PSScriptRoot "regal-bilder.ps1")
@@ -50,6 +50,10 @@ public static class Pfad {
   /// Grund-Ellipse (0,7 · rx, ry), höchstens die Ellipse rx, ry; um 5 Punkte erweitert. Gefüllt aus dem Rand, mit Körnung.
   public static void Ellipses(int[] img, int w, int h, double[] c, double rx, double ry, int iters, double grain) {
     var rnd = new Random(11);
+    var orig = (int[])img.Clone();
+    Prepare(orig, w, h, c, rx, ry);
+    // zwei Durchgänge: erst alle Flächen als Sperre für Spender merken, dann füllen
+    for (int pass = 0; pass < 2; pass++)
     for (int e = 0; e < c.Length; e += 2) {
       int x0 = (int)(c[e] - rx) - 8, x1 = (int)(c[e] + rx) + 9, y0 = (int)(c[e + 1] - ry) - 8, y1 = (int)(c[e + 1] + ry) + 9;
       x0 = Math.Max(1, x0); y0 = Math.Max(1, y0); x1 = Math.Min(w - 1, x1); y1 = Math.Min(h - 1, y1);
@@ -87,6 +91,10 @@ public static class Pfad {
             }
           m[y * rw + x] = near;
         }
+      if (pass == 0) {
+        for (int y = 0; y < rh; y++) for (int x = 0; x < rw; x++) if (m[y * rw + x]) forbid[(y + y0) * w + x + x0] = true;
+        continue;
+      }
       double sr = 0, sg = 0, sb = 0; int n = 0;
       for (int y = 1; y < rh - 1; y++)
         for (int x = 1; x < rw - 1; x++)
@@ -99,14 +107,96 @@ public static class Pfad {
             int i = y * rw + x; if (!m[i]) continue;
             for (int k = 0; k < 3; k++) { var a = ch[k]; a[i] += 1.9 * ((a[i - 1] + a[i + 1] + a[i - rw] + a[i + rw]) / 4 - a[i]); }
           }
+      // Sand-Struktur (Nutzer, 13.12.: Flecken wirkten verschwommen): Feinheiten aus einer Spender-Stelle daneben
+      // übernehmen (Spender minus sein Weichbild), die Laplace-Farbe bleibt die Grundfarbe.
+      var det = Donor(orig, w, h, c, e, x0, y0, rw, rh, m, ch, rx, ry);
       for (int y = 0; y < rh; y++)
         for (int x = 0; x < rw; x++) {
           int i = y * rw + x; if (!m[i]) continue;
-          double g = (rnd.NextDouble() - 0.5) * 2 * grain;
+          if (det != null) for (int k = 0; k < 3; k++) ch[k][i] += det[k][i];
+          double g = det != null ? 0 : (rnd.NextDouble() - 0.5) * 2 * grain;
           int r = Math.Max(0, Math.Min(255, (int)(ch[0][i] + g))), gg = Math.Max(0, Math.Min(255, (int)(ch[1][i] + g))), b = Math.Max(0, Math.Min(255, (int)(ch[2][i] + g)));
           img[(y + y0) * w + x + x0] = (255 << 24) | (r << 16) | (gg << 8) | b;
         }
     }
+  }
+
+  /// Spender: eine Verschiebung je Stein, unter der die ganze Fläche auf Weg-Sand liegt (Farbe des Weichbilds nah an
+  /// der Füllfarbe, keine frühere Steinstelle) – so gibt es weder Nähte noch Felsen, Gras oder Zäune im Spender.
+  /// Liefert die Feinheiten (Spender minus sein Weichbild) je Kanal, oder null (dann bleibt die glatte Füllung).
+  static short[][] detail; static byte[][] soft; static bool[] forbid;
+  public static string Found = "";
+  const int RB = 6, STEP = 12, REACH = 520;
+  static void Prepare(int[] orig, int w, int h, double[] c, double rx, double ry) {
+    detail = new short[3][]; soft = new byte[3][];
+    for (int k = 0; k < 3; k++) {
+      var v = new int[w * h]; int sh = 16 - 8 * k;
+      for (int i = 0; i < v.Length; i++) v[i] = (orig[i] >> sh) & 255;
+      // Kastenmittel: erst waagerecht, dann senkrecht
+      var t = new int[w * h];
+      for (int y = 0; y < h; y++) { int s = 0, n = 0; for (int x = -RB; x < w; x++) { if (x + RB < w) { s += v[y * w + x + RB]; n++; } if (x - RB - 1 >= 0) { s -= v[y * w + x - RB - 1]; n--; } if (x >= 0) t[y * w + x] = s * 64 / n; } }
+      var b = new byte[w * h]; var d = new short[w * h];
+      for (int x = 0; x < w; x++) { long s = 0; int n = 0; for (int y = -RB; y < h; y++) { if (y + RB < h) { s += t[(y + RB) * w + x]; n++; } if (y - RB - 1 >= 0) { s -= t[(y - RB - 1) * w + x]; n--; } if (y >= 0) { int bl = (int)(s / n / 64); b[y * w + x] = (byte)bl; d[y * w + x] = (short)(v[y * w + x] - bl); } } }
+      soft[k] = b; detail[k] = d;
+    }
+    forbid = new bool[w * h];
+  }
+  static double[][] Donor(int[] orig, int w, int h, double[] c, int e, int x0, int y0, int rw, int rh, bool[] m, double[][] fill, double rx, double ry) {
+    // Füllfarbe (Mittel) und Rahmen der Maske
+    double mr = 0, mg = 0, mb = 0; int mn = 0, mx0 = rw, my0 = rh, mx1 = 0, my1 = 0;
+    for (int y = 0; y < rh; y++)
+      for (int x = 0; x < rw; x++) {
+        int i = y * rw + x; if (!m[i]) continue;
+        mr += fill[0][i]; mg += fill[1][i]; mb += fill[2][i]; mn++;
+        mx0 = Math.Min(mx0, x); my0 = Math.Min(my0, y); mx1 = Math.Max(mx1, x + 1); my1 = Math.Max(my1, y + 1);
+      }
+    if (mn == 0) return null;
+    mr /= mn; mg /= mn; mb /= mn;
+    // „schlecht“ im Umkreis: frühere Steinstelle oder kein Sand (Weichbild-Farbe weit weg) – als Integralbild
+    int ax = Math.Max(0, x0 + mx0 - REACH), ay = Math.Max(0, y0 + my0 - REACH);
+    int bx = Math.Min(w, x0 + mx1 + REACH), by = Math.Min(h, y0 + my1 + REACH);
+    int W = bx - ax, H = by - ay;
+    var bad = new bool[W * H];
+    for (int y = 0; y < H; y++)
+      for (int x = 0; x < W; x++) {
+        int g = (ay + y) * w + ax + x;
+        double dr = soft[0][g] - mr, dg = soft[1][g] - mg, db = soft[2][g] - mb;
+        bad[y * W + x] = forbid[g] || dr * dr + dg * dg + db * db > 48 * 48;
+      }
+    // Stichproben der Maske (jeder 3. Punkt): nur sie müssen im Spender auf Sand liegen
+    var sx = new System.Collections.Generic.List<int>(); var sy = new System.Collections.Generic.List<int>();
+    for (int y = 0; y < rh; y += 3) for (int x = 0; x < rw; x += 3) if (m[y * rw + x]) { sx.Add(x); sy.Add(y); }
+    double best = double.MaxValue; int bo = 0, bp = 0; bool found = false;
+    for (int oy = -REACH; oy <= REACH; oy += STEP)
+      for (int ox = -REACH; ox <= REACH; ox += STEP) {
+        if (Math.Abs(ox) < rx && Math.Abs(oy) < ry) continue;
+        int qx0 = x0 + mx0 + ox - ax, qy0 = y0 + my0 + oy - ay, qx1 = x0 + mx1 + ox - ax, qy1 = y0 + my1 + oy - ay;
+        if (qx0 < 0 || qy0 < 0 || qx1 > W || qy1 > H) continue;
+        int nb = 0, lim = sx.Count * 2 / 5;
+        for (int s = 0; s < sx.Count && nb <= lim; s++) if (bad[(y0 + sy[s] + oy - ay) * W + x0 + sx[s] + ox - ax]) nb++;
+        if (nb > lim) continue;
+        double diff = 0; int n = 0;
+        for (int s = 0; s < sx.Count; s++) {
+          int i = sy[s] * rw + sx[s];
+          int g = (y0 + sy[s] + oy) * w + x0 + sx[s] + ox;
+          for (int k = 0; k < 3; k++) diff += Math.Abs(soft[k][g] - fill[k][i]);
+          n++;
+        }
+        double score = diff / Math.Max(1, 3 * n) + 60.0 * nb / Math.Max(1, sx.Count) + 0.01 * Math.Sqrt(ox * ox + oy * oy);
+        if (score < best) { best = score; bo = ox; bp = oy; found = true; }
+      }
+    Found += found ? "+" : "-";
+    if (!found) return null;
+    var res = new double[3][]; for (int k = 0; k < 3; k++) res[k] = new double[rw * rh];
+    for (int y = 0; y < rh; y++)
+      for (int x = 0; x < rw; x++) {
+        int i = y * rw + x; if (!m[i]) continue;
+        int g = (y0 + y + bp) * w + x0 + x + bo;
+        // kein Sand unter diesem Punkt des Spenders: hier glatt lassen
+        if (bad[(y0 + y + bp - ay) * W + x0 + x + bo - ax]) continue;
+        for (int k = 0; k < 3; k++) res[k][i] = Math.Max(-18, Math.Min(18, (double)detail[k][g]));
+      }
+    return res;
   }
 }
 "@
@@ -156,7 +246,7 @@ foreach ($t in $tiles) {
   $part.Save((Join-Path $Out "karte-$i.jpg"), $enc, $ep)
   $yy += $t.Height; $i++
 }
-"fertig: {0} Steine" -f ($cs.Count / 2)
+"fertig: {0} Steine, Spender: {1}" -f ($cs.Count / 2), [Pfad]::Found
 
 # ── Welt-Schild (hängt oben über dem Pfad): nur das Brett, gerade gerichtet, Mitte in die Breite gezogen ──
 # Das Brett steht im Entwurf schräg (rechts höher): Scherung y' = y + SLOPE · x richtet es aus.

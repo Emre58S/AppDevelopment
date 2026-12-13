@@ -29,10 +29,11 @@ const TILES: number[] = [
   require("@/assets/pfad/karte-8.jpg"),
 ];
 
-/** Holzschild (aus dem Entwurf des Nutzers, tools/pfad-schilder.ps1), 360 × 474; Fußpunkt = Mitte der Grasinsel. */
+/** Holzschild (aus dem Entwurf des Nutzers, tools/pfad-schilder.ps1 + tools/schild-fuss.ps1: ohne Grasinsel, mit
+ *  Schatten), 360 × 418; Fußpunkt = Fuß des Pfostens im Schatten. */
 const SIGN = require("@/assets/pfad/schild.png");
-const SIGN_RATIO = 474 / 360;
-const SIGN_FOOT = 0.86;
+const SIGN_RATIO = 418 / 360;
+const SIGN_FOOT = 0.93;
 
 /** Schlüssel des Namens der Station (nur für Vorleser): Schwierigkeit bzw. Spielart. */
 function labelKey(world: World, station: Station, index: number): TranslationKey {
@@ -203,7 +204,7 @@ function Spot({
         height: h,
         left: stone.x * scale - w / 2,
         top: stone.y * scale - h * SIGN_FOOT,
-        // Drehpunkt unten am Fuß: das Schild wackelt auf seiner Insel
+        // Drehpunkt unten am Fuß: das Schild wackelt auf seinem Fuß
         transform: [{ translateY: h / 2 }, { translateY: hop }, { rotate }, { scale: press }, { translateY: -h / 2 }],
       }}
     >
@@ -229,7 +230,7 @@ function Spot({
         {/* Gesperrt: Schild im Schatten */}
         {!unlocked && <Image source={SIGN} contentFit="fill" tintColor="#1E1308" style={[StyleSheet.absoluteFill, styles.shade]} accessibilityIgnoresInvertColors />}
         {/* Auf dem Brett: Nummer oben, darunter Sterne / Schloss / Krone */}
-        <View pointerEvents="none" style={[styles.board, { top: h * 0.07, height: h * 0.27 }]}>
+        <View pointerEvents="none" style={[styles.board, { top: h * 0.079, height: h * 0.306 }]}>
           <Text
             allowFontScaling={false}
             numberOfLines={1}
@@ -241,7 +242,7 @@ function Spot({
         </View>
         <Animated.View
           pointerEvents="none"
-          style={[styles.board, styles.row, { top: h * 0.33, height: h * 0.15, opacity: pop, transform: [{ scale: pop }] }]}
+          style={[styles.board, styles.row, { top: h * 0.374, height: h * 0.17, opacity: pop, transform: [{ scale: pop }] }]}
         >
           {boss ? (
             <MaterialCommunityIcons name="crown" size={w * 0.24} color={unlocked ? "#FFD23E" : "#9C8A6A"} />

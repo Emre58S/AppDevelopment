@@ -6,7 +6,7 @@
 // Nach außen gelten Karten-Einheiten: Breite PATH_WIDTH = Bildschirmbreite.
 //
 // Statt Steinen stehen Holzschilder am Weg (Nutzer, 13.12.; Steine aus den Bildern genommen mit
-// tools/pfad-schilder.ps1): ROUTE ist der Verlauf des Wegs (die früheren Steine), darauf stehen die 115 Level in
+// tools/pfad-schilder.ps1): ROUTE ist der Verlauf des Wegs (die früheren Steine), darauf stehen die Level in
 // exakt gleichem Abstand (entlang des Wegs gemessen), dazu der Boss auf der Plattform am Schloss.
 
 import { WORLD_STATIONS } from "@/game/campaign";
@@ -18,8 +18,8 @@ export const PATH_HEIGHT = 10664;
 /** Standort eines Levels: Fußpunkt des Schilds (Mitte der Grasinsel) und Breite des Schilds, in Karten-Einheiten. */
 export type Stone = { x: number; y: number; w: number };
 
-/** Breite eines Schilds (Bild assets/pfad/schild.png, 360 × 474). */
-export const SIGN_W = 128;
+/** Breite eines Schilds (Bild assets/pfad/schild.png, 360 × 418). */
+export const SIGN_W = 86;
 
 /** Verlauf des Wegs von unten (Level 1) nach oben, dazu als letzter Punkt die Plattform am Schloss (Boss). */
 const ROUTE: readonly (readonly [number, number])[] = [
@@ -61,10 +61,11 @@ function evenly(line: readonly (readonly [number, number])[], n: number): [numbe
   return out;
 }
 
-const LEVELS = ROUTE.length - 1;
+const LEVELS = WORLD_STATIONS.reduce((a, b) => a + b, 0) - 1;
+const PATH_END = ROUTE.length - 1;
 
-/** Ein Schild je Level, Level 1 (ganz unten) bis Level 116 (Plattform am Schloss): x, y in Karten-Einheiten. */
-export const STONES: readonly Stone[] = [...evenly(ROUTE.slice(0, LEVELS), LEVELS), ROUTE[LEVELS]].map(([x, y]) => ({
+/** Ein Schild je Level, Level 1 (ganz unten) bis zum Boss (Plattform am Schloss): x, y in Karten-Einheiten. */
+export const STONES: readonly Stone[] = [...evenly(ROUTE.slice(0, PATH_END), LEVELS), ROUTE[PATH_END]].map(([x, y]) => ({
   x: Math.round(x),
   y: Math.round(y),
   w: SIGN_W,
