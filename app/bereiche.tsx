@@ -139,25 +139,27 @@ export default function BereicheScreen() {
           onPress: () => goArea(toOnline ? "online" : "pfad"),
         };
 
-  // Auf dem Pfad nur die Karte: keine Kopfleiste, keine untere Leiste
+  // Auf dem Pfad nur die Karte, im Online-Bereich nur die Seite nach Entwurf (Nutzer, 13.12.: „ganze Seite
+  // ausfüllen“): keine Kopfleiste, keine untere Leiste. Zurück zum Startschirm geht über die Seite selbst.
   const onPath = AREA_ORDER[index] === "pfad";
+  const fullPage = onPath || AREA_ORDER[index] === "online";
   const shell = useMemo(
     () => ({
       inShell: true,
-      bottomInset: onPath ? insets.bottom : AREA_BAR_HEIGHT + insets.bottom,
+      bottomInset: fullPage ? insets.bottom : AREA_BAR_HEIGHT + insets.bottom,
       goArea,
       tabs,
       topSignal: tops,
       chestWaiting,
       setChestWaiting,
     }),
-    [insets.bottom, goArea, tabs, tops, chestWaiting, onPath],
+    [insets.bottom, goArea, tabs, tops, chestWaiting, fullPage],
   );
 
   return (
     <ShellContext.Provider value={shell}>
       <View style={[styles.root, { backgroundColor: colors.bg }]}>
-        {!onPath && (
+        {!fullPage && (
         <ShellHeader
           loaded={loaded}
           level={level}
@@ -177,7 +179,7 @@ export default function BereicheScreen() {
             () => <SammlungScreen />,
           ]}
         </AreaPager>
-        {!onPath && (
+        {!fullPage && (
         <AreaBar
           active={AREA_ORDER[index]}
           wiggles={wiggles}

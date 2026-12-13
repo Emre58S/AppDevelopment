@@ -37,7 +37,17 @@ import { PARCOURS } from "@/game/trick-levels";
 import { useAppTheme, useI18n } from "@/providers/app-settings";
 import { type Friend, fetchFriends, fetchOpenChallenges, fetchParcoursBoard, getPlayer, leaderboardReady, setPlayerName } from "@/utils/leaderboard";
 import { parseSprint } from "@/game/sprint";
-import { getGhostBest, getParcoursBest, getSprintBest, getSurvivalBest, todayKey } from "@/utils/storage";
+import {
+  getCampaignStars,
+  getGhostBest,
+  getLevelProgress,
+  getNumber,
+  getParcoursBest,
+  getSprintBest,
+  getSurvivalBest,
+  StorageKeys,
+  todayKey,
+} from "@/utils/storage";
 
 import { FriendsPanel } from "./freunde";
 import { RankingPanel } from "./rangliste";
@@ -70,7 +80,7 @@ function Frame({
   onHeight: (h: number) => void;
   children: ReactNode;
 }) {
-  const { k, scene } = useBoardLayout(height);
+  const { scene, headerBottom } = useBoardLayout(height);
   return NEW_ONLINE_LOOK ? (
     <View style={styles.flex} onLayout={(e) => onHeight(e.nativeEvent.layout.height)}>
       {tab === "duel" ? (
@@ -81,7 +91,7 @@ function Frame({
           {children}
         </View>
       ) : (
-        <OnlineScene scrollKey={tab} area="online" padTop={120 * k + 8}>
+        <OnlineScene scrollKey={tab} area="online" padTop={headerBottom + 8}>
           {children}
         </OnlineScene>
       )}
@@ -141,7 +151,9 @@ export default function OnlineScreen() {
   const [infoOpen, setInfoOpen] = useState(false);
   /** Offene Duelle (Freunde waren heute besser) → roter Punkt an „Freunde“. */
   const [openDuels, setOpenDuels] = useState(0);
-  /** Platz im heutigen Parcours (Brett „Rangliste“). */
+  /** Level und Sterne für die Chips oben rechts, Platz im heutigen Parcours (Brett „Rangliste“). */
+  const [xp, setXp] = useState(0);
+  const [stars, setStars] = useState(0);
   const [place, setPlace] = useState<number | null>(null);
   /** Blatt „Wettkampf“: Zeit-Sprint, Survival, 10er-Rennen. */
   const [competeOpen, setCompeteOpen] = useState(false);
@@ -169,6 +181,12 @@ export default function OnlineScreen() {
         .catch(() => undefined);
       getPlayer()
         .then((p) => active && setPlayerNameState(p.name))
+        .catch(() => undefined);
+      getNumber(StorageKeys.TOTAL_XP)
+        .then((n) => active && setXp(n))
+        .catch(() => undefined);
+      getCampaignStars()
+        .then((all) => active && setStars(Object.values(all).reduce((a, b) => a + b, 0)))
         .catch(() => undefined);
       if (leaderboardReady) {
         fetchOpenChallenges()
@@ -246,13 +264,16 @@ export default function OnlineScreen() {
       title={headerTitle}
       onBack={() => (tab === "duel" ? router.dismissTo("/start") : setTab("duel"))}
       backLabel={tab === "duel" ? t("home.start") : t("common.back")}
-      name={playerName ?? "…"}
-      nameLabel={t("online.nameEdit")}
-      onName={() => {
+      level={t("header.level.title", { n: getLevelProgress(xp).level })}
+      playerLabel={`${t("header.level.title", { n: getLevelProgress(xp).level })}. ${t("online.nameEdit")}${playerName ? `: ${playerName}` : ""}`}
+      onPlayer={() => {
         setNameDraft(playerName ?? "");
         setNameInvalid(false);
         setNameOpen(true);
       }}
+      stars={stars}
+      starsLabel={t("common.stars")}
+      onStars={() => router.push("/belohnungen")}
     />
   ) : null;
 

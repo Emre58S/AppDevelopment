@@ -23,6 +23,7 @@ export const BOARD_ART = {
   back: require("@/assets/regal/zurueck.png"),
   banner: require("@/assets/regal/schild.png"),
   player: require("@/assets/online/entwurf/spieler.png"),
+  stars: require("@/assets/online/entwurf/sterne.png"),
   board: require("@/assets/online/entwurf/tafel.png"),
   target: require("@/assets/online/entwurf/ziel.png"),
   clock: require("@/assets/online/entwurf/uhr.png"),
@@ -48,36 +49,51 @@ const FONT_SEMI = "Fredoka_600SemiBold";
 
 type Box = [x: number, y: number, w: number, h: number];
 
+/** Gruppen des Entwurfs, die zusammen bleiben (Kopf, Tafel, Wettkampf, Freunde/Rangliste). */
+const GROUPS: Box[] = [
+  [28, 38, 702, 112],
+  [46, 256, 668, 552],
+  [44, 818, 668, 184],
+  [44, 1012, 668, 222],
+];
+
 /**
- * Maßstab und Lage: Entwurfs-Koordinaten → Bildschirm. `height` = gemessene Höhe der Seite (in der Hülle liegt
- * deren Kopfleiste schon darüber); bis zur Messung gilt die Fensterhöhe.
+ * Maßstab und Lage: Entwurfs-Koordinaten → Bildschirm. `height` = gemessene Höhe der Seite; bis zur Messung gilt
+ * die Fensterhöhe. Größen wachsen mit `k` (Breite), Lagen mit `ky` (ganze Höhe) – so füllt die Seite den
+ * Bildschirm, und jedes Teil bleibt mittig über seiner Stelle in der Kulisse (die ebenso gestreckt wird).
  */
 export function useBoardLayout(height: number | null) {
   const window = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const shell = useShell();
-  const top = shell.inShell ? 4 : insets.top;
+  const top = insets.top;
   const bottom = (shell.inShell ? shell.bottomInset : insets.bottom) + 6;
   const avail = (height ?? window.height) - top - bottom;
   const k = Math.min(window.width / 724, avail / (BOTTOM - TOP));
-  // Übriger Platz: halb über, halb unter den Karten (der Kopf bleibt oben)
-  const spare = Math.max(0, avail - (BOTTOM - TOP) * k);
-  const at = ([x, y, w, h]: Box) => ({
-    position: "absolute" as const,
-    left: window.width / 2 + (x - W / 2) * k,
-    top: top + (y - TOP) * k + (y > 200 ? spare / 2 : 0),
-    width: w * k,
-    height: h * k,
-  });
-  /** Kulisse genau unter den Karten (gleiche Verschiebung wie at() für y > 200). */
+  const ky = Math.max(k, avail / (BOTTOM - TOP));
+  // Jede Gruppe (Kopf, Tafel, Wettkampf, untere Reihe) rückt als Ganzes: ihre Mitte nach ky, ihr Inhalt nach k
+  const at = ([x, y, w, h]: Box) => {
+    const [, gy, , gh] = GROUPS.find(([, g0, , g1]) => y >= g0 && y < g0 + g1) ?? [0, y, 0, h];
+    const groupTop = top + (gy + gh / 2 - TOP) * ky - (gh * k) / 2;
+    return {
+      position: "absolute" as const,
+      left: window.width / 2 + (x - W / 2) * k,
+      top: groupTop + (y - gy) * k,
+      width: w * k,
+      height: h * k,
+    };
+  };
+  /** Kulisse genau unter den Karten: gleich breit wie at(), in der Höhe gestreckt wie die Lagen. */
   const scene = {
     position: "absolute" as const,
     left: window.width / 2 - (W / 2) * k,
-    top: top - TOP * k + spare / 2,
+    top: top - TOP * ky,
     width: W * k,
-    height: 1344 * k,
+    height: 1344 * ky,
   };
-  return { k, at, window, scene };
+  /** Unterkante des Kopfes (Zurück-Knopf, Schild). */
+  const headerBottom = top + (150 - TOP) * ky;
+  return { k, at, window, scene, headerBottom };
 }
 
 /** Knopf mit Federdruck (wie auf dem Startschirm). */
@@ -150,23 +166,29 @@ export function Label({
   );
 }
 
-/** Kopf: Zurück, Holzschild mit Titel, Spieler-Chip (Spitzname). Sterne und Level zeigt die Leiste der Hülle. */
+/** Kopf wie im Entwurf: Zurück, Holzschild mit Titel, Spieler-Chip (Level; Antippen = Spitzname) und Sterne. */
 export function BoardHeader({
   height,
   title,
   backLabel,
   onBack,
-  name,
-  nameLabel,
-  onName,
+  level,
+  playerLabel,
+  onPlayer,
+  stars,
+  starsLabel,
+  onStars,
 }: {
   height: number | null;
   title: string;
   backLabel: string;
   onBack: () => void;
-  name: string;
-  nameLabel: string;
-  onName: () => void;
+  level: string;
+  playerLabel: string;
+  onPlayer: () => void;
+  stars: number;
+  starsLabel: string;
+  onStars: () => void;
 }) {
   const { k, at } = useBoardLayout(height);
   return (
@@ -180,10 +202,16 @@ export function BoardHeader({
           <Outline text={title} size={46 * k} />
         </View>
       </View>
-      <Push box={[630, 40, 88, 106]} at={at} label={`${nameLabel}: ${name}`} onPress={onName}>
+      <Push box={[558, 40, 88, 106]} at={at} label={playerLabel} onPress={onPlayer}>
         <Art source={BOARD_ART.player} />
         <View style={[styles.abs, { left: 10 * k, right: 10 * k, top: 66 * k, height: 26 * k }]}>
-          <Label text={name} size={17} k={k} />
+          <Label text={level} size={18} k={k} />
+        </View>
+      </Push>
+      <Push box={[648, 52, 82, 92]} at={at} label={`${starsLabel}: ${stars}`} onPress={onStars}>
+        <Art source={BOARD_ART.stars} />
+        <View style={[styles.abs, { left: 8 * k, right: 8 * k, top: 52 * k, height: 30 * k }]}>
+          <Label text={String(stars)} size={25} k={k} />
         </View>
       </Push>
     </>

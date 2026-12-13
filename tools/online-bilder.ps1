@@ -7,7 +7,7 @@
 #   brett-breit.png  helles Holzbrett (Wettkampf, Tagesaufgaben)   brett.png  kleines Brett (Freunde, Rangliste)
 #   knopf-gross.png / knopf.png  blaue Knöpfe (Spielen, Start)     knopf-holz.png  Holzknopf (Fordern, Ansehen)
 #   ziel.png, flaggen.png, freunde.png, pokal.png, uhr.png, pokal-klein.png, liste.png  Bilder aus dem Entwurf
-#   spieler.png  Chip oben rechts (ohne Beschriftung; Sterne zeigt die Leiste der Hülle)
+#   spieler.png, sterne.png  Chips oben rechts (ohne Beschriftung)
 param([string]$Src, [string]$Hi, [string]$Out)
 Add-Type -AssemblyName System.Drawing
 # C#-Klasse Regal aus dem Regal-Skript übernehmen (eine Quelle für beide)
@@ -117,6 +117,7 @@ Save-Key $pa "tafel.png" 50 258 710 804 20
 Save-Key $pa "brett-breit.png" 46 822 710 998 16
 Save-Key $pa "brett.png" 386 1016 706 1228 16
 Save-Cut $pa "spieler.png" 558 40 646 146 -60
+Save-Cut $pa "sterne.png" 648 52 730 144 -60
 
 # ── Knöpfe ohne Schrift ──
 $btnRects = @(
