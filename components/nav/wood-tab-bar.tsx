@@ -8,11 +8,12 @@
 
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
-import { type ImageStyle, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Animated, type ImageStyle, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { tapHaptic } from "@/components/ui/press";
-import { useI18n } from "@/providers/app-settings";
+import { useAppSettings, useI18n } from "@/providers/app-settings";
 import { sfx } from "@/utils/sfx";
 
 export type MainTab = "pfad" | "trick" | "online" | "regal";
@@ -48,12 +49,55 @@ const ICON: Record<MainTab, [number, number]> = { pfad: [58, 58], trick: [52, 56
 
 const CREAM = "#F4E6CA";
 const SHADOW = "#6B3E1C";
+/** Gold wie der Pokal im Entwurf: dunkler Rand, Grundton, heller Glanz oben. */
+const GOLD_EDGE = "#7A4A10";
+const GOLD = "#F0A81C";
+const GOLD_LIGHT = "#FFE07A";
+const EDGE_STEPS = [
+  [-1, 0],
+  [1, 0],
+  [0, -1],
+  [0, 1],
+  [0, 2],
+];
+
+/** Ausgeschnittenes Symbol – cremefarben, im gewählten Reiter golden wie der Pokal (Nutzer, 14.12.). */
+function ArtIcon({ source, w, h, gold }: { source: number; w: number; h: number; gold: boolean }) {
+  const size = { width: w, height: h } as ImageStyle;
+  if (!gold)
+    return (
+      <View>
+        <Image source={source} tintColor={SHADOW} contentFit="contain" style={[size, styles.iconShadow]} />
+        <Image source={source} tintColor={CREAM} contentFit="contain" style={size} />
+      </View>
+    );
+  return (
+    <View>
+      {EDGE_STEPS.map(([x, y]) => (
+        <Image key={`${x},${y}`} source={source} tintColor={GOLD_EDGE} contentFit="contain" style={[size, styles.edge, { left: x, top: y }]} />
+      ))}
+      <Image source={source} tintColor={GOLD} contentFit="contain" style={size} />
+      {/* Glanz: obere Hälfte heller */}
+      <View style={[styles.shine, { height: h * 0.48 }]}>
+        <Image source={source} tintColor={GOLD_LIGHT} contentFit="contain" style={size} />
+      </View>
+    </View>
+  );
+}
 
 function Tab({ tab, on, dot, k, height, onPress }: { tab: MainTab; on: boolean; dot: boolean; k: number; height: number; onPress: () => void }) {
   const { t, lang } = useI18n();
   const label = t(`nav.${tab}`);
   const [iw, ih] = ICON[tab];
   const art = LABEL_ART[tab];
+  // Gewählt: Symbol springt kurz auf
+  const { reduceMotion } = useAppSettings();
+  const [pop] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    if (!on || reduceMotion) return;
+    pop.setValue(0.6);
+    Animated.spring(pop, { toValue: 1, speed: 14, bounciness: 16, useNativeDriver: true }).start();
+  }, [on, pop, reduceMotion]);
   return (
     <Pressable
       accessibilityRole="tab"
@@ -69,17 +113,16 @@ function Tab({ tab, on, dot, k, height, onPress }: { tab: MainTab; on: boolean; 
       <Image source={ART.field} contentFit="fill" style={StyleSheet.absoluteFill as ImageStyle} />
       {on && <Image source={ART.on} contentFit="fill" style={[styles.raised, { top: -RAISE * k }] as ImageStyle[]} />}
       <View style={[styles.content, { height: FIELD_H * k, gap: 4 * k, paddingHorizontal: 4 * k }]}>
-        {tab === "regal" && on ? (
-          // Pokal in Farbe, mit dem hellen Brett dahinter (nur auf dem gewählten Brett)
-          <Image source={ART.regal} contentFit="contain" style={{ width: iw * k, height: ih * k }} />
-        ) : tab === "regal" ? (
-          <MaterialCommunityIcons name="trophy-outline" size={46 * k} color={CREAM} style={styles.shadow} />
-        ) : (
-          <View>
-            <Image source={ART[tab]} tintColor={SHADOW} contentFit="contain" style={[{ width: iw * k, height: ih * k } as ImageStyle, styles.iconShadow]} />
-            <Image source={ART[tab]} tintColor={CREAM} contentFit="contain" style={{ width: iw * k, height: ih * k }} />
-          </View>
-        )}
+        <Animated.View style={{ transform: [{ scale: pop }] }}>
+          {tab === "regal" && on ? (
+            // Pokal in Farbe, mit dem hellen Brett dahinter (nur auf dem gewählten Brett)
+            <Image source={ART.regal} contentFit="contain" style={{ width: iw * k, height: ih * k }} />
+          ) : tab === "regal" ? (
+            <MaterialCommunityIcons name="trophy-outline" size={46 * k} color={CREAM} style={styles.shadow} />
+          ) : (
+            <ArtIcon source={ART[tab]} w={iw * k} h={ih * k} gold={on} />
+          )}
+        </Animated.View>
         {lang === "de" ? (
           <View>
             <Image source={art.src} tintColor={SHADOW} contentFit="contain" style={[{ width: art.w * k, height: art.h * k } as ImageStyle, styles.textShadow]} />
@@ -123,6 +166,8 @@ const styles = StyleSheet.create({
   label: { flexShrink: 1, fontFamily: "Fredoka_700Bold", color: CREAM, textShadowColor: SHADOW, textShadowRadius: 0 },
   shadow: { textShadowColor: SHADOW, textShadowOffset: { width: 0, height: 1.5 }, textShadowRadius: 0 },
   iconShadow: { position: "absolute", top: 1.5, left: 0 },
+  edge: { position: "absolute" },
+  shine: { position: "absolute", left: 0, right: 0, top: 0, overflow: "hidden" },
   textShadow: { position: "absolute", top: 1.5, left: 0 },
   dot: { position: "absolute", top: 2, right: 6, width: 11, height: 11, borderRadius: 6, backgroundColor: "#E2483D", borderWidth: 2, borderColor: "#FFFFFF" },
 });
