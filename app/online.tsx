@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { cardEdge } from "@/components/ui/chunky";
 import { ModeRow } from "@/components/areas/mode-cards";
 import { Art, BOARD_ART, BoardHeader, INK, Label, Push, useBoardLayout } from "@/components/online/online-board";
+import { Idle, Shine } from "@/components/ui/idle";
 import { ONLINE_ICONS, OnlinePanel, OnlineScene, OptionRow, RuleRow } from "@/components/online/online-look";
 import { GHOST_ITEMS, parseRun } from "@/game/ghost";
 import { NEW_ONLINE_LOOK } from "@/game/juice";
@@ -302,19 +303,23 @@ export default function OnlineScreen() {
             <Label text={t("hub.parcours.title").toUpperCase()} size={38} k={k} header />
           </View>
           <View pointerEvents="none" style={at([118, 380, 232, 240])}>
-            <Art source={BOARD_ART.target} />
+            <Idle kind="bob" amp={3 * k} period={3000}>
+              <Art source={BOARD_ART.target} />
+            </Idle>
           </View>
-          <View style={[at([392, 412, 200, 46]), { borderRadius: 10 * k, backgroundColor: "#F8B54A" }]}>
-            <Label text={t("online.tag.left", { h: hoursLeft })} size={27} k={k} align="left" left={42 * k} />
+          <View style={[at([392, 412, 246, 46]), { borderRadius: 10 * k, backgroundColor: "#F8B54A" }]}>
+            <Label text={t("online.tag.left", { h: hoursLeft })} size={27} k={k} align="left" left={42 * k} boxW={246} />
           </View>
           <View style={[at([392, 476, 246, 48]), { borderRadius: 10 * k, backgroundColor: "#ECD0A8" }]}>
-            <Label text={parcoursBest > 0 ? t("online.bestPoints", { n: parcoursBest }) : t("online.bestNone")} size={27} k={k} bold={false} align="left" left={42 * k} />
+            <Label text={parcoursBest > 0 ? t("online.bestPoints", { n: parcoursBest }) : t("online.bestNone")} size={27} k={k} bold={false} align="left" left={42 * k} boxW={246} />
           </View>
-          <View style={[at([392, 538, 246, 54]), { borderRadius: 10 * k, backgroundColor: "#ECD0A8" }]}>
-            <Label text={t(today.task)} size={21} k={k} bold={false} align="left" left={42 * k} lines={2} />
+          <View style={[at([392, 538, 246, 80]), { borderRadius: 10 * k, backgroundColor: "#ECD0A8" }]}>
+            <Label text={t(today.task)} size={21} k={k} bold={false} align="left" left={42 * k} lines={3} boxW={246} />
           </View>
           <View pointerEvents="none" style={at([370, 402, 58, 64])}>
-            <Art source={BOARD_ART.clock} />
+            <Idle kind="sway" amp={7} period={1600}>
+              <Art source={BOARD_ART.clock} />
+            </Idle>
           </View>
           <View pointerEvents="none" style={at([370, 470, 58, 62])}>
             <Art source={BOARD_ART.cup} />
@@ -322,14 +327,19 @@ export default function OnlineScreen() {
           <View pointerEvents="none" style={at([372, 534, 54, 64])}>
             <Art source={BOARD_ART.list} />
           </View>
-          <Push box={[220, 640, 316, 108]} at={at} label={`${t("online.play")}: ${t("hub.parcours.title")}`} onPress={() => start("parcours")}>
+          <Push box={[220, 640, 316, 108]} at={at} label={`${t("online.play")}: ${t("hub.parcours.title")}`} onPress={() => start("parcours")} enter={80}>
+            <Idle kind="breathe" amp={0.04} period={2200}>
             <Art source={BOARD_ART.bigButton} />
+            <View style={[StyleSheet.absoluteFill, { left: 10 * k, right: 10 * k, top: 8 * k, bottom: 16 * k }]}>
+              <Shine width={296 * k} radius={20 * k} />
+            </View>
             <View style={[StyleSheet.absoluteFill, styles.row, { gap: 14 * k, paddingBottom: 6 * k }]}>
               <MaterialCommunityIcons name="play" size={46 * k} color="#FFFFFF" />
               <Text allowFontScaling={false} numberOfLines={1} style={[styles.btnText, { fontSize: 44 * k }]}>
                 {t("online.play").toUpperCase()}
               </Text>
             </View>
+            </Idle>
           </Push>
           <Push box={[628, 372, 44, 44]} at={at} label={t("online.info")} onPress={() => setInfoOpen(true)}>
             <View style={[StyleSheet.absoluteFill, styles.info, { borderRadius: 22 * k }]}>
@@ -338,10 +348,12 @@ export default function OnlineScreen() {
           </Push>
 
           {/* Brett „Wettkampf“ */}
-          <Push box={[46, 822, 664, 176]} at={at} label={`${t("online.compete")}. ${t("online.competeSub")}`} onPress={() => setCompeteOpen(true)}>
+          <Push box={[46, 822, 664, 176]} at={at} label={`${t("online.compete")}. ${t("online.competeSub")}`} onPress={() => setCompeteOpen(true)} enter={160}>
             <Art source={BOARD_ART.plankWide} />
             <View pointerEvents="none" style={[styles.abs, { left: 26 * k, top: 24 * k, width: 154 * k, height: 126 * k }]}>
-              <Art source={BOARD_ART.flags} />
+              <Idle kind="sway" amp={4} period={2600}>
+                <Art source={BOARD_ART.flags} />
+              </Idle>
             </View>
             <View style={[styles.abs, { left: 192 * k, top: 40 * k, width: 270 * k, height: 48 * k }]}>
               <Label text={t("online.compete").toUpperCase()} size={34} k={k} align="left" />
@@ -351,6 +363,9 @@ export default function OnlineScreen() {
             </View>
             <View style={[styles.abs, { left: 462 * k, top: 40 * k, width: 174 * k, height: 94 * k }]}>
               <Art source={BOARD_ART.button} />
+              <View style={[StyleSheet.absoluteFill, { left: 6 * k, right: 6 * k, top: 6 * k, bottom: 14 * k }]}>
+                <Shine width={162 * k} radius={16 * k} every={5200} delay={2200} />
+              </View>
               <View style={[StyleSheet.absoluteFill, { bottom: 6 * k }]}>
                 <Text allowFontScaling={false} numberOfLines={1} style={[styles.btnText, styles.btnCenter, { fontSize: 34 * k, lineHeight: 88 * k }]}>
                   {t("online.start")}
@@ -363,6 +378,7 @@ export default function OnlineScreen() {
           <Push
             box={[50, 1016, 320, 212]}
             at={at}
+            enter={240}
             label={openDuels > 0 ? `${t("friends.title")}, ${t("online.openDuels", { n: openDuels })}` : t("friends.title")}
             onPress={() => setTab("friends")}
           >
@@ -371,7 +387,9 @@ export default function OnlineScreen() {
               <Label text={t("friends.title").toUpperCase()} size={34} k={k} />
             </View>
             <View pointerEvents="none" style={[styles.abs, { left: 18 * k, top: 92 * k, width: 134 * k, height: 102 * k }]}>
-              <Art source={BOARD_ART.friends} />
+              <Idle kind="bob" amp={2.5 * k} period={2800} delay={400}>
+                <Art source={BOARD_ART.friends} />
+              </Idle>
             </View>
             <View style={[styles.abs, { left: 152 * k, top: 124 * k, width: 144 * k, height: 68 * k }]}>
               <Art source={BOARD_ART.woodButton} />
@@ -387,13 +405,15 @@ export default function OnlineScreen() {
               </Text>
             </View>
           )}
-          <Push box={[386, 1016, 320, 212]} at={at} label={place ? `${t("home.rank")}, ${t("online.place", { n: place })}` : t("home.rank")} onPress={() => setTab("rank")}>
+          <Push box={[386, 1016, 320, 212]} at={at} label={place ? `${t("home.rank")}, ${t("online.place", { n: place })}` : t("home.rank")} onPress={() => setTab("rank")} enter={300}>
             <Art source={BOARD_ART.plank} />
             <View style={[styles.abs, { left: 20 * k, right: 20 * k, top: 28 * k, height: 50 * k }]}>
               <Label text={t("home.rank").toUpperCase()} size={34} k={k} />
             </View>
             <View pointerEvents="none" style={[styles.abs, { left: 30 * k, top: 78 * k, width: 104 * k, height: 116 * k }]}>
-              <Art source={BOARD_ART.trophy} />
+              <Idle kind="sway" amp={3} period={3200} delay={800}>
+                <Art source={BOARD_ART.trophy} />
+              </Idle>
             </View>
             <View style={[styles.abs, { left: 140 * k, top: 92 * k, width: 166 * k, height: 40 * k }]}>
               <Label text={place ? t("online.place", { n: place }) : t("online.placeNone")} size={27} k={k} bold={false} />

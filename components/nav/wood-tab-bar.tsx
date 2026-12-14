@@ -133,7 +133,14 @@ function Tab({ tab, on, dot, k, height, onPress }: { tab: MainTab; on: boolean; 
             allowFontScaling={false}
             numberOfLines={1}
             adjustsFontSizeToFit
-            style={[styles.label, { fontSize: 32 * k, textShadowOffset: { width: 0, height: 2.5 * k } }]}
+            // Breite schätzen (Web kennt adjustsFontSizeToFit nicht): Feld 756/4 minus Symbol, Fredoka ≈ 0,58 je Zeichen
+            style={[
+              styles.label,
+              {
+                fontSize: Math.min(32 * k, ((756 / 4 - iw - 16) * k) / Math.max(1, label.length * 0.58)),
+                textShadowOffset: { width: 0, height: 2.5 * k },
+              },
+            ]}
           >
             {label}
           </Text>

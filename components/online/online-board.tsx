@@ -14,6 +14,7 @@ import { Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useShell } from "@/components/nav/shell-context";
+import { useEnter } from "@/components/ui/idle";
 import { tapHaptic } from "@/components/ui/press";
 import { useAppSettings } from "@/providers/app-settings";
 import { sfx } from "@/utils/sfx";
@@ -90,12 +91,29 @@ export function useBoardLayout(height: number | null) {
 }
 
 /** Knopf mit Federdruck (wie auf dem Startschirm). */
-export function Push({ box, at, label, onPress, children }: { box: Box; at: (b: Box) => object; label: string; onPress: () => void; children: ReactNode }) {
+export function Push({
+  box,
+  at,
+  label,
+  onPress,
+  enter = 0,
+  children,
+}: {
+  box: Box;
+  at: (b: Box) => object;
+  label: string;
+  onPress: () => void;
+  /** Verzögerung (ms) fürs einmalige Einblenden beim ersten Zeigen */
+  enter?: number;
+  children: ReactNode;
+}) {
   const { reduceMotion } = useAppSettings();
   const [v] = useState(() => new Animated.Value(1));
+  const appear = useEnter(enter);
   const to = (n: number) => Animated.spring(v, { toValue: n, speed: 40, bounciness: n === 1 ? 12 : 0, useNativeDriver: true }).start();
   return (
-    <Animated.View style={[at(box), { transform: [{ scale: v }] }]}>
+    <Animated.View style={[at(box), appear]}>
+    <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ scale: v }] }]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}
@@ -110,6 +128,7 @@ export function Push({ box, at, label, onPress, children }: { box: Box; at: (b: 
       >
         {children}
       </Pressable>
+    </Animated.View>
     </Animated.View>
   );
 }
@@ -130,6 +149,7 @@ export function Label({
   header,
   left = 0,
   lines = 1,
+  boxW,
 }: {
   text: string;
   size: number;
@@ -142,7 +162,12 @@ export function Label({
   left?: number;
   /** Höchstzahl der Zeilen (lange Aufgaben dürfen umbrechen). */
   lines?: number;
+  /** Breite des Feldes im Entwurf: Schrift wird verkleinert, damit der Text sicher passt (auch im Web) */
+  boxW?: number;
 }) {
+  // grobe Schätzung: Fredoka-Zeichen ≈ 0,56 Schriftgröße breit; mehrzeilig etwas Reserve für Umbrüche
+  const avail = boxW ? (boxW * k - left - (left ? 8 : 0)) * (lines > 1 ? lines * 0.85 : 1) : 0;
+  const fontSize = boxW ? Math.min(size * k, avail / Math.max(1, text.length * 0.56)) : size * k;
   return (
     <View style={[StyleSheet.absoluteFill, styles.center, align === "left" && styles.left, { left, right: left ? 8 : 0 }]}>
       <Text
@@ -151,7 +176,7 @@ export function Label({
         numberOfLines={lines}
         adjustsFontSizeToFit
         minimumFontScale={0.6}
-        style={{ fontFamily: bold ? FONT : FONT_SEMI, fontSize: size * k, color, textAlign: align }}
+        style={{ fontFamily: bold ? FONT : FONT_SEMI, fontSize, color, textAlign: align }}
       >
         {text}
       </Text>
