@@ -286,12 +286,13 @@ const styles = StyleSheet.create({
   places: { height: 34, flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 11, paddingBottom: 2, opacity: 0.92 },
   placesText: { fontFamily: "Fredoka_700Bold", fontSize: 12, color: INK },
   // Mitte frei lassen: dort liegt der nächste Gegenstand
-  mission: { width: 132, height: 44, flexDirection: "row", alignItems: "center", gap: 4, paddingLeft: 10, paddingRight: 11, opacity: 0.92 },
+  mission: { width: 140, height: 46, flexDirection: "row", alignItems: "center", gap: 4, paddingLeft: 10, paddingRight: 11, opacity: 0.92 },
   missionBody: { flex: 1, justifyContent: "center" },
   missionText: { fontFamily: "Fredoka_700Bold", fontSize: 10.5, color: WOOD_INK },
   progressRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 },
   track: { flex: 1, height: 6, borderRadius: 3, backgroundColor: "#E3C99A", borderWidth: 1, borderColor: "#B98A55", overflow: "hidden" },
   fill: { height: "100%", backgroundColor: "#56C23F" },
-  count: { fontFamily: "Fredoka_600SemiBold", fontSize: 9.5, color: WOOD_INK },
+  // klarer Zähler (Nutzer, 14.12.)
+  count: { fontFamily: "Fredoka_700Bold", fontSize: 12, color: WOOD_INK },
   down: { transform: [{ scale: 0.94 }] },
 });

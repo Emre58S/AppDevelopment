@@ -179,7 +179,8 @@ export function BoardHeader({
   onBack: (() => void) | null;
   level: string;
   playerLabel: string;
-  onPlayer: () => void;
+  /** null = kein Spieler-Chip (Online-Hauptseite: Level steht schon in der Kopfleiste). */
+  onPlayer: (() => void) | null;
   stars: number;
   starsLabel: string;
   onStars: () => void;
@@ -199,12 +200,14 @@ export function BoardHeader({
           <Outline text={title} size={46 * k} />
         </View>
       </View>
-      <Push box={[540, 40, 88, 106]} at={at} label={playerLabel} onPress={onPlayer}>
-        <Art source={BOARD_ART.player} />
-        <View style={[styles.abs, { left: 10 * k, right: 10 * k, top: 66 * k, height: 26 * k }]}>
-          <Label text={level} size={18} k={k} />
-        </View>
-      </Push>
+      {onPlayer && (
+        <Push box={[540, 40, 88, 106]} at={at} label={playerLabel} onPress={onPlayer}>
+          <Art source={BOARD_ART.player} />
+          <View style={[styles.abs, { left: 10 * k, right: 10 * k, top: 66 * k, height: 26 * k }]}>
+            <Label text={level} size={18} k={k} />
+          </View>
+        </Push>
+      )}
       {/* Sterne stehen in der Hülle schon in der Holz-Kopfleiste */}
       {!shell.inShell && (
         <Push box={[648, 52, 82, 92]} at={at} label={`${starsLabel}: ${stars}`} onPress={onStars}>

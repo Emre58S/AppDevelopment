@@ -43,10 +43,12 @@ const GREEN = "#56C23F";
 /** Himmel des Hinterhofs – dorthin blendet der Zoom. */
 const SKY = "#8CCBEF";
 
-type Place = { name: TranslationKey; image: number; href?: "/runde?mode=trick&level=99" | "/runde?mode=trick&level=98" };
+/** Vorschaubilder aus den echten 3D-Szenen (tools/trick-vorschau.ps1) – derselbe Low-Poly-Look wie im Spiel.
+ *  `streak`: eigener Akzent (Flamme) für die Serien-Variante. */
+type Place = { name: TranslationKey; image: number; streak?: boolean; href?: "/runde?mode=trick&level=99" | "/runde?mode=trick&level=98" };
 const PLACES: Place[] = [
   { name: "world.backyard", image: require("../assets/tricks/hinterhof.png"), href: "/runde?mode=trick&level=99" },
-  { name: "world.backyardSeries", image: require("../assets/tricks/hinterhof.png"), href: "/runde?mode=trick&level=98" },
+  { name: "world.backyardSeries", image: require("../assets/tricks/hinterhof-serie.png"), streak: true, href: "/runde?mode=trick&level=98" },
   { name: "world.kitchen", image: require("../assets/tricks/kueche.png") },
   { name: "world.school", image: require("../assets/tricks/schulhof.png") },
   { name: "world.park", image: require("../assets/tricks/stadtpark.png") },
@@ -126,7 +128,14 @@ function PlaceCard({ place, got, onOpen, onLocked }: { place: Place; got: number
       >
         <Image source={ART.plank} contentFit="fill" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
         {!open && <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.lockedVeil]} />}
-        <Image source={place.image} contentFit="cover" style={[styles.thumb, !open && styles.thumbLocked]} />
+        <View>
+          <Image source={place.image} contentFit="cover" style={[styles.thumb, !open && styles.thumbLocked]} />
+          {place.streak && (
+            <View style={styles.streakBadge}>
+              <FontAwesome name="fire" size={16} color="#FFFFFF" />
+            </View>
+          )}
+        </View>
         <View style={styles.flex}>
           <Text numberOfLines={2} style={styles.name}>
             {t(place.name)}
@@ -313,6 +322,19 @@ const styles = StyleSheet.create({
   lockedVeil: { backgroundColor: "rgba(60,38,20,0.28)", borderRadius: 14, margin: 6 },
   thumb: { width: 116, height: 76, borderRadius: 10, borderWidth: 3, borderColor: "#8A5A2B" },
   thumbLocked: { opacity: 0.7 },
+  streakBadge: {
+    position: "absolute",
+    left: -6,
+    top: -6,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#F26A1B",
+    borderWidth: 2.5,
+    borderColor: "#FFF1D6",
+  },
   flex: { flex: 1, gap: 6 },
   name: { fontFamily: "Fredoka_700Bold", fontSize: 18, color: INK },
   count: { flexDirection: "row", alignItems: "center", gap: 6 },

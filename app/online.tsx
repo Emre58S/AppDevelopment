@@ -268,7 +268,8 @@ export default function OnlineScreen() {
       backLabel={tab === "duel" ? t("home.start") : t("common.back")}
       level={t("header.level.title", { n: getLevelProgress(xp).level })}
       playerLabel={`${t("header.level.title", { n: getLevelProgress(xp).level })}. ${t("online.nameEdit")}${playerName ? `: ${playerName}` : ""}`}
-      onPlayer={() => {
+      // Auf der Hauptseite kein Spieler-Chip (Level steht oben in der Holzleiste); in „Freunde“ ändert er den Spitznamen
+      onPlayer={shell.inShell && tab === "duel" ? null : () => {
         setNameDraft(playerName ?? "");
         setNameInvalid(false);
         setNameOpen(true);
