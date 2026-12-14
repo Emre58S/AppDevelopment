@@ -26,7 +26,10 @@ const PAINTED = require("../../assets/start/kulisse-hof.jpg");
 export type Backdrop = { src: number; w: number; h: number; top: string };
 const YARD: Backdrop = { src: PAINTED, w: 1122, h: 600, top: "#9DD4EE" };
 export const WORLD_BACKDROPS: (Backdrop | undefined)[] = [
-  { src: require("../../assets/start/welt1.jpg"), w: 1152, h: 585, top: "#9BB6D6" },
+  { src: require("../../assets/start/welt1.jpg"), w: 1152, h: 585, top: "#9BB6D6" }, // Müllhalde
+  { src: require("../../assets/start/welt2.jpg"), w: 1152, h: 585, top: "#6EB9FE" }, // Scheune
+  { src: require("../../assets/start/welt3.jpg"), w: 1152, h: 585, top: "#4CA9FD" }, // Blumenwiese
+  { src: require("../../assets/start/welt4.jpg"), w: 1152, h: 585, top: "#47A8FA" }, // Tannenwald
 ];
 const paintedTextures = new Map<number, THREE.Texture>();
 function paintedMap(src: number) {
