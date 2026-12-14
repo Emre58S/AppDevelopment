@@ -3,9 +3,9 @@
 // Nach dem Entwurf des Nutzers (13.12.): oben auf allen vier Seiten dieselbe Holz-Kopfleiste (Level + XP links,
 // Sterne, Flamme, Zahnrad rechts), unten die feste Holz-Reiterleiste. Kein Zurück-Pfeil auf den Hauptseiten –
 // der gehört nur in Unteransichten (Einstellungen, Runden …), die darüber öffnen und mit „Zurück“ hierher führen.
-// Der Pfad ist der Einstieg beim App-Start; „Trickwurf“ ist die freie Wurf-Arena (components/start/trick-arena.tsx).
+// Der Pfad ist der Einstieg beim App-Start; „Trickwurf“ zeigt direkt die Auswahl der Trick-Orte (app/trickmodus.tsx).
 // Wechseln: Reiter antippen oder nach links/rechts wischen (Nutzer, 14.12.) – die Seiten liegen nebeneinander
-// (AreaPager). Die 3D-Arena läuft nur, solange „Trickwurf“ gewählt ist; sonst steht dort ein ruhiger Platzhalter.
+// (AreaPager).
 
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
@@ -16,7 +16,6 @@ import { AreaPager } from "@/components/nav/area-pager";
 import { type Shell, ShellContext } from "@/components/nav/shell-context";
 import { MAIN_TABS, type MainTab, woodTabBarHeight, WoodTabBar } from "@/components/nav/wood-tab-bar";
 import { WOOD_TOP_BAR, WoodTopBar } from "@/components/nav/wood-top-bar";
-import { TrickArena } from "@/components/start/trick-arena";
 import { type AreaKey } from "@/constants/areas";
 import { useAppSettings } from "@/providers/app-settings";
 import { fetchOpenChallenges, leaderboardReady } from "@/utils/leaderboard";
@@ -27,6 +26,7 @@ import { flushThrowRecords, getChests } from "@/utils/storage";
 import BookScreen from "./buch";
 import KampagneScreen from "./kampagne";
 import OnlineScreen from "./online";
+import TrickModeScreen from "./trickmodus";
 
 const asTab = (value: string | undefined): MainTab => (MAIN_TABS as readonly string[]).includes(value ?? "") ? (value as MainTab) : "pfad";
 
@@ -96,7 +96,7 @@ export default function BereicheScreen() {
         <AreaPager index={MAIN_TABS.indexOf(active)} onIndexChange={(i) => select(MAIN_TABS[i])} reduceMotion={reduceMotion}>
           {[
             () => <KampagneScreen />,
-            () => (active === "trick" ? <TrickArena /> : <YardStub />),
+            () => <TrickModeScreen />,
             () => <OnlineScreen />,
             () => <BookScreen />,
           ]}
@@ -108,17 +108,6 @@ export default function BereicheScreen() {
   );
 }
 
-/** Ruhiges Bild an Stelle der 3D-Arena, solange ein anderer Reiter gewählt ist (Himmel und Wiese). */
-function YardStub() {
-  return (
-    <View style={styles.stub}>
-      <View style={styles.stubSky} />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: "#6B4321" },
-  stub: { flex: 1, backgroundColor: "#7FB347" },
-  stubSky: { height: "42%", backgroundColor: "#9DD4EE" },
 });

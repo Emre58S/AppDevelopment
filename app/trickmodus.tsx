@@ -17,6 +17,7 @@ import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, type GestureResponderEvent, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useShell } from "@/components/nav/shell-context";
 import { Outlined } from "@/components/ui/outlined-text";
 import { tapHaptic } from "@/components/ui/press";
 import { getPreviewBest } from "@/game/preview-best";
@@ -43,12 +44,11 @@ const GREEN = "#56C23F";
 /** Himmel des Hinterhofs – dorthin blendet der Zoom. */
 const SKY = "#8CCBEF";
 
-/** Vorschaubilder aus den echten 3D-Szenen (tools/trick-vorschau.ps1) – derselbe Low-Poly-Look wie im Spiel.
- *  `streak`: eigener Akzent (Flamme) für die Serien-Variante. */
+/** `streak`: eigener Akzent (Flamme) für die Serien-Variante. */
 type Place = { name: TranslationKey; image: number; streak?: boolean; href?: "/runde?mode=trick&level=99" | "/runde?mode=trick&level=98" };
 const PLACES: Place[] = [
   { name: "world.backyard", image: require("../assets/tricks/hinterhof.png"), href: "/runde?mode=trick&level=99" },
-  { name: "world.backyardSeries", image: require("../assets/tricks/hinterhof-serie.png"), streak: true, href: "/runde?mode=trick&level=98" },
+  { name: "world.backyardSeries", image: require("../assets/tricks/hinterhof.png"), streak: true, href: "/runde?mode=trick&level=98" },
   { name: "world.kitchen", image: require("../assets/tricks/kueche.png") },
   { name: "world.school", image: require("../assets/tricks/schulhof.png") },
   { name: "world.park", image: require("../assets/tricks/stadtpark.png") },
@@ -162,6 +162,8 @@ function PlaceCard({ place, got, onOpen, onLocked }: { place: Place; got: number
 
 export default function TrickModeScreen() {
   const insets = useSafeAreaInsets();
+  // Als Reiter „Trickwurf“ in der Hülle (Nutzer, 14.12.): kein Zurück-Pfeil, Platz für Kopf- und Reiterleiste
+  const shell = useShell();
   const { t } = useI18n();
   const { reduceMotion } = useAppSettings();
   const window = useWindowDimensions();
@@ -230,25 +232,41 @@ export default function TrickModeScreen() {
   return (
     <View style={styles.screen}>
       <Image source={BACKGROUND} contentFit="cover" blurRadius={8} style={StyleSheet.absoluteFill} />
-      <View style={[styles.column, { paddingTop: insets.top + 10, paddingBottom: insets.bottom + 18 }]}>
+      <View
+        style={[
+          styles.column,
+          shell.inShell
+            ? { paddingTop: insets.top + shell.topBar + 6, paddingBottom: shell.bottomInset + 12 }
+            : { paddingTop: insets.top + 10, paddingBottom: insets.bottom + 18 },
+        ]}
+      >
         <Enter y={-90}>
           <View style={styles.header}>
-            <Pressable accessibilityRole="button" accessibilityLabel={t("common.back")} onPress={goBack} style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
-              <Image source={ART.back} contentFit="contain" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
-            </Pressable>
+            {shell.inShell ? (
+              <View style={styles.back} />
+            ) : (
+              <Pressable accessibilityRole="button" accessibilityLabel={t("common.back")} onPress={goBack} style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
+                <Image source={ART.back} contentFit="contain" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
+              </Pressable>
+            )}
             <View style={styles.titleSign} accessible accessibilityRole="header" accessibilityLabel={t("world.title")}>
               <Image source={ART.banner} contentFit="contain" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
               <View style={styles.titleText}>
                 <Outlined text={t("world.title").toUpperCase()} style={styles.title} width={2} outline="#5A3517" />
               </View>
             </View>
-            <View style={styles.starChip} accessible accessibilityLabel={`${stars} ${t("common.stars")}`}>
-              <Image source={ART.wood} contentFit="fill" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
-              <FontAwesome name="star" size={20} color={GOLD} style={styles.starIcon} />
-              <Text allowFontScaling={false} style={styles.starText}>
-                {stars}
-              </Text>
-            </View>
+            {/* In der Hülle stehen die Sterne schon oben in der Holzleiste und auf jeder Karte */}
+            {shell.inShell ? (
+              <View style={styles.back} />
+            ) : (
+              <View style={styles.starChip} accessible accessibilityLabel={`${stars} ${t("common.stars")}`}>
+                <Image source={ART.wood} contentFit="fill" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
+                <FontAwesome name="star" size={20} color={GOLD} style={styles.starIcon} />
+                <Text allowFontScaling={false} style={styles.starText}>
+                  {stars}
+                </Text>
+              </View>
+            )}
           </View>
         </Enter>
         <Enter delay={120}>
