@@ -269,11 +269,7 @@ export default function TrickModeScreen() {
             )}
           </View>
         </Enter>
-        <Enter delay={120}>
-          <View style={styles.subtitleWrap}>
-            <Outlined text={t("world.subtitle")} style={styles.subtitle} width={1.5} outline="#5A3517" />
-          </View>
-        </Enter>
+        {/* keine Unterzeile mehr: das Schild oben reicht (Nutzer, 14.12.) */}
 
         <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
           {PLACES.map((place, i) => (
@@ -333,8 +329,6 @@ const styles = StyleSheet.create({
   starChip: { width: 76, height: 46, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, paddingBottom: 3 },
   starIcon: { textShadowColor: "rgba(74,43,20,0.55)", textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 1 },
   starText: { fontFamily: "Fredoka_700Bold", fontSize: 19, color: INK },
-  subtitleWrap: { alignItems: "center" },
-  subtitle: { fontFamily: "Fredoka_600SemiBold", fontSize: 16, lineHeight: 21, color: "#FFF3D6", textAlign: "center" },
   list: { gap: 12, paddingHorizontal: 4, paddingVertical: 4 },
   card: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 16, paddingLeft: 18, paddingRight: 22, minHeight: 118 },
   lockedVeil: { backgroundColor: "rgba(60,38,20,0.28)", borderRadius: 14, margin: 6 },
