@@ -12,7 +12,7 @@ import { useFrame } from "@react-three/fiber/native";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 
-import { BackyardScene, backyardSky, PaintedBackdrop, PaintedFloor } from "./backyard";
+import { BackyardScene, backyardSky, PaintedBackdrop, PaintedFloor, WORLD_BACKDROPS } from "./backyard";
 import { lowpoly } from "./materials";
 import { Baked } from "./model-cache";
 
@@ -937,6 +937,7 @@ export const Stage = memo(function Stage({
   calm,
   kind,
   dirt = 0,
+  world,
 }: {
   fever: boolean;
   calm: boolean;
@@ -944,6 +945,8 @@ export const Stage = memo(function Stage({
   kind?: SceneKind;
   /** Hinterhof: Verschmutzung 0 … 1 (Startschirm; grauer Himmel, Müll am Boden). */
   dirt?: number;
+  /** Pfad-Welt (0 = Welt 1): gemalte Kulisse dieser Welt hinter dem Zaun. */
+  world?: number;
 }) {
   const [scene] = useState<SceneKind>(() => kind ?? nextScene());
   const [weather] = useState<Weather>(() =>
@@ -1056,7 +1059,7 @@ export const Stage = memo(function Stage({
         {garden && <GardenScene p={p} />}
       </Baked>
 
-      {scene === "hinterhof" && dirt !== undefined && <PaintedBackdrop dirt={dirt} />}
+      {scene === "hinterhof" && dirt !== undefined && <PaintedBackdrop dirt={dirt} backdrop={world === undefined ? undefined : WORLD_BACKDROPS[world]} />}
       {scene === "hinterhof" && dirt !== undefined && <PaintedFloor dirt={dirt} />}
       <Clouds color={p.cloud} calm={calm} />
       {weather === "rain" && !calm && scene !== "hinterhof" && <Rain />}

@@ -179,6 +179,7 @@ export const GameScene = memo(function GameScene({
   trick,
   warmItems,
   dirt,
+  world,
   labels = true,
 }: {
   layout: GameLayout;
@@ -202,6 +203,8 @@ export const GameScene = memo(function GameScene({
   warmItems: Item[];
   /** Hinterhof auf dem Startschirm: Verschmutzung 0 … 1. */
   dirt?: number;
+  /** Pfad-Welt (0 = Welt 1): gemalte Kulisse wie im Hauptmenü. */
+  world?: number;
   /** Beschriftung auf den Tonnen (Startschirm: aus, dort hängen Holzschilder davor). */
   labels?: boolean;
 }) {
@@ -217,7 +220,7 @@ export const GameScene = memo(function GameScene({
   return (
     <>
       <CameraRig layout={layout} fx={fx} calm={calm} />
-      <Stage fever={fever} calm={calm} kind={scene} dirt={dirt} />
+      <Stage fever={fever} calm={calm} kind={scene} dirt={dirt} world={world} />
 
       {bins.map((bin, i) => {
         const tonne = (

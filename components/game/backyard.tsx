@@ -21,14 +21,23 @@ const LEAVES = ["#8FCB3C", "#6FB432", "#A9D94B"];
 
 /** Oberer Teil von assets/regal/kulisse.jpg ohne die leere Himmelsmitte (tools/kulisse-hof.ps1), 1122 × 600. */
 const PAINTED = require("../../assets/start/kulisse-hof.jpg");
-let paintedTexture: THREE.Texture | null = null;
-function paintedMap() {
-  if (!paintedTexture) {
+/** Gemalte Kulisse je Pfad-Welt (Nutzer, 14.12.: „Level im Stil des Hauptmenüs“). Index = Welt (0 = Welt 1);
+ *  fehlt eine Welt, gilt die Hof-Kulisse. Bilder: tools/entwurf/welten (erzeugt mit Figma), Himmel oben = top. */
+export type Backdrop = { src: number; w: number; h: number; top: string };
+const YARD: Backdrop = { src: PAINTED, w: 1122, h: 600, top: "#9DD4EE" };
+export const WORLD_BACKDROPS: (Backdrop | undefined)[] = [
+  { src: require("../../assets/start/welt1.jpg"), w: 1152, h: 585, top: "#9BB6D6" },
+];
+const paintedTextures = new Map<number, THREE.Texture>();
+function paintedMap(src: number) {
+  let tex = paintedTextures.get(src);
+  if (!tex) {
     // R3F (native) lädt Asset-Module über expo-asset – Modul-ID als „URL“ (wie bin-label-textures.ts)
-    paintedTexture = new THREE.TextureLoader().load(PAINTED as unknown as string);
-    paintedTexture.colorSpace = THREE.SRGBColorSpace;
+    tex = new THREE.TextureLoader().load(src as unknown as string);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    paintedTextures.set(src, tex);
   }
-  return paintedTexture;
+  return tex;
 }
 
 /** Boden-Texturen im Stil des Pfads (tools/boden-texturen.ps1): Sand mit Wagenspuren, facettierte Wiese.
@@ -74,19 +83,19 @@ export function PaintedFloor({ dirt }: { dirt: number }) {
 /** Gemalte Kulisse hinter dem Zaun; je schmutziger der Hof, desto grauer. Bei z = −7 zeigt der Schirm etwa
  *  y = 1,6 (Zaunkante) bis 6,4 (oberer Rand): die Baumreihe des Bildes steht knapp über dem Zaun, darüber
  *  geht der Himmel in seiner Farbe weiter (oberste Bildzeile ≈ #9DD4EE). */
-export function PaintedBackdrop({ dirt }: { dirt: number }) {
+export function PaintedBackdrop({ dirt, backdrop = YARD }: { dirt: number; backdrop?: Backdrop }) {
   const W = 8.4;
-  const H = W * (600 / 1122);
+  const H = W * (backdrop.h / backdrop.w);
   const BOTTOM = 0.6;
   return (
     <>
       <mesh position={[0, BOTTOM + H / 2, -7]}>
         <planeGeometry args={[W, H]} />
-        <meshBasicMaterial map={paintedMap()} color={mix("#FFFFFF", "#A4A8AC", dirt)} fog={false} toneMapped={false} />
+        <meshBasicMaterial map={paintedMap(backdrop.src)} color={mix("#FFFFFF", "#A4A8AC", dirt)} fog={false} toneMapped={false} />
       </mesh>
       <mesh position={[0, BOTTOM + H + 3, -7.05]}>
         <planeGeometry args={[W, 6.4]} />
-        <meshBasicMaterial color={mix("#9DD4EE", "#658CA1", dirt)} fog={false} toneMapped={false} />
+        <meshBasicMaterial color={mix(backdrop.top, "#658CA1", dirt)} fog={false} toneMapped={false} />
       </mesh>
     </>
   );
