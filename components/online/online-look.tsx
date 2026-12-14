@@ -84,6 +84,8 @@ export function OptionRow({
     <FadeIn delay={120 + index * 70}>
     <Animated.View style={{ transform: [{ scale }] }}>
     <Pressable
+      onHoverIn={() => springTo(1.03)}
+      onHoverOut={() => springTo(1)}
       onPressIn={() => springTo(0.96)}
       onPressOut={() => springTo(1)}
       accessibilityRole="button"

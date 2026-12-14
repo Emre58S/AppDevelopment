@@ -117,6 +117,9 @@ export function Push({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}
+        // Maus darüber (Web/Tablet): leicht größer, federt zurück
+        onHoverIn={() => !reduceMotion && to(1.04)}
+        onHoverOut={() => to(1)}
         onPressIn={() => !reduceMotion && to(0.93)}
         onPressOut={() => to(1)}
         onPress={() => {
