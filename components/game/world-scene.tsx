@@ -14,7 +14,10 @@ type FullScene = { src: number; w: number; h: number; binW: number; binBottom: n
 
 /** Index = Pfad-Welt (0 = Welt 1). */
 export const WORLD_SCENES: (FullScene | undefined)[] = [
-  { src: require("../../assets/start/welt1-voll.jpg"), w: 756, h: 2144, binW: 150, binBottom: 1215, centerX: 378 },
+  // Alle Welten aus derselben Bildvorlage (tools/welt-voll.ps1), ohne Basketballkorb (Nutzer, 14.12.).
+  // Welt 3 und 4 folgen, bis dahin die gemalte Kulisse (WorldBackdrop).
+  { src: require("../../assets/start/welt1-voll.jpg"), w: 768, h: 1596, binW: 137, binBottom: 823, centerX: 385 },
+  { src: require("../../assets/start/welt2-voll.jpg"), w: 768, h: 1596, binW: 155, binBottom: 858, centerX: 386 },
 ];
 
 const cache = new Map<number, THREE.Texture>();

@@ -403,7 +403,8 @@ export function BackyardScene({ dirt = 0, painted = false, open = false }: { dir
       {!painted && <Cloud x={1.9} y={5.5} s={0.75} color={c.cloud} />}
       {/* open: Welt-Kulisse steht frei hinter den Tonnen (kein Zaun, keine Hecke) */}
       {open ? null : painted ? <RailFence c={c} dirt={dirt} /> : <Fence c={c} dirt={dirt} />}
-      <Hoop />
+      {/* Basketballkorb nur im Hinterhof, nicht in den Pfad-Welten (Nutzer, 14.12.) */}
+      {!open && <Hoop />}
       {!painted && <House x={-2.5} wall={c.walls[0]} c={c} />}
       {!painted && <House x={2.55} wall={c.walls[1]} c={c} />}
       {/* gemalte Kulisse hat eigene Bäume an den Seiten */}

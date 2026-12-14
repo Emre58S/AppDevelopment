@@ -17,7 +17,7 @@ import { type BinDef } from "@/game/bins";
 import { JUICE_ALL } from "@/game/juice";
 import { flapAngle, type LidFlap } from "@/game/physics";
 
-import { BinFrontDecor, BinLidDecor, BIN_LOOKS, lookColor } from "./bin-look";
+import { BinFrontDecor, BinGroundDecor, BIN_LOOKS, lookColor } from "./bin-look";
 import { type FxRef } from "./fx";
 import { lowpoly, lowpolyOwn, roundedFrame, roundedFrustum, roundedSlab } from "./materials";
 import { type BusRef, isBinActive, setLid, takeBinEvent } from "./scene-bus";
@@ -367,6 +367,7 @@ export const TrashBin = memo(function TrashBin({
         rotation={[-Math.PI / 2, 0, Math.PI / 8]}
         visible={false}
       />
+      {theme && <BinGroundDecor look={theme} flip={index % 2 === 1} />}
 
       <group ref={rootRef}>
         <mesh geometry={G.body} material={mats.body} position={[0, BODY_Y, 0]} castShadow receiveShadow />
@@ -429,7 +430,6 @@ export const TrashBin = memo(function TrashBin({
             <mesh geometry={G.lid} material={mats.lid} castShadow />
             <mesh geometry={GEO.grip} material={mats.rim} position={[0, 0.03, 0.57]} />
             <mesh geometry={GEO.lip} material={mats.band} position={[0, -0.03, 0.545]} />
-            {theme && <BinLidDecor look={theme} top={soft ? 0.0875 : 0.075} />}
           </group>
         </group>
 

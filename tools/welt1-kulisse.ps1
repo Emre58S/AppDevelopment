@@ -1,4 +1,5 @@
 # Datei: tools/welt1-kulisse.ps1 — Level-Hintergrund Welt 1 aus dem Entwurf des Nutzers (14.12., 756 × 1344):
+# Abgelöst (14.12.): welt1-voll.jpg entsteht jetzt mit tools/welt-voll.ps1 (einheitlicher Stil, ohne Korb).
 # Müllhalde mit Korb, Zäunen und rissigem Boden. Die drei gemalten Tonnen werden entfernt (dort stehen im Spiel die
 # 3D-Tonnen): die Fläche wird aus dem rissigen Boden darunter gespiegelt, oben kurz in den Boden darüber überblendet.
 # Oben kommt Himmel, unten gespiegelter Boden dazu, damit das Bild jedes Handy füllt.
