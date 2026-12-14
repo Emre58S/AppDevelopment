@@ -15,6 +15,10 @@ type FullScene = { src: number; w: number; h: number; binW: number; binBottom: n
 /** Index = Pfad-Welt (0 = Welt 1). */
 export const WORLD_SCENES: (FullScene | undefined)[] = [
   { src: require("../../assets/start/welt1-voll.jpg"), w: 756, h: 2144, binW: 150, binBottom: 1215, centerX: 378 },
+  // Welt 2 (Scheune) und 3 (Blumenwiese), tools/welt-voll.ps1: Tonnenmaß wie in Welt 1 aus dem (entfernten) Korb
+  // abgeleitet – Brettbreite ≙ 0,87 Tonnen, Mastfuß 1,63 Tonnen über deren Unterkante. Welt 4: Kulisse + Waldboden.
+  { src: require("../../assets/start/welt2-voll.jpg"), w: 768, h: 1976, binW: 168, binBottom: 1066, centerX: 384 },
+  { src: require("../../assets/start/welt3-voll.jpg"), w: 768, h: 1976, binW: 138, binBottom: 1038, centerX: 384 },
 ];
 
 const cache = new Map<number, THREE.Texture>();

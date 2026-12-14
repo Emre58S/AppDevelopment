@@ -1065,7 +1065,7 @@ export const Stage = memo(function Stage({
         {!garden && scene !== "hinterhof" && <PavingJoints p={p} />}
         {!garden && scene !== "hinterhof" && <Gully />}
         {/* Hinterhof (Startschirm und Hinterhof-Runden): gemalte Kulisse, Wiese und Lattenzaun statt Häusern */}
-        {scene === "hinterhof" && <BackyardScene dirt={dirt} painted={dirt !== undefined} open={openWorld} />}
+        {scene === "hinterhof" && <BackyardScene dirt={dirt} painted={dirt !== undefined} open={openWorld} forest={openWorld && world === 3} />}
         {scene === "haus" && <HouseScene p={p} />}
         {scene === "ziegel" && <BrickScene p={p} />}
         {scene === "hof" && <YardScene p={p} />}
@@ -1074,7 +1074,7 @@ export const Stage = memo(function Stage({
       </Baked>
 
       {scene === "hinterhof" && dirt !== undefined && !openWorld && <PaintedBackdrop dirt={dirt} />}
-      {scene === "hinterhof" && dirt !== undefined && <PaintedFloor dirt={dirt} />}
+      {scene === "hinterhof" && dirt !== undefined && <PaintedFloor dirt={dirt} forest={openWorld && world === 3} />}
       {/* Welt-Kulisse bringt eigene Wolken mit */}
       {!openWorld && <Clouds color={p.cloud} calm={calm} />}
       {weather === "rain" && !calm && scene !== "hinterhof" && <Rain />}

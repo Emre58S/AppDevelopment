@@ -66,14 +66,23 @@ function groundMap(source: number, rx: number, ry: number) {
 }
 
 /** Wiese, Sandplatz und Weg mit gemalten Texturen (außerhalb von Baked: eigene Materialien). */
-export function PaintedFloor({ dirt }: { dirt: number }) {
+export function PaintedFloor({ dirt, forest = false }: { dirt: number; /** Welt 4: Waldgras wie die Kulisse, ohne Sandplatz. */ forest?: boolean }) {
   const tint = mix("#FFFFFF", "#A8A496", dirt);
   return (
     <>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.03, 4]} receiveShadow>
         <planeGeometry args={[40, 30]} />
-        <meshLambertMaterial map={groundMap(GRASS, 5, 24)} color={tint} />
+        {/* Wald (Nutzer, 14.12.: Boden wie der Hintergrund): Gras auf das satte Grün der Kulisse getönt */}
+        <meshLambertMaterial map={groundMap(GRASS, 5, 24)} color={forest ? "#8AD6CC" : tint} />
       </mesh>
+      {!forest && <SandArea tint={tint} />}
+    </>
+  );
+}
+
+function SandArea({ tint }: { tint: string }) {
+  return (
+    <>
       <mesh rotation={[-Math.PI / 2, 0, Math.PI / 9]} position={[0, -0.01, 0.35]} scale={[1.3, 1, 0.62]} receiveShadow>
         <circleGeometry args={[2.6, 9]} />
         <meshLambertMaterial map={groundMap(SAND, 3, 3)} color={tint} polygonOffset polygonOffsetFactor={-1} />
@@ -200,12 +209,37 @@ const TUFTS: [number, number][] = [
   [-1.9, 1.9], [1.8, 2.4], [-1.3, 4.9], [1.5, 5.6], [-2.2, 0.1], [2.1, -0.4], [-1.2, -1.7], [1.2, 1.7],
 ];
 
-function PaintedGround({ c, dirt }: { c: Palette; dirt: number }) {
-  const stone = mix("#C3C7C2", "#A3A39D", dirt);
+/** Fliegenpilze wie in der Waldkulisse: [x, z, Größe] */
+const MUSHROOMS: [number, number, number][] = [
+  [-1.75, 1.6, 1], [-1.95, 1.9, 0.7], [1.9, 2.9, 0.9], [-2.3, 4.6, 1.1], [2.35, 0.4, 0.8], [1.5, 5.4, 1],
+];
+/** Waldgras: kräftige Grüntöne wie die Bäume der Kulisse. */
+const FOREST_LEAVES = ["#3E9A3A", "#57B045", "#2F7F33"];
+
+function PaintedGround({ c, dirt, forest }: { c: Palette; dirt: number; forest: boolean }) {
+  const stone = forest ? "#8E949A" : mix("#C3C7C2", "#A3A39D", dirt);
+  const leaves = forest ? FOREST_LEAVES : c.leaves;
   return (
     <>
+      {/* Wald: Fliegenpilze statt Trittsteinen (wie in der Kulisse) */}
+      {forest &&
+        MUSHROOMS.map(([x, z, s]) => (
+          <group key={x} position={[x, 0, z]} scale={s}>
+            <mesh position={[0, 0.09, 0]} material={lowpoly("#F3EAD8")}>
+              <cylinderGeometry args={[0.045, 0.06, 0.18, 6]} />
+            </mesh>
+            <mesh position={[0, 0.18, 0]} material={lowpoly("#E0332B")} castShadow>
+              <sphereGeometry args={[0.14, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2]} />
+            </mesh>
+            {[[0.05, 0.27, 0.06], [-0.07, 0.24, 0.03], [0.02, 0.23, -0.09]].map(([dx, dy, dz], k) => (
+              <mesh key={k} position={[dx, dy, dz]} material={lowpoly("#FFFFFF")}>
+                <icosahedronGeometry args={[0.022, 0]} />
+              </mesh>
+            ))}
+          </group>
+        ))}
       {/* Wiese, Sandplatz und Weg: PaintedFloor (gemalte Texturen, außerhalb von Baked) */}
-      {STEPS.map(([x, z, r]) => (
+      {!forest && STEPS.map(([x, z, r]) => (
         <mesh key={z} position={[x, 0.02, z]} rotation={[0, z, 0]} scale={[1, 1, 0.75]} material={lowpoly(stone)} receiveShadow>
           <cylinderGeometry args={[r, r * 1.08, 0.07, 6]} />
         </mesh>
@@ -217,18 +251,18 @@ function PaintedGround({ c, dirt }: { c: Palette; dirt: number }) {
       ))}
       {TUFTS.map(([x, z]) =>
         [-0.07, 0, 0.07].map((dx, k) => (
-          <mesh key={`${x}-${k}`} position={[x + dx, 0.11, z]} rotation={[0, 0, dx * 4]} material={lowpoly(c.leaves[k])}>
+          <mesh key={`${x}-${k}`} position={[x + dx, 0.11, z]} rotation={[0, 0, dx * 4]} material={lowpoly(leaves[k])}>
             <coneGeometry args={[0.045, 0.24, 3]} />
           </mesh>
         )),
       )}
       {BUSHES.map(([x, z, r]) => (
         <group key={x} position={[x, r * 0.7, z]}>
-          <mesh material={lowpoly(c.leaves[1])} castShadow>
+          <mesh material={lowpoly(leaves[1])} castShadow>
             <icosahedronGeometry args={[r, 1]} />
           </mesh>
-          {/* rosa Blüten auf der Vorderseite */}
-          {[[-0.45, 0.35, 0.75], [0.3, 0.55, 0.7], [0.55, 0.05, 0.8], [-0.15, -0.1, 0.95], [0.05, 0.8, 0.5]].map(([fx, fy, fz], k) => (
+          {/* rosa Blüten auf der Vorderseite (nicht im Wald) */}
+          {!forest && [[-0.45, 0.35, 0.75], [0.3, 0.55, 0.7], [0.55, 0.05, 0.8], [-0.15, -0.1, 0.95], [0.05, 0.8, 0.5]].map(([fx, fy, fz], k) => (
             <mesh key={k} position={[fx * r, fy * r, fz * r]} material={lowpoly(mix(k % 2 ? "#F49AB8" : "#FFC2D4", "#A89CA0", dirt))}>
               <icosahedronGeometry args={[0.075, 0]} />
             </mesh>
@@ -387,12 +421,12 @@ function Cloud({ x, y, s, color }: { x: number; y: number; s: number; color: str
   );
 }
 
-export function BackyardScene({ dirt = 0, painted = false, open = false }: { dirt?: number; painted?: boolean; open?: boolean }) {
+export function BackyardScene({ dirt = 0, painted = false, open = false, forest = false }: { dirt?: number; painted?: boolean; open?: boolean; forest?: boolean }) {
   const c = palette(dirt);
   const litter = Math.round(dirt * LITTER.length);
   return (
     <>
-      {painted ? <PaintedGround c={c} dirt={dirt} /> : <Floor c={c} />}
+      {painted ? <PaintedGround c={c} dirt={dirt} forest={forest} /> : <Floor c={c} />}
       {/* Baumreihe in der Ferne zwischen den Häusern */}
       {!painted && [-1.5, -0.9, -0.3, 0.35, 0.95, 1.55].map((x, i) => (
         <mesh key={x} position={[x, 1.75 + (i % 2) * 0.18, -6.5]} material={lowpoly(c.leaves[i % 3])}>
