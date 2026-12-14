@@ -504,6 +504,7 @@ export const de = {
   "arena.hint": "Wirf jeden Gegenstand in die richtige Tonne!",
   "arena.wrong": "{item} gehört zu: {bin}",
   "arena.places": "Trick-Orte",
+  "arena.milestone": "Serie {n}! +{xp} XP extra",
   "settings.learnReason.desc": "Üben und Tagesaufgabe: kurz, warum es falsch war",
   "settings.data": "Daten",
   "settings.showTips": "Tipps wieder zeigen",

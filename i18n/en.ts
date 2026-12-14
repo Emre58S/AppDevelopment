@@ -505,6 +505,7 @@ export const en: Translations = {
   "arena.hint": "Throw each item into the right bin!",
   "arena.wrong": "{item} goes in: {bin}",
   "arena.places": "Trick spots",
+  "arena.milestone": "Streak {n}! +{xp} bonus XP",
   "settings.learnReason.desc": "Practice and daily task: briefly, why it was wrong",
   "settings.data": "Data",
   "settings.showTips": "Show tips again",

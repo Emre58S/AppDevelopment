@@ -4,6 +4,10 @@
 // ein anderer Gegenstand; richtig eingeworfen zählt die Serie hoch, daneben oder falsche Tonne beginnt sie neu
 // (mit freundlichem Hinweis, wohin er gehört). Oben eine kleine Serie-/Rekord-Anzeige, unten die kompakte
 // Tagesmission und der Weg zu den Trick-Orten. Der Hof wird mit jeder geschafften Welt sauberer (wie vorher).
+//
+// Belohnung (Nutzer, 14.12.): jeder richtige Wurf gibt ein wenig XP (die Kopfleiste zählt sofort mit) und zählt
+// für die Tagesmissionen und den Lernstand im Regal wie in den Runden; bei Serie 5, 10, 20 … gibt es Extra-XP.
+// Treffer klingen nach ihrem Material (Glas klirrt, Dose scheppert).
 
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
@@ -13,15 +17,17 @@ import { Animated, type ImageStyle, Pressable, StyleSheet, Text, useWindowDimens
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useShell } from "@/components/nav/shell-context";
+import { addLiveXp } from "@/components/nav/wood-top-bar";
 import { StartYard } from "@/components/start/start-yard";
 import { tapHaptic } from "@/components/ui/press";
 import { type Item } from "@/constants/items";
 import { BACKYARD_BINS, getBinByCategory } from "@/game/bins";
 import { cleanWorlds } from "@/game/campaign";
-import { type Mission, type MissionDay, missionProgress } from "@/game/missions";
+import { itemMaterial } from "@/game/item-mass";
+import { addMissionCounts, type Mission, MISSION_XP, type MissionDay, missionProgress } from "@/game/missions";
 import { useAppSettings, useI18n } from "@/providers/app-settings";
-import { sfx } from "@/utils/sfx";
-import { getCampaignStars, getMissionDay, getNumber, setNumber, StorageKeys } from "@/utils/storage";
+import { sfx, sfxMaterial } from "@/utils/sfx";
+import { getCampaignStars, getMissionDay, getNumber, queueThrowRecord, setNumber, StorageKeys } from "@/utils/storage";
 
 const WOOD_BUTTON = require("@/assets/online/entwurf/knopf-holz.png");
 const PARCHMENT = require("@/assets/regal/pergament-breit.png");
@@ -29,6 +35,9 @@ const INK = "#4A2B14";
 const WOOD_INK = "#5A3517";
 /** Geschaffte Welten, ab denen der Hof ganz sauber ist. */
 const CLEAN_WORLDS = 6;
+/** XP je richtigem Wurf – bewusst klein (freies Üben ohne Ende), dazu Extra bei Serien-Marken. */
+const ARENA_XP = 2;
+const MILESTONES = [5, 10, 20, 30, 50, 75, 100];
 
 export function TrickArena() {
   const window = useWindowDimensions();
@@ -41,8 +50,11 @@ export function TrickArena() {
   const [day, setDay] = useState<MissionDay | null>(null);
   const [best, setBest] = useState(0);
   const [combo, setCombo] = useState(0);
-  /** Hinweis nach einem Fehlwurf: was es war und wohin es gehört. */
-  const [wrong, setWrong] = useState<{ item: Item; bin: string } | null>(null);
+  /** Kurze Meldung über dem Hof: wohin ein Fehlwurf gehört, Serien-Marke, Tagesmission geschafft. */
+  const [note, setNote] = useState<{ text: string; good: boolean } | null>(null);
+  /** „+N XP“, das vom Serien-Schild aufsteigt. */
+  const [gain, setGain] = useState(0);
+  const [rise] = useState(() => new Animated.Value(0));
   useFocusEffect(
     useCallback(() => {
       let active = true;
@@ -68,13 +80,23 @@ export function TrickArena() {
     pop.setValue(1.35);
     Animated.spring(pop, { toValue: 1, speed: 20, bounciness: 14, useNativeDriver: true }).start();
   };
-  const hideWrong = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(hideWrong.current), []);
+  const hideNote = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(hideNote.current), []);
+  const showNote = (text: string, good: boolean) => {
+    clearTimeout(hideNote.current);
+    setNote({ text, good });
+    hideNote.current = setTimeout(() => setNote(null), 2600);
+  };
+  const showGain = (xp: number) => {
+    setGain(xp);
+    rise.setValue(0);
+    Animated.timing(rise, { toValue: 1, duration: 900, useNativeDriver: true }).start();
+  };
 
   const onHit = (index: number, _at: { x: number; y: number }, item: Item) => {
-    clearTimeout(hideWrong.current);
+    const bin = getBinByCategory(item.category);
     if (BACKYARD_BINS[index]?.category === item.category) {
-      setWrong(null);
+      sfxMaterial(itemMaterial(item));
       const next = combo + 1;
       setCombo(next);
       bump();
@@ -82,14 +104,28 @@ export function TrickArena() {
         setBest(next);
         setNumber(StorageKeys.ARENA_BEST, next).catch(() => undefined);
       }
+      // XP: klein je Wurf, Extra bei Serien-Marken; Tagesmission wie in den Runden
+      const bonus = MILESTONES.includes(next) ? next : 0;
+      let xp = ARENA_XP + bonus;
+      queueThrowRecord({ correct: true, xp, item: item.name, bin: bin?.key, streak: next });
+      if (day) {
+        const m = addMissionCounts(day, { bins: bin ? { [bin.key]: 1 } : {}, correct: 1, maxStreak: next, stations: 0, online: 0 });
+        setDay(m.day);
+        if (m.newlyDone.length > 0) {
+          xp += m.newlyDone.length * MISSION_XP;
+          sfx("levelup");
+          showNote(t("mission.doneBanner", { xp: m.newlyDone.length * MISSION_XP }), true);
+        } else if (bonus) showNote(t("arena.milestone", { n: next, xp: bonus }), true);
+      } else if (bonus) showNote(t("arena.milestone", { n: next, xp: bonus }), true);
+      addLiveXp(xp);
+      showGain(xp);
       return;
     }
-    // Falsche Tonne: nie strafend – nur zeigen, wohin es gehört
+    // Falsche Tonne: nie strafend – nur zeigen, wohin es gehört (zählt für den Lernstand im Regal)
     sfx("wrong");
     setCombo(0);
-    const right = getBinByCategory(item.category);
-    setWrong({ item, bin: right ? t(right.labelKey) : item.category });
-    hideWrong.current = setTimeout(() => setWrong(null), 2600);
+    queueThrowRecord({ correct: false, xp: 0, item: item.name, bin: bin?.key });
+    showNote(t("arena.wrong", { item: itemName(item), bin: bin ? t(bin.labelKey) : item.category }), false);
   };
   const onMiss = () => setCombo(0);
 
@@ -130,6 +166,18 @@ export function TrickArena() {
               {t("arena.combo", { n: combo })}
             </Text>
           </Animated.View>
+          {gain > 0 && (
+            <Animated.Text
+              allowFontScaling={false}
+              style={[
+                styles.gain,
+                { opacity: rise.interpolate({ inputRange: [0, 0.2, 0.75, 1], outputRange: [0, 1, 1, 0] }) },
+                { transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [6, -26] }) }] },
+              ]}
+            >
+              +{gain} XP
+            </Animated.Text>
+          )}
         </View>
         <View style={styles.score}>
           <Image source={WOOD_BUTTON} contentFit="fill" style={StyleSheet.absoluteFill as ImageStyle} />
@@ -143,10 +191,10 @@ export function TrickArena() {
       </View>
 
       {/* Hinweis: am Anfang die Aufgabe, nach einem Fehlwurf, wohin es gehört */}
-      {(wrong || best === 0) && (
-        <View pointerEvents="none" style={[styles.hint, { top: top + 56 }]}>
+      {(note || best === 0) && (
+        <View pointerEvents="none" style={[styles.hint, note?.good && styles.hintGood, { top: top + 56 }]}>
           <Text allowFontScaling={false} style={styles.hintText}>
-            {wrong ? t("arena.wrong", { item: itemName(wrong.item), bin: wrong.bin }) : t("arena.hint")}
+            {note ? note.text : t("arena.hint")}
           </Text>
         </View>
       )}
@@ -220,7 +268,19 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: "#A0683A",
   },
+  hintGood: { backgroundColor: "rgba(226,245,206,0.95)", borderColor: "#4E9A2F" },
   hintText: { fontFamily: "Fredoka_700Bold", fontSize: 15, color: WOOD_INK, textAlign: "center" },
+  gain: {
+    position: "absolute",
+    alignSelf: "center",
+    top: 44,
+    fontFamily: "Fredoka_700Bold",
+    fontSize: 15,
+    color: "#FFE07A",
+    textShadowColor: "#6B3E1C",
+    textShadowOffset: { width: 0, height: 1.5 },
+    textShadowRadius: 0,
+  },
   bottomRow: { position: "absolute", left: 10, right: 10, flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" },
   // Klein und dezent (Nutzer, 14.12.): kleines Holzschild statt großem blauem Knopf
   places: { height: 34, flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 11, paddingBottom: 2, opacity: 0.92 },

@@ -7,7 +7,7 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { router, useFocusEffect } from "expo-router";
-import { type ReactNode, useCallback, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { type ImageStyle, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -19,6 +19,13 @@ import { type FlameStatus } from "@/utils/streak";
 
 const WOOD_BUTTON = require("@/assets/online/entwurf/knopf-holz.png");
 const INK = "#4A2B14";
+
+/** XP, die gerade auf der Seite verdient wurden (Trickwurf-Arena) – die Leiste zählt sofort mit; gespeichert wird
+ *  gebündelt (queueThrowRecord), beim nächsten Laden steht derselbe Wert im Speicher. */
+const xpListeners = new Set<(n: number) => void>();
+export function addLiveXp(n: number) {
+  xpListeners.forEach((l) => l(n));
+}
 
 /** Höhe der Leiste unter dem oberen Sicherheitsabstand. */
 export const WOOD_TOP_BAR = 60;
@@ -67,6 +74,14 @@ export function WoodTopBar() {
       };
     }, []),
   );
+
+  useEffect(() => {
+    const listen = (n: number) => setXp((v) => v + n);
+    xpListeners.add(listen);
+    return () => {
+      xpListeners.delete(listen);
+    };
+  }, []);
 
   const { level, xpIntoLevel, nextLevelXP, levelStartXP } = getLevelProgress(xp);
   const span = Math.max(1, nextLevelXP - levelStartXP);
