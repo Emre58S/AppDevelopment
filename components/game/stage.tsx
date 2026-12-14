@@ -961,6 +961,8 @@ export const Stage = memo(function Stage({
     return weather === "rain" ? overcast(LIGHT) : LIGHT;
   }, [weather, scene, dirt]);
   const garden = scene === "garten";
+  /** Pfad-Welt mit eigener gemalter Kulisse (WorldBackdrop in game-scene.tsx). */
+  const openWorld = scene === "hinterhof" && world !== undefined && WORLD_BACKDROPS[world] !== undefined;
 
   // Drinnen: kein Himmel, kein Wetter – Küche mit Fliesenboden oder Büro mit Teppichfliesen
   if (scene === "kueche" || scene === "buero") {
@@ -1051,7 +1053,7 @@ export const Stage = memo(function Stage({
         {!garden && scene !== "hinterhof" && <PavingJoints p={p} />}
         {!garden && scene !== "hinterhof" && <Gully />}
         {/* Hinterhof (Startschirm und Hinterhof-Runden): gemalte Kulisse, Wiese und Lattenzaun statt Häusern */}
-        {scene === "hinterhof" && <BackyardScene dirt={dirt} painted={dirt !== undefined} />}
+        {scene === "hinterhof" && <BackyardScene dirt={dirt} painted={dirt !== undefined} open={openWorld} />}
         {scene === "haus" && <HouseScene p={p} />}
         {scene === "ziegel" && <BrickScene p={p} />}
         {scene === "hof" && <YardScene p={p} />}
@@ -1059,9 +1061,10 @@ export const Stage = memo(function Stage({
         {garden && <GardenScene p={p} />}
       </Baked>
 
-      {scene === "hinterhof" && dirt !== undefined && <PaintedBackdrop dirt={dirt} backdrop={world === undefined ? undefined : WORLD_BACKDROPS[world]} />}
+      {scene === "hinterhof" && dirt !== undefined && !openWorld && <PaintedBackdrop dirt={dirt} />}
       {scene === "hinterhof" && dirt !== undefined && <PaintedFloor dirt={dirt} />}
-      <Clouds color={p.cloud} calm={calm} />
+      {/* Welt-Kulisse bringt eigene Wolken mit */}
+      {!openWorld && <Clouds color={p.cloud} calm={calm} />}
       {weather === "rain" && !calm && scene !== "hinterhof" && <Rain />}
     </>
   );

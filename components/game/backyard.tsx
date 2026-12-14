@@ -5,7 +5,10 @@
 // berührt den Wurf. Auf dem Startschirm (painted) steht statt Häusern die gemalte Kulisse aus dem
 // Regal-Entwurf hinter dem Zaun (Nutzer, 13.12.: Hintergrund im Stil von Pfad/Online/Regal).
 
+import { useThree } from "@react-three/fiber/native";
 import * as THREE from "three";
+
+import { CAMERA_FOV } from "@/game/layout";
 
 import { lowpoly } from "./materials";
 
@@ -99,6 +102,29 @@ export function PaintedBackdrop({ dirt, backdrop = YARD }: { dirt: number; backd
       <mesh position={[0, BOTTOM + H + 3, -7.05]}>
         <planeGeometry args={[W, 6.4]} />
         <meshBasicMaterial color={mix(backdrop.top, "#658CA1", dirt)} fog={false} toneMapped={false} />
+      </mesh>
+    </>
+  );
+}
+
+/** Welt-Kulisse ganz (Nutzer, 14.12.: „das Bild 1:1“): direkt hinter den Tonnen, unten auf dem Boden, so breit wie
+ *  der Bildschirm in dieser Tiefe – ohne Hecke und Zaun davor. Darüber geht der Himmel in seiner Farbe weiter. */
+export function WorldBackdrop({ world, camZ }: { world: number; camZ: number }) {
+  const backdrop = WORLD_BACKDROPS[world];
+  const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height));
+  if (!backdrop) return null;
+  const Z = -7.5;
+  const W = 2 * (camZ - Z) * Math.tan(THREE.MathUtils.degToRad(CAMERA_FOV / 2)) * aspect * 1.12;
+  const H = W * (backdrop.h / backdrop.w);
+  return (
+    <>
+      <mesh position={[0, H / 2 + 0.15, Z]}>
+        <planeGeometry args={[W, H]} />
+        <meshBasicMaterial map={paintedMap(backdrop.src)} fog={false} toneMapped={false} />
+      </mesh>
+      <mesh position={[0, H + 6 + 0.14, Z - 0.05]}>
+        <planeGeometry args={[W * 1.6, 12]} />
+        <meshBasicMaterial color={backdrop.top} fog={false} toneMapped={false} />
       </mesh>
     </>
   );
@@ -361,7 +387,7 @@ function Cloud({ x, y, s, color }: { x: number; y: number; s: number; color: str
   );
 }
 
-export function BackyardScene({ dirt = 0, painted = false }: { dirt?: number; painted?: boolean }) {
+export function BackyardScene({ dirt = 0, painted = false, open = false }: { dirt?: number; painted?: boolean; open?: boolean }) {
   const c = palette(dirt);
   const litter = Math.round(dirt * LITTER.length);
   return (
@@ -375,7 +401,8 @@ export function BackyardScene({ dirt = 0, painted = false }: { dirt?: number; pa
       ))}
       {!painted && <Cloud x={-2.1} y={4.9} s={1} color={c.cloud} />}
       {!painted && <Cloud x={1.9} y={5.5} s={0.75} color={c.cloud} />}
-      {painted ? <RailFence c={c} dirt={dirt} /> : <Fence c={c} dirt={dirt} />}
+      {/* open: Welt-Kulisse steht frei hinter den Tonnen (kein Zaun, keine Hecke) */}
+      {open ? null : painted ? <RailFence c={c} dirt={dirt} /> : <Fence c={c} dirt={dirt} />}
       <Hoop />
       {!painted && <House x={-2.5} wall={c.walls[0]} c={c} />}
       {!painted && <House x={2.55} wall={c.walls[1]} c={c} />}
