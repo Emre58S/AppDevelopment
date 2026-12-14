@@ -8,11 +8,13 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { Image, type ImageSource } from "expo-image";
-import { type ComponentRef, type ReactNode, useEffect, useRef } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from "react";
+import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { useShell } from "@/components/nav/shell-context";
-import { press, tapHaptic } from "@/components/ui/press";
+import { FadeIn } from "@/components/ui/fade-in";
+import { tapHaptic } from "@/components/ui/press";
+import { useAppSettings } from "@/providers/app-settings";
 import { type AreaKey } from "@/constants/areas";
 import { sfx } from "@/utils/sfx";
 
@@ -58,9 +60,32 @@ export function OnlineScene({ scrollKey, area, padTop = 12, children }: { scroll
 }
 
 /** Auswahl im Startblatt (Online-Gegner / Gegen deinen Ghost): blaue Zeile mit Symbol. */
-export function OptionRow({ icon, title, desc, onPress }: { icon: ImageSource; title: string; desc: string; onPress: () => void }) {
+export function OptionRow({
+  icon,
+  title,
+  desc,
+  onPress,
+  index = 0,
+}: {
+  icon: ImageSource;
+  title: string;
+  desc: string;
+  onPress: () => void;
+  /** Reihenfolge im Blatt: die Karten gleiten nacheinander herein */
+  index?: number;
+}) {
+  const { reduceMotion } = useAppSettings();
+  const [scale] = useState(() => new Animated.Value(1));
+  const springTo = (v: number) => {
+    if (reduceMotion) return;
+    Animated.spring(scale, { toValue: v, damping: 12, stiffness: 320, useNativeDriver: true }).start();
+  };
   return (
+    <FadeIn delay={120 + index * 70}>
+    <Animated.View style={{ transform: [{ scale }] }}>
     <Pressable
+      onPressIn={() => springTo(0.96)}
+      onPressOut={() => springTo(1)}
       accessibilityRole="button"
       accessibilityLabel={`${title}. ${desc}`}
       onPress={() => {
@@ -68,10 +93,17 @@ export function OptionRow({ icon, title, desc, onPress }: { icon: ImageSource; t
         tapHaptic();
         onPress();
       }}
-      style={({ pressed }) => [styles.option, pressed && press.pressed]}
+      style={({ pressed }) => [styles.option, pressed && styles.optionPressed]}
     >
-      {/* Low-Poly-Relief: helle Facette oben, dunklere unten, feine Kante */}
-      <LinearGradient colors={["#4F8FD4", "#2D6FB3", "#255E9B"]} locations={[0, 0.55, 1]} style={[StyleSheet.absoluteFill, styles.optionFace]} />
+      {/* Low-Poly-Relief: zwei harte, schräge Facetten statt weichem Verlauf, klare Lichtkante oben */}
+      <LinearGradient
+        colors={["#5C9ADD", "#4888CE", "#2D6FB3", "#2760A0"]}
+        locations={[0, 0.4, 0.4, 1]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0.6 }}
+        style={[StyleSheet.absoluteFill, styles.optionFace]}
+      />
+      <View pointerEvents="none" style={styles.optionFacetLow} />
       <View pointerEvents="none" style={styles.optionFacet} />
       <View style={styles.iconBadge}>
         <Image source={icon} style={styles.icon40} accessibilityIgnoresInvertColors />
@@ -88,6 +120,8 @@ export function OptionRow({ icon, title, desc, onPress }: { icon: ImageSource; t
         <MaterialCommunityIcons name="play" size={22} color="#FFFFFF" />
       </View>
     </Pressable>
+    </Animated.View>
+    </FadeIn>
   );
 }
 
@@ -139,8 +173,18 @@ const styles = StyleSheet.create({
     boxShadow: "0px 3px 6px rgba(74,43,20,0.25)",
   },
   optionFace: { borderRadius: 16 },
-  // schräge helle Facette oben links wie bei den Holz-Knöpfen
-  optionFacet: { position: "absolute", left: 10, right: "45%", top: 3, height: 3, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.35)" },
+  optionPressed: { opacity: 0.94 },
+  // klare Lichtkante oben über die ganze Breite; unten rechts eine dunklere Facette
+  optionFacet: { position: "absolute", left: 12, right: 12, top: 2, height: 2, borderRadius: 1, backgroundColor: "rgba(255,255,255,0.6)" },
+  optionFacetLow: {
+    position: "absolute",
+    right: -30,
+    bottom: -40,
+    width: 160,
+    height: 60,
+    transform: [{ rotate: "-14deg" }],
+    backgroundColor: "rgba(15,50,95,0.22)",
+  },
   iconBadge: {
     width: 48,
     height: 48,

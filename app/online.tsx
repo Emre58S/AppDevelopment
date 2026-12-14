@@ -562,16 +562,17 @@ export default function OnlineScreen() {
       </Sheet>
 
       <Sheet visible={competeOpen} title={t("online.compete")} onClose={() => setCompeteOpen(false)}>
-        <OptionRow icon={ONLINE_ICONS.uhr} title={t("sprint.title")} desc={todayText(sprintToday)} onPress={() => pickCompete("sprint")} />
-        <OptionRow icon={ONLINE_ICONS.schild} title={t("survival.title")} desc={todayText(survivalToday)} onPress={() => pickCompete("survival")} />
+        <OptionRow icon={ONLINE_ICONS.uhr} title={t("sprint.title")} desc={todayText(sprintToday)} onPress={() => pickCompete("sprint")} index={0} />
+        <OptionRow icon={ONLINE_ICONS.schild} title={t("survival.title")} desc={todayText(survivalToday)} onPress={() => pickCompete("survival")} index={1} />
         <OptionRow
           icon={ONLINE_ICONS.geist}
           title={t("home.ghostShort")}
           desc={ghostToday === null ? t("online.ghostShort") : t("online.bestOf", { n: ghostToday, total: GHOST_ITEMS })}
           onPress={() => pickCompete("ghost")}
+          index={2}
         />
         {/* Eindeutig vom „Parcours des Tages“ oben abgesetzt: hier gegen einen Freund */}
-        <OptionRow icon={ONLINE_ICONS.ziel} title={t("online.parcoursDuel")} desc={t("online.pickFriend")} onPress={() => pickCompete("parcours")} />
+        <OptionRow icon={ONLINE_ICONS.ziel} title={t("online.parcoursDuel")} desc={t("online.pickFriend")} onPress={() => pickCompete("parcours")} index={3} />
       </Sheet>
 
       <Sheet visible={nameOpen} title={t("online.nameEdit")} onClose={() => setNameOpen(false)}>
