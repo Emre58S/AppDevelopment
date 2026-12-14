@@ -25,6 +25,7 @@ import { cardEdge } from "@/components/ui/chunky";
 import { ModeRow } from "@/components/areas/mode-cards";
 import { Art, BOARD_ART, BoardHeader, INK, Label, Push, useBoardLayout } from "@/components/online/online-board";
 import { Idle, Shine } from "@/components/ui/idle";
+import { CompeteBoard } from "@/components/online/compete-board";
 import { ONLINE_ICONS, OnlinePanel, OnlineScene, OptionRow, RuleRow } from "@/components/online/online-look";
 import { GHOST_ITEMS, parseRun } from "@/game/ghost";
 import { NEW_ONLINE_LOOK } from "@/game/juice";
@@ -61,7 +62,7 @@ function parcoursOfDay(day: string) {
   return PARCOURS.find((p) => p.id === id) ?? PARCOURS[0];
 }
 
-type Tab = "duel" | "friends" | "rank";
+type Tab = "duel" | "compete" | "friends" | "rank";
 /** Modi, die man gegen einen Zufallsgegner oder einen Freund spielen kann. */
 type Versus = "sprint" | "survival" | "parcours" | "ghost";
 
@@ -86,10 +87,11 @@ function Frame({
   const { scene, headerBottom } = useBoardLayout(height);
   return NEW_ONLINE_LOOK ? (
     <View style={styles.flex} onLayout={(e) => onHeight(e.nativeEvent.layout.height)}>
-      {tab === "duel" ? (
+      {tab === "duel" || tab === "compete" ? (
         <View style={styles.board}>
           {/* Kulisse mit Himmel oben und Wiese unten – deckt den ganzen Bildschirm, liegt genau unter den Karten */}
-          <Image source={BOARD_ART.scene} contentFit="fill" style={scene} accessibilityIgnoresInvertColors />
+          {/* „Wettkampf“: Kulisse weich, sonst sieht man die Flicken unter den Karten der Hauptseite */}
+          <Image source={BOARD_ART.scene} contentFit="fill" style={scene} blurRadius={tab === "compete" ? 4 : 0} accessibilityIgnoresInvertColors />
           {children}
         </View>
       ) : (
@@ -158,8 +160,6 @@ export default function OnlineScreen() {
   const [xp, setXp] = useState(0);
   const [stars, setStars] = useState(0);
   const [place, setPlace] = useState<number | null>(null);
-  /** Blatt „Wettkampf“: Zeit-Sprint, Survival, 10er-Rennen. */
-  const [competeOpen, setCompeteOpen] = useState(false);
   /** Gemessene Höhe der Seite (für die Anordnung nach Entwurf). */
   const [areaH, setAreaH] = useState<number | null>(null);
   const { k, at } = useBoardLayout(areaH);
@@ -247,7 +247,7 @@ export default function OnlineScreen() {
   /** Symbol je Modus (Startblatt). */
   const modeIcon = { sprint: ONLINE_ICONS.uhr, survival: ONLINE_ICONS.schild, parcours: ONLINE_ICONS.ziel, ghost: ONLINE_ICONS.geist }[lastMode];
   const todayText = (n: number | null) => (n === null ? t("online.todayNone") : t("online.today", { n }));
-  const headerTitle = (tab === "duel" ? t("hub.online.title") : tab === "friends" ? t("friends.title") : t("home.rank")).toUpperCase();
+  const headerTitle = (tab === "duel" || tab === "compete" ? t("hub.online.title") : tab === "friends" ? t("friends.title") : t("home.rank")).toUpperCase();
   // Bisheriger Look: Zeilen wie im übrigen Hub
   const Row = ModeRow;
   const tabOptions: { value: Tab; label: string }[] = [
@@ -256,11 +256,6 @@ export default function OnlineScreen() {
     { value: "rank", label: `🏆 ${t("home.rank")}` },
   ];
 
-  /** Wettkampf-Modus wählen: erst das Blatt schließen, dann Gegner wählen. */
-  const pickCompete = (mode: Versus) => {
-    setCompeteOpen(false);
-    setTimeout(() => openSheet(mode), 350);
-  };
   const header = NEW_ONLINE_LOOK ? (
     <BoardHeader
       height={areaH}
@@ -270,7 +265,7 @@ export default function OnlineScreen() {
       level={t("header.level.title", { n: getLevelProgress(xp).level })}
       playerLabel={`${t("header.level.title", { n: getLevelProgress(xp).level })}. ${t("online.nameEdit")}${playerName ? `: ${playerName}` : ""}`}
       // Auf der Hauptseite kein Spieler-Chip (Level steht oben in der Holzleiste); in „Freunde“ ändert er den Spitznamen
-      onPlayer={shell.inShell && tab === "duel" ? null : () => {
+      onPlayer={shell.inShell && (tab === "duel" || tab === "compete") ? null : () => {
         setNameDraft(playerName ?? "");
         setNameInvalid(false);
         setNameOpen(true);
@@ -348,7 +343,7 @@ export default function OnlineScreen() {
           </Push>
 
           {/* Brett „Wettkampf“ */}
-          <Push box={[46, 822, 664, 176]} at={at} label={`${t("online.compete")}. ${t("online.competeSub")}`} onPress={() => setCompeteOpen(true)} enter={160}>
+          <Push box={[46, 822, 664, 176]} at={at} label={`${t("online.compete")}. ${t("online.competeSub")}`} onPress={() => setTab("compete")} enter={160}>
             <Art source={BOARD_ART.plankWide} />
             <View pointerEvents="none" style={[styles.abs, { left: 26 * k, top: 24 * k, width: 154 * k, height: 126 * k }]}>
               <Idle kind="sway" amp={4} period={2600}>
@@ -426,6 +421,24 @@ export default function OnlineScreen() {
             </View>
           </Push>
         </>
+      )}
+
+      {NEW_ONLINE_LOOK && tab === "compete" && (
+        <CompeteBoard
+          height={areaH}
+          title={t("online.compete")}
+          rows={[
+            { title: t("sprint.title"), desc: todayText(sprintToday), onPress: () => openSheet("sprint") },
+            { title: t("survival.title"), desc: todayText(survivalToday), onPress: () => openSheet("survival") },
+            {
+              title: t("home.ghostShort"),
+              desc: ghostToday === null ? t("online.ghostShort") : t("online.bestOf", { n: ghostToday, total: GHOST_ITEMS }),
+              onPress: () => openSheet("ghost"),
+            },
+            // Eindeutig vom „Parcours des Tages“ abgesetzt: hier gegen einen Freund
+            { title: t("online.parcoursDuel"), desc: t("online.pickFriend"), onPress: () => openSheet("parcours") },
+          ]}
+        />
       )}
 
       {!NEW_ONLINE_LOOK && tab === "duel" && (
@@ -581,19 +594,6 @@ export default function OnlineScreen() {
         )}
       </Sheet>
 
-      <Sheet visible={competeOpen} title={t("online.compete")} onClose={() => setCompeteOpen(false)}>
-        <OptionRow icon={ONLINE_ICONS.uhr} title={t("sprint.title")} desc={todayText(sprintToday)} onPress={() => pickCompete("sprint")} index={0} />
-        <OptionRow icon={ONLINE_ICONS.schild} title={t("survival.title")} desc={todayText(survivalToday)} onPress={() => pickCompete("survival")} index={1} />
-        <OptionRow
-          icon={ONLINE_ICONS.geist}
-          title={t("home.ghostShort")}
-          desc={ghostToday === null ? t("online.ghostShort") : t("online.bestOf", { n: ghostToday, total: GHOST_ITEMS })}
-          onPress={() => pickCompete("ghost")}
-          index={2}
-        />
-        {/* Eindeutig vom „Parcours des Tages“ oben abgesetzt: hier gegen einen Freund */}
-        <OptionRow icon={ONLINE_ICONS.ziel} title={t("online.parcoursDuel")} desc={t("online.pickFriend")} onPress={() => pickCompete("parcours")} index={3} />
-      </Sheet>
 
       <Sheet visible={nameOpen} title={t("online.nameEdit")} onClose={() => setNameOpen(false)}>
         <TextInput
