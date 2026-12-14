@@ -585,7 +585,7 @@ export function ParcoursRound({
               <FloatingText key={f.id} item={f} onDone={onFloatDone} />
             ))}
             <View pointerEvents="box-none" style={[styles.top, { paddingTop: insets.top + Spacing.sm }]}>
-              <IconButton icon="x" label={t("common.close")} onPress={onExit} />
+              <IconButton subtle icon="x" label={t("common.close")} onPress={onExit} />
               <ParcoursHud title={title} task={t(level.task)} points={points} endsAt={endsAt} total={level.seconds} ghost={ghost} ghostName={ghostName} />
               <View style={styles.topSpacer} />
             </View>

@@ -142,9 +142,10 @@ const styles = StyleSheet.create({
   triesValue: { fontFamily: "Fredoka_700Bold", fontSize: 22, color: INK },
   stars: { marginTop: 2, fontSize: 20, color: "#FFC12E", textShadowColor: "#5A3517", textShadowRadius: 3 },
   itemRow: { position: "absolute", left: 24, right: 24, alignItems: "center" },
-  item: { paddingHorizontal: 28, paddingTop: 10, paddingBottom: 13 },
-  itemText: { fontFamily: "Fredoka_700Bold", fontSize: 18, color: INK, textAlign: "center" },
-  itemHint: { fontFamily: "Fredoka_600SemiBold", fontSize: 13, color: "#7A5434", textAlign: "center" },
+  // Dezent (Nutzer, 14.12.): kleineres Brett, damit Boden und Gegenstand frei bleiben
+  item: { paddingHorizontal: 24, paddingTop: 6, paddingBottom: 9, opacity: 0.92 },
+  itemText: { fontFamily: "Fredoka_700Bold", fontSize: 16, color: INK, textAlign: "center" },
+  itemHint: { fontFamily: "Fredoka_600SemiBold", fontSize: 12, color: "#7A5434", textAlign: "center" },
   hitRow: { position: "absolute", left: 0, right: 0, top: "56%", alignItems: "center" },
   hit: {
     paddingHorizontal: 30,

@@ -9,10 +9,10 @@ import { Animated, StyleSheet, View } from "react-native";
 
 import { useAppSettings } from "@/providers/app-settings";
 
-const WIDTH = 160;
+const WIDTH = 140;
 const PAD = 8;
 const INNER = WIDTH - PAD * 2;
-const STAR = 17;
+const STAR = 16;
 
 /** Stand auf der Leiste (0…1): die Sterne sitzen gleichmäßig, dazwischen läuft die Füllung nach Treffern. */
 function progress(value: number, marks: number[]) {
@@ -55,7 +55,7 @@ export function StarMeter({ value, marks }: { value: number; marks: number[] }) 
                   </Animated.View>
       </View>
       {marks.map((mark, i) => (
-        <MeterStar key={i} filled={value >= mark} left={PAD + centerOf(i, n) - STAR / 2} calm={reduceMotion} empty="rgba(122,74,36,0.35)" />
+        <MeterStar key={i} filled={value >= mark} left={PAD + centerOf(i, n) - STAR / 2} calm={reduceMotion} empty="rgba(255,241,214,0.6)" />
       ))}
     </Animated.View>
   );
@@ -89,19 +89,18 @@ const styles = StyleSheet.create({
   wrap: {
     width: WIDTH,
     // Rand (2 + unten 4) kommt dazu, damit die Sterne gleich sitzen
-    height: STAR + 16,
+    height: STAR + 10,
     alignSelf: "center",
     justifyContent: "center",
     marginTop: 4,
     paddingHorizontal: PAD,
-    borderRadius: 14,
-    boxShadow: "0px 2px 6px rgba(0,0,0,0.12)",
+    borderRadius: 13,
   },
-  // Holz-Look (Nutzer, 14.12.): Pergament mit Holzrand wie die übrige Kopfzeile
-  wood: { backgroundColor: "#FBE7C6", borderColor: "#A0683A", borderWidth: 2, borderBottomWidth: 4, borderBottomColor: "#7A4A24" },
-  woodTrack: { backgroundColor: "rgba(122,74,36,0.22)" },
-  track: { height: 5, borderRadius: 3, overflow: "hidden" },
-  fill: { width: INNER, height: 5, backgroundColor: "#3DBB63", transformOrigin: "left" },
+  // Dezent (Nutzer, 14.12.): dunkler Hauch statt Rahmen – nur Leiste und Sterne heben sich ab
+  wood: { backgroundColor: "rgba(58,34,14,0.28)" },
+  woodTrack: { backgroundColor: "rgba(255,241,214,0.35)" },
+  track: { height: 4, borderRadius: 3, overflow: "hidden" },
+  fill: { width: INNER, height: 4, backgroundColor: "#56C23F", transformOrigin: "left" },
   star: { position: "absolute", top: 5, width: STAR, height: STAR, alignItems: "center", justifyContent: "center" },
   halo: { position: "absolute", width: STAR * 2, height: STAR * 2, borderRadius: STAR, backgroundColor: "rgba(255,200,40,0.45)" },
 });

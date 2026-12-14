@@ -12,11 +12,14 @@ export function IconButton({
   label,
   onPress,
   style,
+  subtle,
 }: {
   icon: ComponentProps<typeof Feather>["name"];
   label: string;
   onPress: () => void;
   style?: StyleProp<ViewStyle>;
+  /** Im Spiel (Nutzer, 14.12.): kleiner, durchscheinend, ohne dicke Kante – lenkt nicht von der Szene ab. */
+  subtle?: boolean;
 }) {
   return (
     <Pressable
@@ -26,10 +29,10 @@ export function IconButton({
         tapHaptic();
         onPress();
       }}
-      hitSlop={6}
-      style={({ pressed }) => [styles.base, pressed && styles.down, pressed && press.pressed, style]}
+      hitSlop={subtle ? 10 : 6}
+      style={({ pressed }) => [styles.base, subtle && styles.subtle, pressed && styles.down, pressed && press.pressed, style]}
     >
-      <Feather name={icon} size={22} color="#FFF1D6" />
+      <Feather name={icon} size={subtle ? 20 : 22} color="#FFF1D6" />
     </Pressable>
   );
 }
@@ -45,6 +48,15 @@ const styles = StyleSheet.create({
     backgroundColor: "#A0683A",
     alignItems: "center",
     justifyContent: "center",
+  },
+  subtle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderBottomWidth: 1.5,
+    borderColor: "rgba(255,241,214,0.45)",
+    backgroundColor: "rgba(90,53,23,0.55)",
   },
   down: { backgroundColor: "#8A5830" },
 });

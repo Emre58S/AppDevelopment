@@ -573,7 +573,7 @@ export function SprintRound({
       {/* Oben: du gegen den Ghost, Restzeit und Tauziehen */}
       <View pointerEvents="box-none" style={[styles.top, { paddingTop: insets.top + Spacing.sm }]}>
         <View pointerEvents="box-none" style={styles.topRow}>
-          <IconButton icon="x" label={t("common.close")} onPress={askExit} />
+          <IconButton subtle icon="x" label={t("common.close")} onPress={askExit} />
           <ScoreChip p={0} points={me} hot={false} label={t("ghost.me")} calm={reduceMotion} />
           <View style={styles.counter}>
             {phase === "play" || phase === "end" ? (

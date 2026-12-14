@@ -905,10 +905,11 @@ const styles = StyleSheet.create({
   bold: { fontFamily: FontFamily.bold },
   tabular: { fontVariant: ["tabular-nums"] },
   surface: { borderRadius: Radius.pill, borderWidth: 1, ...shadow },
-  wood: { backgroundColor: "#FBE7C6", borderColor: "#A0683A", borderWidth: 2.5, borderBottomWidth: 4.5, borderBottomColor: "#7A4A24" },
+  // Dezent (Nutzer, 14.12.): leicht durchscheinendes Pergament, dünner Holzrand – die Szene bleibt sichtbar
+  wood: { backgroundColor: "rgba(251,231,198,0.8)", borderColor: "rgba(122,74,36,0.5)", borderWidth: 1.5, shadowOpacity: 0.06 },
   meterTrack: { backgroundColor: "rgba(122,74,36,0.22)" },
 
-  scorePill: { alignItems: "center", paddingHorizontal: Spacing.md, paddingTop: 4, paddingBottom: 6, minWidth: 96 },
+  scorePill: { alignItems: "center", paddingHorizontal: Spacing.md, paddingTop: 2, paddingBottom: 4, minWidth: 72 },
   scoreRow: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
   multChip: { paddingHorizontal: 7, paddingVertical: 1, borderRadius: 999 },
   feverMeter: { alignSelf: "stretch", height: 3, borderRadius: 2, overflow: "hidden", marginTop: 2 },
@@ -1015,7 +1016,7 @@ const styles = StyleSheet.create({
   goalRow: { fontSize: 15 },
 
   hudButton: {
-    minHeight: 44,
+    minHeight: 40,
     paddingHorizontal: Spacing.md,
     borderRadius: 22,
     borderWidth: 1,

@@ -430,7 +430,7 @@ export function DuelRound({ onAgain, onExit }: { onAgain: () => void; onExit: ()
       {/* Oben: Punkte beider Spieler und das Tauziehen */}
       <View pointerEvents="box-none" style={[styles.top, { paddingTop: insets.top + Spacing.sm }]}>
         <View pointerEvents="box-none" style={styles.topRow}>
-          <IconButton icon="x" label={t("common.close")} onPress={askExit} />
+          <IconButton subtle icon="x" label={t("common.close")} onPress={askExit} />
           <ScoreChip p={0} points={a.points} hot={a.streak >= DUEL_HOT} label={t(nameKey(0))} calm={reduceMotion} />
           <AppText variant="label" color="#FFFFFF" style={styles.counter}>
             {phase === "play" || phase === "end" ? `${shownIndex}/${DUEL_ITEMS}` : "VS"}

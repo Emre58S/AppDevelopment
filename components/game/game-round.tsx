@@ -1373,6 +1373,7 @@ export function GameRound({
             >
               <View pointerEvents="box-none" style={styles.topRow}>
                 <IconButton
+                  subtle
                   icon="x"
                   label={t("common.close")}
                   onPress={askExit}
