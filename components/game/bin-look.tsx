@@ -37,9 +37,9 @@ const DECAL = (color: string, opacity: number) =>
 const MAT = {
   mud: DECAL("#7A6142", 0.45),
   dust: DECAL("#A58A64", 0.4),
-  dryGrass: lowpoly("#B89A55"),
-  grass: lowpoly("#6FAE3E"),
-  grassLight: lowpoly("#93C94F"),
+  dryGrass: lowpoly("#8C7A4E"),
+  grass: lowpoly("#5E9A38"),
+  grassLight: lowpoly("#79B144"),
   stone: lowpoly("#9A958C"),
   mossBed: lowpoly("#4F8A36"),
   mossBedLight: lowpoly("#6FA845"),
@@ -157,11 +157,12 @@ export function BinGroundDecor({ look, flip }: { look: BinLook; /** Spiegeln, da
   const g = look.ground;
   const blade = g === "dry" ? MAT.dryGrass : MAT.grass;
   const bladeAlt = g === "dry" ? MAT.dryGrass : MAT.grassLight;
-  const tufts = g === "moss" ? TUFTS.slice(0, 3) : g === "dry" ? TUFTS.slice(0, 4) : TUFTS;
+  // Halme klein und an den Seiten (Nutzer, 14.12.: wirkten wie gelbe Stacheln) – Müllkippe nur Steinchen
+  const tufts = g === "dry" ? [] : g === "moss" ? TUFTS.slice(0, 3) : TUFTS.slice(0, 4);
   return (
     <group scale={[flip ? -1 : 1, 1, 1]}>
       {tufts.map(([x, z, size]) => (
-        <Tuft key={`${x},${z}`} x={x} z={z} size={size} mat={blade} alt={bladeAlt} />
+        <Tuft key={`${x},${z}`} x={x} z={z} size={size * 0.6} mat={blade} alt={bladeAlt} />
       ))}
       {(g === "dry" || g === "sprout") &&
         STONES.map(([x, z, r]) => <mesh key={x} geometry={GEO.stone} material={MAT.stone} position={[x, r * 0.5, z]} scale={[r, r * 0.7, r]} />)}

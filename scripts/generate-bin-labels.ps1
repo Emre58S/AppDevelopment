@@ -35,9 +35,9 @@ $W = 512; $H = 256
 # Schild: Holzrahmen fast über die ganze Textur, innen Pergament
 $pillW = 500; $pillH = 224
 $pillX = ($W - $pillW) / 2; $pillY = ($H - $pillH) / 2
-$frame = 22
-$dotD = 92
-$textMaxW = $pillW - 2 * $frame - 40 - $dotD - 20
+$frame = 14
+$dotD = 72
+$textMaxW = $pillW - 2 * $frame - 24 - $dotD - 14
 
 # Kleines weißes Symbol im Farbkreis (Mitte cx/cy, Kreisdurchmesser d)
 function Draw-Glyph($g, [string]$key, [float]$cx, [float]$cy, [float]$d) {
@@ -133,12 +133,12 @@ foreach ($bin in $bins) {
     $label = $bin[$lang]
 
     # Größte Schrift, bei der der Name in eine Zeile passt
-    $size = 72
+    $size = 100
     while ($size -gt 40) {
       $probe = New-Object System.Drawing.Drawing2D.GraphicsPath
       $probe.AddString($label, $family, [int][System.Drawing.FontStyle]::Regular, $size, (New-Object System.Drawing.PointF(0, 0)), $format)
       $b = $probe.GetBounds()
-      if ($b.Width -le $textMaxW -and $b.Height -le $pillH - 2 * $frame - 50) { break }
+      if ($b.Width -le $textMaxW -and $b.Height -le $pillH - 2 * $frame - 30) { break }
       $size -= 2
     }
 
@@ -166,7 +166,7 @@ foreach ($bin in $bins) {
     $text = New-Object System.Drawing.Drawing2D.GraphicsPath
     $text.AddString($label, $family, [int][System.Drawing.FontStyle]::Regular, $size, (New-Object System.Drawing.PointF(0, 0)), $format)
     $tb = $text.GetBounds()
-    $contentW = $dotD + 20 + $tb.Width
+    $contentW = $dotD + 14 + $tb.Width
     $left = ($W - $contentW) / 2
     $cy = $H / 2
 
@@ -174,7 +174,7 @@ foreach ($bin in $bins) {
     Draw-Glyph $g $bin.key ([float]($left + $dotD / 2)) ([float]$cy) ([float]$dotD)
 
     $move = New-Object System.Drawing.Drawing2D.Matrix
-    $move.Translate([float]($left + $dotD + 20 - $tb.X), [float]($cy - $tb.Height / 2 - $tb.Y))
+    $move.Translate([float]($left + $dotD + 14 - $tb.X), [float]($cy - $tb.Height / 2 - $tb.Y))
     $text.Transform($move)
     # Einheitlich dunkles Holzbraun: höchster Kontrast auf Pergament
     $ink = [System.Drawing.ColorTranslator]::FromHtml("#3E220C")
