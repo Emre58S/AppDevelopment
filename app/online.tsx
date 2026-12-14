@@ -26,7 +26,7 @@ import { ModeRow } from "@/components/areas/mode-cards";
 import { Art, BOARD_ART, BoardHeader, INK, Label, Push, useBoardLayout } from "@/components/online/online-board";
 import { Idle, Shine } from "@/components/ui/idle";
 import { CompeteBoard } from "@/components/online/compete-board";
-import { ONLINE_ICONS, OnlinePanel, OnlineScene, OptionRow, RuleRow } from "@/components/online/online-look";
+import { ONLINE_ICONS, OnlineScene, OptionRow, RuleRow } from "@/components/online/online-look";
 import { GHOST_ITEMS, parseRun } from "@/game/ghost";
 import { NEW_ONLINE_LOOK } from "@/game/juice";
 import { HubScreen } from "@/components/ui/hub";
@@ -480,9 +480,9 @@ export default function OnlineScreen() {
         </>
       )}
 
-      {tab === "friends" && (NEW_ONLINE_LOOK ? <OnlinePanel><FriendsPanel /></OnlinePanel> : <FriendsPanel />)}
+      {tab === "friends" && <FriendsPanel />}
 
-      {tab === "rank" && (NEW_ONLINE_LOOK ? <OnlinePanel><RankingPanel /></OnlinePanel> : <RankingPanel />)}
+      {tab === "rank" && <RankingPanel />}
 
       <Sheet visible={picked !== null} title={NEW_ONLINE_LOOK && lastMode === "parcours" ? t("online.parcoursDuel") : pickedTitle} onClose={() => setPicked(null)}>
         {/* „Parcours · Freundesduell“ fragt nur nach dem Freund; Zufallsgegner gibt es oben bei „Spielen“ */}

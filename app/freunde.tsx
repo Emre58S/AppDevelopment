@@ -7,24 +7,18 @@
 import { Feather } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, Share, StyleSheet, TextInput, View } from "react-native";
-
-import { AppText } from "@/components/ui/app-text";
+import { ActivityIndicator, Alert, Pressable, Share, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { Avatar } from "@/components/areas/people";
-import { Sheet } from "@/components/ui/sheet";
-import { Chunky, cardEdge } from "@/components/ui/chunky";
-import { Button } from "@/components/ui/button";
-import { HubScreen } from "@/components/ui/hub";
-import { IconButton } from "@/components/ui/icon-button";
+import { PlaquePage } from "@/components/ui/plaque-page";
 import { press, tapHaptic } from "@/components/ui/press";
-import { AREAS } from "@/constants/areas";
-import { Radius, Spacing } from "@/constants/theme";
+import { Sheet } from "@/components/ui/sheet";
+import { WOOD_COLORS, WoodButton, WoodCard, woodDivider, woodText } from "@/components/ui/wood";
 import { dailyParcoursId } from "@/game/parcours";
 import { readCode } from "@/game/ghost-track";
 import { PARCOURS } from "@/game/trick-levels";
 import { type TranslationKey } from "@/i18n";
-import { useAppTheme, useI18n } from "@/providers/app-settings";
+import { useI18n } from "@/providers/app-settings";
 import {
   addFriend,
   fetchFriends,
@@ -54,7 +48,6 @@ const ERROR_TEXT: Record<FriendError, TranslationKey> = {
 /** Inhalt „Freunde“ – ohne Kopf, damit er auch als Reiter im Online-Bereich stehen kann. */
 export function FriendsPanel() {
   const { t } = useI18n();
-  const { scheme, colors } = useAppTheme();
   const [code, setCode] = useState<string | null>(null);
   const [friends, setFriends] = useState<Friend[] | null>(null);
   /** Freunde, die heute mehr (oder gleich viel) geschafft haben als ich. */
@@ -176,27 +169,23 @@ export function FriendsPanel() {
   return (
     <View style={styles.panel}>
       {!leaderboardReady ? (
-        <AppText tone="textSecondary" center>
-          {t("friends.offline")}
-        </AppText>
+        <WoodCard>
+          <Text style={[woodText.body, styles.centerText]}>{t("friends.offline")}</Text>
+        </WoodCard>
       ) : state !== "idle" ? (
-        <View style={styles.center}>
-          <AppText tone="textSecondary" center>
-            {t(state === "setup" ? "rank.setup" : "rank.error")}
-          </AppText>
-          <Button title={t("common.retry")} icon="refresh-cw" variant="secondary" onPress={() => load()} />
-        </View>
+        <WoodCard style={styles.center}>
+          <Text style={[woodText.body, styles.centerText]}>{t(state === "setup" ? "rank.setup" : "rank.error")}</Text>
+          <WoodButton title={t("common.retry")} onPress={() => load()} icon={<Feather name="refresh-cw" size={18} color="#FFFFFF" />} />
+        </WoodCard>
       ) : !code || !friends ? (
-        <ActivityIndicator color={colors.primary} />
+        <ActivityIndicator color="#FFFFFF" />
       ) : (
         <>
           {/* Offene Herausforderungen: Freunde, die heute vorgelegt haben */}
           {open.length > 0 && (
-            <View style={[styles.card, { backgroundColor: colors.goldSoft, borderColor: colors.border }]}>
-              <AppText variant="label" color={colors.onGoldSoft}>
-                ⚔️ {t("friends.open")}
-              </AppText>
-              {open.map((c) => (
+            <WoodCard style={[styles.card, styles.openCard]}>
+              <Text style={woodText.title}>⚔️ {t("friends.open")}</Text>
+              {open.map((c, i) => (
                 // Ganze Zeile antippbar (für VoiceOver bleibt der Knopf das eine Ziel)
                 <Pressable
                   key={`${c.code}-${c.mode}`}
@@ -205,22 +194,22 @@ export function FriendsPanel() {
                     tapHaptic();
                     takeOn(c);
                   }}
-                  style={({ pressed }) => [styles.row, pressed && press.pressedLarge]}
+                  style={({ pressed }) => [styles.row, styles.openRow, i > 0 && woodDivider, pressed && press.pressedLarge]}
                 >
                   <View style={styles.flex}>
-                    <AppText variant="body" color={colors.onGoldSoft} numberOfLines={1}>
+                    <Text style={woodText.body} numberOfLines={1}>
                       {c.mode === "sprint" ? "⏱️" : c.mode === "survival" ? "🛡️" : "🎯"}{" "}
                       {t(c.mode === "parcours" ? "friends.openRowPoints" : "friends.openRow", { name: c.name, n: c.correct })}
-                    </AppText>
+                    </Text>
                     {/* Gleichstand: kurze eigene Zeile, damit nichts abgeschnitten wird */}
                     {c.tie && (
-                      <AppText variant="caption" color={colors.onGoldSoft} numberOfLines={2}>
+                      <Text style={woodText.muted} numberOfLines={2}>
                         {t("friends.openRowTie")}
-                      </AppText>
+                      </Text>
                     )}
                     {/* Ziel vor Augen: so viele mehr als mein Bestes von heute gewinnen */}
                     {c.need !== undefined && (
-                      <AppText variant="caption" color={colors.onGoldSoft} numberOfLines={2}>
+                      <Text style={woodText.muted} numberOfLines={2}>
                         {t(
                           c.mode === "parcours"
                             ? c.need === 1
@@ -231,101 +220,95 @@ export function FriendsPanel() {
                               : "friends.openNeed",
                           { n: c.need },
                         )}
-                      </AppText>
+                      </Text>
                     )}
                   </View>
-                  <Button title={t("friends.go")} icon="play" onPress={() => takeOn(c)} />
+                  <WoodButton title={t("friends.go")} onPress={() => takeOn(c)} icon={<Feather name="play" size={16} color="#FFFFFF" />} style={styles.goButton} />
                 </Pressable>
               ))}
-            </View>
+            </WoodCard>
           )}
 
           {/* Liste */}
           {friends.length > 0 && (
-            <AppText variant="overline" tone="textSecondary" accessibilityRole="header">
+            <Text style={[woodText.onGrass, styles.overline]} accessibilityRole="header">
               {t("friends.week").toUpperCase()}
-            </AppText>
+            </Text>
           )}
           {friends.length === 0 ? (
-            <View style={[styles.emptyCard, { backgroundColor: colors.surface, borderColor: colors.border }, cardEdge(colors.border)]}>
-              <AppText style={styles.emptyEmoji}>👋</AppText>
-              <AppText tone="textSecondary" center>
-                {t("friends.empty")}
-              </AppText>
-            </View>
+            <WoodCard style={styles.emptyCard}>
+              <Text style={styles.emptyEmoji}>👋</Text>
+              <Text style={[woodText.body, styles.centerText]}>{t("friends.empty")}</Text>
+            </WoodCard>
           ) : (
             <View style={styles.friendCards}>
               {friends.map((f) => (
-                <View
-                  key={f.code}
-                  style={[styles.friendCard, { backgroundColor: colors.surface, borderColor: colors.border }, cardEdge(colors.border)]}
-                >
+                <WoodCard key={f.code} style={styles.friendCard}>
                   <Avatar name={f.name} size={44} />
                   <View style={styles.flex}>
-                    <AppText variant="label" numberOfLines={1}>
+                    <Text style={woodText.title} numberOfLines={1}>
                       {f.name}
-                    </AppText>
+                    </Text>
                     {/* Bestwerte als kleine Pillen */}
                     <View
                       style={styles.pills}
                       accessible
                       accessibilityLabel={`${t("sprint.title")} ${best(f.sprint)}, ${t("survival.title")} ${best(f.survival)}`}
                     >
-                      <View style={[styles.pill, { backgroundColor: colors.surfaceAlt }]}>
-                        <AppText variant="caption" tone="textSecondary">
-                          ⏱️ {best(f.sprint)}
-                        </AppText>
+                      <View style={styles.pill}>
+                        <Text style={styles.pillText}>⏱️ {best(f.sprint)}</Text>
                       </View>
-                      <View style={[styles.pill, { backgroundColor: colors.surfaceAlt }]}>
-                        <AppText variant="caption" tone="textSecondary">
-                          🛡️ {best(f.survival)}
-                        </AppText>
+                      <View style={styles.pill}>
+                        <Text style={styles.pillText}>🛡️ {best(f.survival)}</Text>
                       </View>
                     </View>
                   </View>
                   {/* Antreten: der Hauptknopf der Karte */}
-                  <Chunky
-                    color="#1E8A57"
-                    depth={4}
-                    radius={Radius.pill}
-                    label={t("friends.challenge", { name: f.name })}
-                    onPress={() => challenge(f)}
-                    faceStyle={styles.playFace}
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t("friends.challenge", { name: f.name })}
+                    onPress={() => {
+                      sfx("tap");
+                      tapHaptic();
+                      challenge(f);
+                    }}
+                    style={({ pressed }) => [styles.play, pressed && press.pressed]}
                   >
                     <Feather name="play" size={20} color="#FFFFFF" />
-                  </Chunky>
-                  <IconButton icon="x" label={t("friends.remove", { name: f.name })} onPress={() => askRemove(f)} style={styles.removeBtn} />
-                </View>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t("friends.remove", { name: f.name })}
+                    hitSlop={6}
+                    onPress={() => askRemove(f)}
+                    style={({ pressed }) => [styles.remove, pressed && press.pressed]}
+                  >
+                    <Feather name="x" size={18} color={WOOD_COLORS.ink} />
+                  </Pressable>
+                </WoodCard>
               ))}
             </View>
           )}
           {/* Hinzufügen: ein Knopf – Code, Teilen und Eingabe wohnen im Blatt */}
-          <Button
+          <WoodButton
             title={t("friends.addTitle")}
-            icon="user-plus"
-            variant={friends.length === 0 ? "primary" : "secondary"}
+            icon={<Feather name="user-plus" size={18} color="#FFFFFF" />}
             onPress={() => {
               setNote(null);
               setInviteOpen(true);
             }}
           />
           {/* Meldungen (z. B. Fehler beim Entfernen) auch außerhalb des Blatts zeigen */}
-          {!inviteOpen && note && (
-            <AppText variant="caption" tone={note.ok ? "primary" : "warning"} center>
-              {note.text}
-            </AppText>
-          )}
+          {!inviteOpen && note && <Text style={woodText.onGrass}>{note.text}</Text>}
           <Sheet visible={inviteOpen} title={t("friends.addTitle")} onClose={() => setInviteOpen(false)}>
-            <AppText variant="caption" tone="textSecondary">
-              {t("friends.myCode")}
-            </AppText>
-            <AppText variant="title" selectable accessibilityLabel={code.split("").join(" ")} style={styles.codeText}>
+            <Text style={woodText.muted}>{t("friends.myCode")}</Text>
+            <Text selectable accessibilityLabel={code.split("").join(" ")} style={styles.codeText}>
               {formatFriendCode(code)}
-            </AppText>
-            <Button title={t("friends.share")} icon="share" variant="secondary" onPress={share} />
-            <AppText variant="overline" tone="textSecondary" style={styles.sheetGap} accessibilityRole="header">
+            </Text>
+            <WoodButton title={t("friends.share")} onPress={share} icon={<Feather name="share" size={18} color="#FFFFFF" />} />
+            <Text style={[woodText.muted, styles.sheetGap]} accessibilityRole="header">
               {t("friends.add").toUpperCase()}
-            </AppText>
+            </Text>
             <TextInput
               value={draft}
               onChangeText={(v) => {
@@ -338,28 +321,22 @@ export function FriendsPanel() {
               returnKeyType="done"
               onSubmitEditing={add}
               placeholder={t("friends.placeholder")}
-              placeholderTextColor={colors.textMuted}
-              keyboardAppearance={scheme}
+              placeholderTextColor={WOOD_COLORS.inkSoft}
+              keyboardAppearance="light"
               accessibilityLabel={t("friends.add")}
-              style={[
-                styles.input,
-                { color: colors.text, borderColor: note && !note.ok ? colors.warning : colors.border },
-              ]}
+              style={[styles.input, note && !note.ok && styles.inputWarn]}
             />
-            {note && (
-              <AppText variant="caption" tone={note.ok ? "primary" : "warning"}>
-                {note.text}
-              </AppText>
-            )}
+            {note && <Text style={[woodText.muted, note.ok ? styles.ok : styles.warn]}>{note.text}</Text>}
             <View style={styles.row}>
-              <Button
+              <WoodButton
                 title={t("friends.addGo")}
-                icon="user-plus"
-                onPress={add}
-                disabled={adding || !draft.trim()}
-                style={styles.flex}
+                icon={<Feather name="user-plus" size={18} color="#FFFFFF" />}
+                onPress={() => {
+                  if (!adding && draft.trim()) add();
+                }}
+                style={[styles.flex, (adding || !draft.trim()) && styles.faded]}
               />
-              <ActivityIndicator color={colors.primary} animating={adding} hidesWhenStopped={false} style={{ opacity: adding ? 1 : 0 }} />
+              <ActivityIndicator color={WOOD_COLORS.wood} animating={adding} hidesWhenStopped={false} style={{ opacity: adding ? 1 : 0 }} />
             </View>
           </Sheet>
         </>
@@ -371,52 +348,64 @@ export function FriendsPanel() {
 export default function FriendsScreen() {
   const { t } = useI18n();
   return (
-    <HubScreen title={t("friends.title")} subtitle={t("friends.subtitle")} emoji="👫" area={AREAS.online}>
+    <PlaquePage title={t("friends.title")}>
       <FriendsPanel />
-    </HubScreen>
+    </PlaquePage>
   );
 }
 
 const styles = StyleSheet.create({
-  panel: { gap: Spacing.md },
+  panel: { gap: 12 },
   flex: { flex: 1 },
-  center: { alignItems: "center", gap: Spacing.sm },
-  row: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
-  card: { padding: Spacing.md, borderRadius: Radius.lg, borderWidth: 1, gap: Spacing.sm },
-  codeText: { fontSize: 30, lineHeight: 38, letterSpacing: 3 },
-  sheetGap: { marginTop: Spacing.sm },
-  emptyCard: { alignItems: "center", gap: Spacing.sm, padding: Spacing.lg, borderRadius: Radius.xl, borderWidth: 1 },
+  center: { alignItems: "center", gap: 10 },
+  centerText: { textAlign: "center" },
+  row: { flexDirection: "row", alignItems: "center", gap: 8 },
+  card: { gap: 6 },
+  openCard: { backgroundColor: "#FFE9A8" },
+  openRow: { paddingVertical: 8 },
+  goButton: { minHeight: 42, paddingHorizontal: 14 },
+  overline: { textAlign: "left", fontFamily: "Fredoka_700Bold", letterSpacing: 1, paddingHorizontal: 4 },
+  codeText: { fontFamily: "Fredoka_700Bold", fontSize: 30, lineHeight: 38, letterSpacing: 3, color: WOOD_COLORS.ink },
+  sheetGap: { marginTop: 8 },
+  emptyCard: { alignItems: "center", gap: 8, paddingVertical: 20 },
   emptyEmoji: { fontSize: 44, lineHeight: 54 },
-  friendCards: { gap: Spacing.sm },
+  friendCards: { gap: 10 },
   pills: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 },
-  pill: { paddingHorizontal: Spacing.sm, paddingVertical: 2, borderRadius: Radius.pill },
-  playFace: { flexDirection: "row", minHeight: 44, minWidth: 56, justifyContent: "center", paddingHorizontal: Spacing.md },
-  // Gleich groß wie das Play-Gesicht (44); 4 px nach oben, weil der Play-Knopf unten einen Rand von 4 trägt
-  removeBtn: { width: 44, height: 44, borderRadius: 22, opacity: 0.85, marginBottom: 4 },
-  friendCard: {
-    flexDirection: "row",
+  pill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: "rgba(122,74,36,0.16)" },
+  pillText: { fontFamily: "Fredoka_700Bold", fontSize: 13, color: WOOD_COLORS.ink },
+  friendCard: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, paddingHorizontal: 12 },
+  play: {
+    minWidth: 56,
+    minHeight: 44,
+    borderRadius: 14,
     alignItems: "center",
-    gap: Spacing.sm,
-    padding: Spacing.sm,
-    paddingLeft: Spacing.md - 4,
-    borderRadius: Radius.lg,
-    borderWidth: 1,
+    justifyContent: "center",
+    backgroundColor: WOOD_COLORS.green,
+    borderWidth: 2,
+    borderColor: "#2F7A22",
+    borderBottomWidth: 5,
+  },
+  remove: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(122,74,36,0.16)",
   },
   input: {
     borderWidth: 2,
-    borderRadius: Radius.md,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
+    borderColor: WOOD_COLORS.wood,
+    borderRadius: 12,
+    backgroundColor: "#FFF8EA",
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     fontSize: 17,
+    fontFamily: "Fredoka_600SemiBold",
+    color: WOOD_COLORS.ink,
   },
-  list: { borderRadius: Radius.lg, borderWidth: 1, overflow: "hidden" },
-  entry: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-    paddingLeft: Spacing.md,
-    paddingRight: Spacing.xs,
-    paddingVertical: Spacing.xs,
-    minHeight: 52,
-  },
+  inputWarn: { borderColor: "#D9822B" },
+  ok: { color: "#2F7A22" },
+  warn: { color: "#B5641C" },
+  faded: { opacity: 0.55 },
 });

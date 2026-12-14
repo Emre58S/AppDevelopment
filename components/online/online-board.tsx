@@ -225,7 +225,8 @@ export function BoardHeader({
       <View pointerEvents="none" style={at([211, 44, 334, 120])}>
         <Image source={BOARD_ART.banner} contentFit="contain" style={StyleSheet.absoluteFill as ImageStyle} accessibilityIgnoresInvertColors />
         <View style={[StyleSheet.absoluteFill, { left: 50 * k, right: 50 * k, bottom: 26 * k }]}>
-          <Outline text={title} size={46 * k} />
+          {/* Lange Titel („RANGLISTE“, „LEADERBOARD“) passen sich der Brettbreite (234) an */}
+          <Outline text={title} size={Math.min(46, 234 / (title.length * 0.64)) * k} />
         </View>
       </View>
       {onPlayer && (
