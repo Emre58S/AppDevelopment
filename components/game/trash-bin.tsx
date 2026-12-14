@@ -17,6 +17,7 @@ import { type BinDef } from "@/game/bins";
 import { JUICE_ALL } from "@/game/juice";
 import { flapAngle, type LidFlap } from "@/game/physics";
 
+import { BinFrontDecor, BinLidDecor, BIN_LOOKS, lookColor } from "./bin-look";
 import { type FxRef } from "./fx";
 import { lowpoly, lowpolyOwn, roundedFrame, roundedFrustum, roundedSlab } from "./materials";
 import { type BusRef, isBinActive, setLid, takeBinEvent } from "./scene-bus";
@@ -137,6 +138,7 @@ export const TrashBin = memo(function TrashBin({
   flap,
   emblem = false,
   soft = false,
+  look,
 }: {
   bin: BinDef;
   x: number;
@@ -155,10 +157,13 @@ export const TrashBin = memo(function TrashBin({
   emblem?: boolean;
   /** Startschirm: weich gerundet und etwas heller, wärmer (gemalter Stil). */
   soft?: boolean;
+  /** Pfad: Tonnen passend zur gemalten Welt (Index der Welt, nur Optik). */
+  look?: number;
 }) {
   const G = soft ? GEO_SOFT : GEO;
   /** Gemalter Stil: Farbe etwas heller und weniger grell. */
-  const base = soft ? `#${new THREE.Color(bin.color).offsetHSL(0, -0.06, 0.05).getHexString()}` : bin.color;
+  const theme = look === undefined ? undefined : BIN_LOOKS[look];
+  const base = lookColor(soft ? `#${new THREE.Color(bin.color).offsetHSL(0, -0.06, 0.05).getHexString()}` : bin.color, theme);
   const rootRef = useRef<THREE.Group>(null);
   const lidRef = useRef<THREE.Group>(null);
   const ringRef = useRef<THREE.Mesh>(null);
@@ -348,6 +353,7 @@ export const TrashBin = memo(function TrashBin({
   const labelY = emblem ? 0.55 : LABEL_Y;
   const labelZ = zInset + 0.024 + (labelY - 0.68) * Math.tan(TAPER);
   const stickerZ = zInset + 0.026 + (STICKER_Y - 0.68) * Math.tan(TAPER);
+  const decorZ = (y: number) => zInset + 0.022 + (y - 0.68) * Math.tan(TAPER);
 
   return (
     <group ref={placeRef} position={start}>
@@ -383,6 +389,7 @@ export const TrashBin = memo(function TrashBin({
         )}
 
         <mesh geometry={G.band} material={mats.band} position={[0, BAND_Y, 0]} />
+        {theme && <BinFrontDecor look={theme} z={decorZ} tilt={TAPER} />}
         {/* Recycling-Zeichen auf der Front entfernt (Nutzer, 13.12.) */}
 
         {/* Sticker unten rechts auf der Front */}
@@ -421,6 +428,7 @@ export const TrashBin = memo(function TrashBin({
             <mesh geometry={G.lid} material={mats.lid} castShadow />
             <mesh geometry={GEO.grip} material={mats.rim} position={[0, 0.03, 0.57]} />
             <mesh geometry={GEO.lip} material={mats.band} position={[0, -0.03, 0.545]} />
+            {theme && <BinLidDecor look={theme} top={soft ? 0.0875 : 0.075} />}
           </group>
         </group>
 
