@@ -6,6 +6,7 @@
 // Die Startseite des Bereichs (Tafel, Bretter) steht in components/online/online-board.tsx.
 
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { Image, type ImageSource } from "expo-image";
 import { type ComponentRef, type ReactNode, useEffect, useRef } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -19,8 +20,6 @@ const INK = "#33313F";
 const CREAM = "#FFF8E6";
 const EDGE = "#CFBB8C";
 const GOLD = "#FFC83A";
-const BLUE = "#3D82D9";
-const BLUE_EDGE = "#245E9E";
 const FONT_BOLD = "Fredoka_700Bold";
 const FONT_SEMI = "Fredoka_600SemiBold";
 
@@ -71,7 +70,12 @@ export function OptionRow({ icon, title, desc, onPress }: { icon: ImageSource; t
       }}
       style={({ pressed }) => [styles.option, pressed && press.pressed]}
     >
-      <Image source={icon} style={styles.icon44} accessibilityIgnoresInvertColors />
+      {/* Low-Poly-Relief: helle Facette oben, dunklere unten, feine Kante */}
+      <LinearGradient colors={["#4F8FD4", "#2D6FB3", "#255E9B"]} locations={[0, 0.55, 1]} style={[StyleSheet.absoluteFill, styles.optionFace]} />
+      <View pointerEvents="none" style={styles.optionFacet} />
+      <View style={styles.iconBadge}>
+        <Image source={icon} style={styles.icon40} accessibilityIgnoresInvertColors />
+      </View>
       <View style={styles.flex}>
         <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={styles.optionTitle}>
           {title}
@@ -80,7 +84,9 @@ export function OptionRow({ icon, title, desc, onPress }: { icon: ImageSource; t
           {desc}
         </Text>
       </View>
-      <MaterialCommunityIcons name="play" size={26} color="#FFFFFF" />
+      <View style={styles.playBadge}>
+        <MaterialCommunityIcons name="play" size={22} color="#FFFFFF" />
+      </View>
     </Pressable>
   );
 }
@@ -116,18 +122,38 @@ const styles = StyleSheet.create({
   icon44: { width: 44, height: 44 },
   icon40: { width: 40, height: 40 },
 
+  // Karte im Knopf-Blau (#2D6FB3) mit Relief, feiner Kante und weichem Schatten (Nutzer, 14.12.)
   option: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    minHeight: 64,
+    minHeight: 66,
     padding: 10,
     borderRadius: 18,
-    backgroundColor: BLUE,
-    borderBottomWidth: 5,
-    borderBottomColor: BLUE_EDGE,
+    backgroundColor: "#2D6FB3",
+    borderWidth: 1.5,
+    borderColor: "#1F548C",
+    borderBottomWidth: 6,
+    borderBottomColor: "#1D4E85",
+    overflow: "hidden",
+    boxShadow: "0px 3px 6px rgba(74,43,20,0.25)",
   },
-  optionTitle: { fontFamily: FONT_BOLD, fontSize: 17, color: "#FFFFFF" },
+  optionFace: { borderRadius: 16 },
+  // schräge helle Facette oben links wie bei den Holz-Knöpfen
+  optionFacet: { position: "absolute", left: 10, right: "45%", top: 3, height: 3, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.35)" },
+  iconBadge: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#F5E7C6",
+    borderWidth: 2,
+    borderColor: "#A66A3E",
+    borderBottomWidth: 4,
+  },
+  playBadge: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: "#1D4E85", paddingLeft: 2 },
+  optionTitle: { fontFamily: FONT_BOLD, fontSize: 17, color: "#FFFFFF", textShadowColor: "rgba(20,50,90,0.6)", textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 0 },
   optionDesc: { fontFamily: FONT_SEMI, fontSize: 13, lineHeight: 17, color: "#EAF2FF" },
 
   rule: { flexDirection: "row", alignItems: "center", gap: 10 },

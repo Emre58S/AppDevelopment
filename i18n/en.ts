@@ -722,6 +722,7 @@ export const en: Translations = {
   "online.bestOf": "Best: {n}/{total}",
   "online.bestNone": "Best: –",
   "online.pickFriend": "Pick a friend",
+  "online.parcoursDuel": "Course · Friend duel",
   "online.info": "How online works",
   "online.infoGhost": "The ghost is a real run from today. It is see-through and only throws alongside you – it never gets in your way.",
   "online.infoDaily": "There is a new course every day. It is the same for everyone.",

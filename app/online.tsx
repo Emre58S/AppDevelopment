@@ -570,7 +570,8 @@ export default function OnlineScreen() {
           desc={ghostToday === null ? t("online.ghostShort") : t("online.bestOf", { n: ghostToday, total: GHOST_ITEMS })}
           onPress={() => pickCompete("ghost")}
         />
-        <OptionRow icon={ONLINE_ICONS.ziel} title={t("hub.parcours.title")} desc={t("online.pickFriend")} onPress={() => pickCompete("parcours")} />
+        {/* Eindeutig vom „Parcours des Tages“ oben abgesetzt: hier gegen einen Freund */}
+        <OptionRow icon={ONLINE_ICONS.ziel} title={t("online.parcoursDuel")} desc={t("online.pickFriend")} onPress={() => pickCompete("parcours")} />
       </Sheet>
 
       <Sheet visible={nameOpen} title={t("online.nameEdit")} onClose={() => setNameOpen(false)}>

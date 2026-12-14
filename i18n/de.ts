@@ -721,6 +721,7 @@ export const de = {
   "online.bestOf": "Best: {n}/{total}",
   "online.bestNone": "Best: –",
   "online.pickFriend": "Freund wählen",
+  "online.parcoursDuel": "Parcours · Freundesduell",
   "online.info": "So geht Online",
   "online.infoGhost": "Der Ghost ist ein echter Lauf von heute. Er ist halb durchsichtig und wirft nur mit – er stört dich nicht.",
   "online.infoDaily": "Jeden Tag gibt es einen neuen Parcours. Er ist für alle gleich.",
