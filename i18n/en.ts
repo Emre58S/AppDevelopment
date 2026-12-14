@@ -713,6 +713,8 @@ export const en: Translations = {
   "online.play": "Play",
   "online.compete": "Competition",
   "online.competeSub": "Duel & high score",
+  "online.vsTitle": "Real opponents",
+  "online.vsDesc": "You race today's runs of real players – or challenge friends.",
   "online.start": "Start",
   "online.challenge": "Challenge",
   "online.view": "View",

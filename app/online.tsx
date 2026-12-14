@@ -427,6 +427,10 @@ export default function OnlineScreen() {
         <CompeteBoard
           height={areaH}
           title={t("online.compete")}
+          vsTitle={t("online.vsTitle")}
+          vsDesc={t("online.vsDesc")}
+          friendsLabel={t("friends.title")}
+          onFriends={() => setTab("friends")}
           rows={[
             { title: t("sprint.title"), desc: todayText(sprintToday), onPress: () => start("sprint") },
             { title: t("survival.title"), desc: todayText(survivalToday), onPress: () => start("survival") },

@@ -712,6 +712,8 @@ export const de = {
   "online.play": "Spielen",
   "online.compete": "Wettkampf",
   "online.competeSub": "Duell & Highscore",
+  "online.vsTitle": "Echte Gegner",
+  "online.vsDesc": "Du spielst gegen Läufe von heute – oder forderst Freunde heraus.",
   "online.start": "Start",
   "online.challenge": "Fordern",
   "online.view": "Ansehen",
