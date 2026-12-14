@@ -12,7 +12,7 @@
 // „Zu zweit an einem Handy“ gibt es nicht mehr (Nutzer, 4.11.).
 
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { Image, type ImageStyle } from "expo-image";
+import { Image } from "expo-image";
 import { router, useFocusEffect } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
@@ -62,8 +62,6 @@ function parcoursOfDay(day: string) {
   return PARCOURS.find((p) => p.id === id) ?? PARCOURS[0];
 }
 
-const COMPETE_SCENE = require("@/assets/online/wettkampf/kulisse.jpg");
-
 type Tab = "duel" | "compete" | "friends" | "rank";
 /** Modi, die man gegen einen Zufallsgegner oder einen Freund spielen kann. */
 type Versus = "sprint" | "survival" | "parcours" | "ghost";
@@ -92,13 +90,8 @@ function Frame({
       {tab === "duel" || tab === "compete" ? (
         <View style={styles.board}>
           {/* Kulisse mit Himmel oben und Wiese unten – deckt den ganzen Bildschirm, liegt genau unter den Karten */}
-          {/* „Wettkampf“: dieselbe Landschaft ohne die Flicken der Hauptseite, randlos über die ganze Seite */}
-          <Image
-            source={tab === "compete" ? COMPETE_SCENE : BOARD_ART.scene}
-            contentFit={tab === "compete" ? "cover" : "fill"}
-            style={tab === "compete" ? (StyleSheet.absoluteFill as ImageStyle) : scene}
-            accessibilityIgnoresInvertColors
-          />
+          {/* „Wettkampf“ nutzt dieselbe Kulisse; die Tafel deckt genau die Stellen der Karten ab */}
+          <Image source={BOARD_ART.scene} contentFit="fill" style={scene} accessibilityIgnoresInvertColors />
           {children}
         </View>
       ) : (
