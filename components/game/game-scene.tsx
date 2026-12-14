@@ -18,6 +18,7 @@ import { takePerfMarks } from "@/utils/perf-marks";
 
 import { binLabelTexture } from "./bin-label-textures";
 import { WorldBackdrop } from "./backyard";
+import { WORLD_SCENES, WorldScene } from "./world-scene";
 import { BurstLayer } from "./effects";
 import { type SceneKind, Stage } from "./stage";
 import { TrafficLight } from "./traffic-light";
@@ -222,7 +223,7 @@ export const GameScene = memo(function GameScene({
     <>
       <CameraRig layout={layout} fx={fx} calm={calm} />
       <Stage fever={fever} calm={calm} kind={scene} dirt={dirt} world={world} />
-      {world !== undefined && <WorldBackdrop world={world} camZ={layout.camera.position.z} />}
+      {world !== undefined && (WORLD_SCENES[world] ? <WorldScene world={world} layout={layout} /> : <WorldBackdrop world={world} camZ={layout.camera.position.z} />)}
 
       {bins.map((bin, i) => {
         const tonne = (

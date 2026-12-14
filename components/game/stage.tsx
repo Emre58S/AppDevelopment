@@ -13,6 +13,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "rea
 import * as THREE from "three";
 
 import { BackyardScene, backyardSky, PaintedBackdrop, PaintedFloor, WORLD_BACKDROPS } from "./backyard";
+import { WORLD_SCENES } from "./world-scene";
 import { lowpoly } from "./materials";
 import { Baked } from "./model-cache";
 
@@ -963,6 +964,17 @@ export const Stage = memo(function Stage({
   const garden = scene === "garten";
   /** Pfad-Welt mit eigener gemalter Kulisse (WorldBackdrop in game-scene.tsx). */
   const openWorld = scene === "hinterhof" && world !== undefined && WORLD_BACKDROPS[world] !== undefined;
+  /** Ganzes gemaltes Level-Bild (WorldScene): hier nur Licht für Tonnen und Gegenstände. */
+  const fullWorld = scene === "hinterhof" && world !== undefined && WORLD_SCENES[world] !== undefined;
+
+  if (fullWorld) {
+    return (
+      <>
+        <hemisphereLight args={[p.hemiSky, p.hemiGround, p.hemi]} />
+        <directionalLight position={[4, 8, 6]} intensity={p.sun} color="#FFF1DC" />
+      </>
+    );
+  }
 
   // Drinnen: kein Himmel, kein Wetter – Küche mit Fliesenboden oder Büro mit Teppichfliesen
   if (scene === "kueche" || scene === "buero") {
