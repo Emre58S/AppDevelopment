@@ -381,16 +381,11 @@ export default function OnlineScreen() {
             <View style={[styles.abs, { left: 20 * k, right: 20 * k, top: 28 * k, height: 50 * k }]}>
               <Label text={t("friends.title").toUpperCase()} size={34} k={k} />
             </View>
-            <View pointerEvents="none" style={[styles.abs, { left: 18 * k, top: 92 * k, width: 134 * k, height: 102 * k }]}>
+            {/* ohne Knopf (Nutzer, 14.12.): das ganze Brett ist antippbar, die Freunde stehen mittig */}
+            <View pointerEvents="none" style={[styles.abs, { left: 78 * k, top: 84 * k, width: 164 * k, height: 124 * k }]}>
               <Idle kind="bob" amp={2.5 * k} period={2800} delay={400}>
                 <Art source={BOARD_ART.friends} />
               </Idle>
-            </View>
-            <View style={[styles.abs, { left: 152 * k, top: 124 * k, width: 144 * k, height: 68 * k }]}>
-              <Art source={BOARD_ART.woodButton} />
-              <View style={[StyleSheet.absoluteFill, { left: 10 * k, right: 10 * k, bottom: 4 * k }]}>
-                <Label text={t("online.challenge")} size={25} k={k} />
-              </View>
             </View>
           </Push>
           {openDuels > 0 && (
@@ -405,19 +400,13 @@ export default function OnlineScreen() {
             <View style={[styles.abs, { left: 20 * k, right: 20 * k, top: 28 * k, height: 50 * k }]}>
               <Label text={t("home.rank").toUpperCase()} size={34} k={k} />
             </View>
-            <View pointerEvents="none" style={[styles.abs, { left: 30 * k, top: 78 * k, width: 104 * k, height: 116 * k }]}>
+            <View pointerEvents="none" style={[styles.abs, { left: 34 * k, top: 80 * k, width: 110 * k, height: 122 * k }]}>
               <Idle kind="sway" amp={3} period={3200} delay={800}>
                 <Art source={BOARD_ART.trophy} />
               </Idle>
             </View>
-            <View style={[styles.abs, { left: 140 * k, top: 92 * k, width: 166 * k, height: 40 * k }]}>
-              <Label text={place ? t("online.place", { n: place }) : t("online.placeNone")} size={27} k={k} bold={false} />
-            </View>
-            <View style={[styles.abs, { left: 146 * k, top: 124 * k, width: 144 * k, height: 68 * k }]}>
-              <Art source={BOARD_ART.woodButton} />
-              <View style={[StyleSheet.absoluteFill, { left: 10 * k, right: 10 * k, bottom: 4 * k }]}>
-                <Label text={t("online.view")} size={25} k={k} />
-              </View>
+            <View style={[styles.abs, { left: 148 * k, top: 116 * k, width: 156 * k, height: 50 * k }]}>
+              <Label text={place ? t("online.place", { n: place }) : t("online.placeNone")} size={30} k={k} bold={false} boxW={156} />
             </View>
           </Push>
         </>
