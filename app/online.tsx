@@ -428,12 +428,12 @@ export default function OnlineScreen() {
           height={areaH}
           title={t("online.compete")}
           rows={[
-            { title: t("sprint.title"), desc: todayText(sprintToday), onPress: () => openSheet("sprint") },
-            { title: t("survival.title"), desc: todayText(survivalToday), onPress: () => openSheet("survival") },
+            { title: t("sprint.title"), desc: todayText(sprintToday), onPress: () => start("sprint") },
+            { title: t("survival.title"), desc: todayText(survivalToday), onPress: () => start("survival") },
             {
               title: t("home.ghostShort"),
               desc: ghostToday === null ? t("online.ghostShort") : t("online.bestOf", { n: ghostToday, total: GHOST_ITEMS }),
-              onPress: () => openSheet("ghost"),
+              onPress: () => start("ghost"),
             },
             // Eindeutig vom „Parcours des Tages“ abgesetzt: hier gegen einen Freund
             { title: t("online.parcoursDuel"), desc: t("online.pickFriend"), onPress: () => openSheet("parcours") },
@@ -491,11 +491,14 @@ export default function OnlineScreen() {
 
       {tab === "rank" && (NEW_ONLINE_LOOK ? <OnlinePanel><RankingPanel /></OnlinePanel> : <RankingPanel />)}
 
-      <Sheet visible={picked !== null} title={pickedTitle} onClose={() => setPicked(null)}>
-        <AppText variant="caption" tone="textSecondary">
-          {versus}
-        </AppText>
-        {NEW_ONLINE_LOOK ? (
+      <Sheet visible={picked !== null} title={NEW_ONLINE_LOOK && lastMode === "parcours" ? t("online.parcoursDuel") : pickedTitle} onClose={() => setPicked(null)}>
+        {/* „Parcours · Freundesduell“ fragt nur nach dem Freund; Zufallsgegner gibt es oben bei „Spielen“ */}
+        {NEW_ONLINE_LOOK ? null : (
+          <AppText variant="caption" tone="textSecondary">
+            {versus}
+          </AppText>
+        )}
+        {NEW_ONLINE_LOOK && lastMode === "parcours" ? null : NEW_ONLINE_LOOK ? (
           <OptionRow icon={modeIcon} title={randomTitle} desc={randomDesc} onPress={() => picked && start(picked)} />
         ) : (
           <ModeRow
@@ -507,7 +510,7 @@ export default function OnlineScreen() {
             onPress={() => picked && start(picked)}
           />
         )}
-        <AppText variant="overline" tone="textSecondary" style={styles.group} accessibilityRole="header">
+        <AppText variant="overline" tone="textSecondary" style={[styles.group, NEW_ONLINE_LOOK && lastMode === "parcours" && styles.hidden]} accessibilityRole="header">
           {(NEW_ONLINE_LOOK ? t("duel.friend") : `👥 ${t("duel.friend")}`).toUpperCase()}
         </AppText>
         {lastMode === "ghost" ? (
@@ -639,6 +642,7 @@ const styles = StyleSheet.create({
   badge: { alignItems: "center", justifyContent: "center", backgroundColor: "#E2483D", borderColor: "#FFFFFF" },
   badgeText: { fontFamily: "Fredoka_700Bold", color: "#FFFFFF" },
   // Überschrift einer Gruppe: wenige, klare Abschnitte statt vieler gleicher Karten
+  hidden: { display: "none" },
   group: { marginTop: Spacing.sm },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
   friendList: { maxHeight: 300 },
