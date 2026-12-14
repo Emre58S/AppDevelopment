@@ -9,8 +9,6 @@ import {
 } from "react-native";
 
 import { Radius, Spacing, TOUCH_MIN } from "@/constants/theme";
-import { tone } from "@/components/ui/chunky";
-import { useAppTheme } from "@/providers/app-settings";
 
 import { AppText } from "./app-text";
 import { press, tapHaptic } from "./press";
@@ -29,6 +27,12 @@ export type ButtonProps = {
   disabled?: boolean;
 };
 
+const LOOK = {
+  primary: { bg: "#3E86D6", down: "#3577C2", edge: "#1D4E85", fg: "#FFFFFF" },
+  secondary: { bg: "#FBE7C6", down: "#F0D6A8", edge: "#A0683A", fg: "#5A3517" },
+  ghost: { bg: "transparent", down: "rgba(122,74,36,0.12)", edge: "transparent", fg: "#7A4A24" },
+} as const;
+
 export function Button({
   title,
   onPress,
@@ -40,26 +44,9 @@ export function Button({
   style,
   disabled,
 }: ButtonProps) {
-  const { colors } = useAppTheme();
-
-  const bg =
-    variant === "primary"
-      ? colors.primary
-      : variant === "secondary"
-        ? colors.primarySoft
-        : "transparent";
-  const bgPressed =
-    variant === "primary"
-      ? colors.primaryPressed
-      : variant === "secondary"
-        ? colors.primarySoft
-        : colors.surfaceAlt;
-  const fg =
-    variant === "primary"
-      ? colors.onPrimary
-      : variant === "secondary"
-        ? colors.onPrimarySoft
-        : colors.text;
+  // Holz-Look (Nutzer, 14.12.): Hauptknopf blau wie „SPIELEN“, zweiter Knopf Pergament mit Holzrand
+  const look = LOOK[variant];
+  const fg = look.fg;
 
   const iconEl = icon ? (
     <Feather name={icon} size={size === "lg" ? 22 : 18} color={fg} />
@@ -79,12 +66,12 @@ export function Button({
       style={({ pressed }) => [
         styles.base,
         size === "lg" && styles.lg,
-        { backgroundColor: pressed ? bgPressed : bg },
-        variant === "ghost" && { borderWidth: 1, borderColor: colors.border },
+        { backgroundColor: pressed ? look.down : look.bg },
         // Spielstil: dunklere Unterkante, beim Drücken sinkt der Knopf ein
         variant !== "ghost" && {
-          borderBottomWidth: pressed ? 1 : 4,
-          borderBottomColor: tone(bg, variant === "primary" ? -0.3 : -0.18),
+          borderWidth: 2,
+          borderColor: look.edge,
+          borderBottomWidth: pressed ? 2 : 5,
         },
         pressed && (size === "lg" ? press.pressedLarge : press.pressed),
         disabled && styles.disabled,
@@ -97,6 +84,7 @@ export function Button({
           variant={size === "lg" ? "heading" : "label"}
           color={fg}
           numberOfLines={1}
+          style={styles.text}
         >
           {title}
         </AppText>
@@ -117,4 +105,5 @@ const styles = StyleSheet.create({
   lg: { minHeight: 60, borderRadius: Radius.xl },
   row: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
   disabled: { opacity: 0.5 },
+  text: { fontFamily: "Fredoka_700Bold" },
 });

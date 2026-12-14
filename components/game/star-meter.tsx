@@ -7,7 +7,7 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useEffect, useRef, useState } from "react";
 import { Animated, StyleSheet, View } from "react-native";
 
-import { useAppSettings, useAppTheme } from "@/providers/app-settings";
+import { useAppSettings } from "@/providers/app-settings";
 
 const WIDTH = 160;
 const PAD = 8;
@@ -30,7 +30,6 @@ const centerOf = (k: number, n: number) => STAR / 2 + (INNER - STAR) * ((k + 1) 
 
 export function StarMeter({ value, marks }: { value: number; marks: number[] }) {
   const { reduceMotion } = useAppSettings();
-  const { colors } = useAppTheme();
   const f = progress(value, marks);
   // Füllung endet in der Mitte des erreichten Sterns
   const n = marks.length;
@@ -49,14 +48,14 @@ export function StarMeter({ value, marks }: { value: number; marks: number[] }) 
       pointerEvents="none"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[styles.wrap, { backgroundColor: colors.hud, borderColor: colors.hudBorder, opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [-10, 0] }) }] }]}
+      style={[styles.wrap, styles.wood, { opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [-10, 0] }) }] }]}
     >
-      <View style={[styles.track, { backgroundColor: colors.hudBorder }]}>
+      <View style={[styles.track, styles.woodTrack]}>
         <Animated.View style={[styles.fill, { transform: [{ scaleX: fill }] }]}>
                   </Animated.View>
       </View>
       {marks.map((mark, i) => (
-        <MeterStar key={i} filled={value >= mark} left={PAD + centerOf(i, n) - STAR / 2} calm={reduceMotion} empty={colors.hudBorder} />
+        <MeterStar key={i} filled={value >= mark} left={PAD + centerOf(i, n) - STAR / 2} calm={reduceMotion} empty="rgba(122,74,36,0.35)" />
       ))}
     </Animated.View>
   );
@@ -89,15 +88,18 @@ function MeterStar({ filled, left, calm, empty }: { filled: boolean; left: numbe
 const styles = StyleSheet.create({
   wrap: {
     width: WIDTH,
-    height: STAR + 10,
+    // Rand (2 + unten 4) kommt dazu, damit die Sterne gleich sitzen
+    height: STAR + 16,
     alignSelf: "center",
     justifyContent: "center",
     marginTop: 4,
     paddingHorizontal: PAD,
     borderRadius: 14,
-    borderWidth: 1,
     boxShadow: "0px 2px 6px rgba(0,0,0,0.12)",
   },
+  // Holz-Look (Nutzer, 14.12.): Pergament mit Holzrand wie die übrige Kopfzeile
+  wood: { backgroundColor: "#FBE7C6", borderColor: "#A0683A", borderWidth: 2, borderBottomWidth: 4, borderBottomColor: "#7A4A24" },
+  woodTrack: { backgroundColor: "rgba(122,74,36,0.22)" },
   track: { height: 5, borderRadius: 3, overflow: "hidden" },
   fill: { width: INNER, height: 5, backgroundColor: "#3DBB63", transformOrigin: "left" },
   star: { position: "absolute", top: 5, width: STAR, height: STAR, alignItems: "center", justifyContent: "center" },

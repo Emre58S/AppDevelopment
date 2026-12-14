@@ -89,7 +89,7 @@ export function ParcoursRound({
   onRetry: () => void;
 }) {
   const insets = useSafeAreaInsets();
-  const { scheme, colors } = useAppTheme();
+  const { scheme } = useAppTheme();
   const { t, lang } = useI18n();
   const { reduceMotion, learnReason } = useAppSettings();
   const fx = useRef(createFx());
@@ -626,7 +626,7 @@ export function ParcoursRound({
           >
             {/* Scrollt nur, wenn die Karte zu hoch wird (kleines iPhone, große Schrift) */}
             <ScrollView style={styles.cardScroll} bounces={false} showsVerticalScrollIndicator={false}>
-              <View style={[styles.card, { backgroundColor: colors.surface }]}>
+              <View style={styles.card}>
                 <AppText variant="title" center accessibilityRole="header">
                   {title}
                 </AppText>
@@ -684,7 +684,7 @@ export function ParcoursRound({
             ]}
           >
             <ScrollView style={styles.cardScroll} bounces={false} showsVerticalScrollIndicator={false}>
-              <View style={[styles.card, { backgroundColor: colors.surface }]}>
+              <View style={styles.card}>
                 <AppText variant="title" center accessibilityRole="header">
                   {t("parcours.timeUp")}
                 </AppText>
@@ -769,7 +769,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
   },
   coverCenter: { justifyContent: "center", backgroundColor: "rgba(0,0,0,0.55)" },
-  card: { borderRadius: Radius.xxl, padding: Spacing.lg, gap: Spacing.md },
+  // Holz-Look (Nutzer, 14.12.): Pergament mit Holzrahmen wie die Karten im Menü
+  card: { borderRadius: Radius.xxl, padding: Spacing.lg, gap: Spacing.md, backgroundColor: "#FBE7C6", borderWidth: 4, borderBottomWidth: 7, borderColor: "#A0683A", borderBottomColor: "#7A4A24" },
   // Nur so hoch wie der Inhalt (höchstens der Platz) – dann scrollbar
   cardScroll: { flexGrow: 0 },
 });

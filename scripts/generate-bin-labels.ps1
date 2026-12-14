@@ -1,8 +1,8 @@
 # Datei: scripts/generate-bin-labels.ps1
 # Erzeugt die Beschriftungen auf den Tonnen als Bilder (assets/labels/).
-# Stil wie die Kapseln der App: weißer Aufkleber mit Rand in Tonnenfarbe,
-# Bild-Symbol im Farbkreis + Name (gut lesbar, aber dezent; das Symbol hilft
-# auch ohne Deutschkenntnisse). In der 3D-Szene liegt er als Textur auf der Tonnen-Front und
+# Holz-Look (Nutzer, 14.12.): kleines Holzschild mit hellem Pergament-Feld, Bild-Symbol im
+# Farbkreis + Name in dunkler, runder Schrift (Fredoka) – groß und kontrastreich, das Symbol hilft
+# auch ohne Deutschkenntnisse. In der 3D-Szene liegt er als Textur auf der Tonnen-Front und
 # bekommt dasselbe Licht wie die Tonne.
 #
 # Texte = i18n/de.ts bzw. en.ts ("bin.*"; Umlaute als [char]-Code, weil
@@ -13,7 +13,7 @@
 Add-Type -AssemblyName System.Drawing
 
 $root = Split-Path -Parent $PSScriptRoot
-$fontFile = Join-Path $root "node_modules/@expo-google-fonts/atkinson-hyperlegible-next/700Bold/AtkinsonHyperlegibleNext_700Bold.ttf"
+$fontFile = Join-Path $root "node_modules/@expo-google-fonts/fredoka/700Bold/Fredoka_700Bold.ttf"
 $outDir = Join-Path $root "assets/labels"
 New-Item -ItemType Directory -Force $outDir | Out-Null
 
@@ -32,11 +32,12 @@ $bins = @(
 )
 
 $W = 512; $H = 256
-# Aufkleber: Kapsel mittig, Platz für Punkt + Text
-$pillW = 470; $pillH = 150
+# Schild: Holzrahmen fast über die ganze Textur, innen Pergament
+$pillW = 500; $pillH = 224
 $pillX = ($W - $pillW) / 2; $pillY = ($H - $pillH) / 2
-$dotD = 64
-$textMaxW = $pillW - 64 - $dotD - 22
+$frame = 22
+$dotD = 92
+$textMaxW = $pillW - 2 * $frame - 40 - $dotD - 20
 
 # Kleines weißes Symbol im Farbkreis (Mitte cx/cy, Kreisdurchmesser d)
 function Draw-Glyph($g, [string]$key, [float]$cx, [float]$cy, [float]$d) {
@@ -112,11 +113,13 @@ function Draw-Glyph($g, [string]$key, [float]$cx, [float]$cy, [float]$d) {
   }
 }
 
-function New-Pill([float]$x, [float]$y, [float]$w, [float]$h) {
+function New-Pill([float]$x, [float]$y, [float]$w, [float]$h, [float]$r = 34) {
   $p = New-Object System.Drawing.Drawing2D.GraphicsPath
-  $d = $h
-  $p.AddArc($x, $y, $d, $d, 90, 180)
-  $p.AddArc($x + $w - $d, $y, $d, $d, 270, 180)
+  $d = 2 * $r
+  $p.AddArc($x, $y, $d, $d, 180, 90)
+  $p.AddArc($x + $w - $d, $y, $d, $d, 270, 90)
+  $p.AddArc($x + $w - $d, $y + $h - $d, $d, $d, 0, 90)
+  $p.AddArc($x, $y + $h - $d, $d, $d, 90, 90)
   $p.CloseFigure()
   return $p
 }
@@ -130,12 +133,12 @@ foreach ($bin in $bins) {
     $label = $bin[$lang]
 
     # Größte Schrift, bei der der Name in eine Zeile passt
-    $size = 62
-    while ($size -gt 30) {
+    $size = 72
+    while ($size -gt 40) {
       $probe = New-Object System.Drawing.Drawing2D.GraphicsPath
       $probe.AddString($label, $family, [int][System.Drawing.FontStyle]::Regular, $size, (New-Object System.Drawing.PointF(0, 0)), $format)
       $b = $probe.GetBounds()
-      if ($b.Width -le $textMaxW -and $b.Height -le $pillH - 50) { break }
+      if ($b.Width -le $textMaxW -and $b.Height -le $pillH - 2 * $frame - 50) { break }
       $size -= 2
     }
 
@@ -144,17 +147,26 @@ foreach ($bin in $bins) {
     $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
     $g.Clear([System.Drawing.Color]::Transparent)
 
-    # Weißer Aufkleber, Rand in Tonnenfarbe
+    # Holzschild: dunkle Kante, Holz mit Maserung, innen Pergament
     $dotColor = [System.Drawing.ColorTranslator]::FromHtml($bin.dot)
-    $pill = New-Pill $pillX $pillY $pillW $pillH
-    $g.FillPath((New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 255, 255, 255))), $pill)
-    $g.DrawPath((New-Object System.Drawing.Pen($dotColor, 8)), $pill)
+    $pill = New-Pill $pillX $pillY $pillW $pillH 36
+    $woodBrush = New-Object System.Drawing.Drawing2D.LinearGradientBrush((New-Object System.Drawing.PointF(0, $pillY)), (New-Object System.Drawing.PointF(0, ($pillY + $pillH))), [System.Drawing.ColorTranslator]::FromHtml("#C0834A"), [System.Drawing.ColorTranslator]::FromHtml("#94592C"))
+    $g.FillPath($woodBrush, $pill)
+    $grain = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(70, 90, 53, 23), 3)
+    foreach ($gy in @(0.16, 0.84, 0.9)) { $g.DrawLine($grain, [float]($pillX + 40), [float]($pillY + $pillH * $gy), [float]($pillX + $pillW - 40), [float]($pillY + $pillH * $gy + 3)) }
+    $g.DrawPath((New-Object System.Drawing.Pen([System.Drawing.ColorTranslator]::FromHtml("#5A3517"), 8)), $pill)
+    $inner = New-Pill ($pillX + $frame) ($pillY + $frame) ($pillW - 2 * $frame) ($pillH - 2 * $frame) 20
+    $g.FillPath((New-Object System.Drawing.SolidBrush([System.Drawing.ColorTranslator]::FromHtml("#FBEBCB"))), $inner)
+    $g.DrawPath((New-Object System.Drawing.Pen([System.Drawing.ColorTranslator]::FromHtml("#7A4A24"), 4)), $inner)
+    # Nägel in den Ecken des Rahmens
+    $nail = New-Object System.Drawing.SolidBrush([System.Drawing.ColorTranslator]::FromHtml("#5A3517"))
+    foreach ($nx in @(($pillX + 11), ($pillX + $pillW - 11))) { $g.FillEllipse($nail, [float]($nx - 6), [float]($H / 2 - 6), [float]12, [float]12) }
 
     # Inhalt (Punkt + Text) mittig im Aufkleber
     $text = New-Object System.Drawing.Drawing2D.GraphicsPath
     $text.AddString($label, $family, [int][System.Drawing.FontStyle]::Regular, $size, (New-Object System.Drawing.PointF(0, 0)), $format)
     $tb = $text.GetBounds()
-    $contentW = $dotD + 22 + $tb.Width
+    $contentW = $dotD + 20 + $tb.Width
     $left = ($W - $contentW) / 2
     $cy = $H / 2
 
@@ -162,9 +174,10 @@ foreach ($bin in $bins) {
     Draw-Glyph $g $bin.key ([float]($left + $dotD / 2)) ([float]$cy) ([float]$dotD)
 
     $move = New-Object System.Drawing.Drawing2D.Matrix
-    $move.Translate([float]($left + $dotD + 22 - $tb.X), [float]($cy - $tb.Height / 2 - $tb.Y))
+    $move.Translate([float]($left + $dotD + 20 - $tb.X), [float]($cy - $tb.Height / 2 - $tb.Y))
     $text.Transform($move)
-    $ink = [System.Drawing.ColorTranslator]::FromHtml($bin.ink)
+    # Einheitlich dunkles Holzbraun: höchster Kontrast auf Pergament
+    $ink = [System.Drawing.ColorTranslator]::FromHtml("#3E220C")
     $g.FillPath((New-Object System.Drawing.SolidBrush($ink)), $text)
 
     $file = Join-Path $outDir "$($bin.key)-$lang.png"

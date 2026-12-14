@@ -96,7 +96,7 @@ function shuffled<T>(list: T[]): T[] {
 
 export function DuelRound({ onAgain, onExit }: { onAgain: () => void; onExit: () => void }) {
   const insets = useSafeAreaInsets();
-  const { scheme, colors } = useAppTheme();
+  const { scheme } = useAppTheme();
   const { t, lang, itemName, formatNumber } = useI18n();
   const { reduceMotion } = useAppSettings();
   const fx = useRef(createFx());
@@ -462,7 +462,7 @@ export function DuelRound({ onAgain, onExit }: { onAgain: () => void; onExit: ()
           pointerEvents="box-none"
           style={[styles.cover, { paddingTop: insets.top + 90, paddingBottom: insets.bottom + Spacing.lg }]}
         >
-          <View style={[styles.card, { backgroundColor: colors.surface }]}>
+          <View style={styles.card}>
             <AppText variant="title" style={styles.center}>
               ⚡ {t("duel.title")}
             </AppText>
@@ -782,7 +782,8 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
     paddingHorizontal: Spacing.md,
   },
-  card: { borderRadius: Radius.xxl, padding: Spacing.lg, gap: Spacing.md },
+  // Holz-Look (Nutzer, 14.12.): Pergament mit Holzrahmen wie die Karten im Menü
+  card: { borderRadius: Radius.xxl, padding: Spacing.lg, gap: Spacing.md, backgroundColor: "#FBE7C6", borderWidth: 4, borderBottomWidth: 7, borderColor: "#A0683A", borderBottomColor: "#7A4A24" },
   rulesRow: { flexDirection: "row", gap: Spacing.sm },
   pill: { flex: 1, borderRadius: Radius.lg, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.xs },
   countWrap: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },

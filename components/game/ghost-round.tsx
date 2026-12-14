@@ -137,7 +137,7 @@ function GhostRace({
   onExit: () => void;
 }) {
   const insets = useSafeAreaInsets();
-  const { scheme, colors } = useAppTheme();
+  const { scheme } = useAppTheme();
   const { t, lang, itemName, formatNumber } = useI18n();
   const { reduceMotion } = useAppSettings();
   const fx = useRef(createFx());
@@ -484,7 +484,7 @@ function GhostRace({
         >
           <ScrollView
             style={styles.cardScroll}
-            contentContainerStyle={[styles.card, { backgroundColor: colors.surface }]}
+            contentContainerStyle={styles.card}
             keyboardShouldPersistTaps="handled"
             bounces={false}
           >
@@ -803,7 +803,8 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
     paddingHorizontal: Spacing.md,
   },
-  card: { borderRadius: Radius.xxl, padding: Spacing.lg, gap: Spacing.md },
+  // Holz-Look (Nutzer, 14.12.): Pergament mit Holzrahmen wie die Karten im Menü
+  card: { borderRadius: Radius.xxl, padding: Spacing.lg, gap: Spacing.md, backgroundColor: "#FBE7C6", borderWidth: 4, borderBottomWidth: 7, borderColor: "#A0683A", borderBottomColor: "#7A4A24" },
   cardScroll: { flexGrow: 0, borderRadius: Radius.xxl },
   pill: { borderRadius: Radius.lg, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.sm },
   row: { flexDirection: "row", gap: Spacing.sm, flexWrap: "wrap" },

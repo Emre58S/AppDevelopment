@@ -383,7 +383,8 @@ export const TrashBin = memo(function TrashBin({
             material={labelMat}
             position={[0, labelY, labelZ]}
             rotation={[TAPER, 0, 0]}
-            scale={emblem ? 1.3 : 1}
+            // Holzschild füllt die Textur fast ganz (Nutzer, 14.12.) – 1,15 hält es auf der Frontplatte (0,68 breit), auch weiter oben (bis 1,1 < 1,13)
+            scale={1.15}
             visible={false}
           />
         )}

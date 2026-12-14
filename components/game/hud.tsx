@@ -90,16 +90,12 @@ function usePulse(value: unknown, amount = 0.18) {
   return v;
 }
 
+/** Holz-Look (Nutzer, 14.12.): Pergament mit Holzrand wie die Karten im Menü. */
+const HUD_INK = "#5A3517";
+
 function HudSurface({ children, style }: { children: ReactNode; style?: object }) {
-  const { colors } = useAppTheme();
   return (
-    <View
-      style={[
-        styles.surface,
-        { backgroundColor: colors.hud, borderColor: colors.hudBorder },
-        style,
-      ]}
-    >
+    <View style={[styles.surface, styles.wood, style]}>
       {children}
     </View>
   );
@@ -122,7 +118,6 @@ export function ScoreBadge({
   fever: boolean;
 }) {
   const { t, formatNumber } = useI18n();
-  const { colors } = useAppTheme();
   // Zählt erst, wenn die fliegenden Punkte oben ankommen
   const arrived = useArrived(score, JUICE_FLY_POINTS ? FLY_MS - 60 : 0);
   const pulse = usePulse(arrived, JUICE_FLY_POINTS ? 0.22 : 0.1);
@@ -138,7 +133,7 @@ export function ScoreBadge({
     >
       <HudSurface style={styles.scorePill}>
         <View style={styles.scoreRow}>
-          <AppText variant="heading" style={styles.tabular}>
+          <AppText variant="heading" color={HUD_INK} style={styles.tabular}>
             {formatNumber(shown)}
           </AppText>
           {streak >= 2 && (
@@ -160,13 +155,13 @@ export function ScoreBadge({
           )}
         </View>
         {/* Serie → nächster Combo-Schritt: füllt sich mit jedem Treffer, golden im Fieber */}
-        <View style={[styles.feverMeter, { backgroundColor: colors.surfaceAlt }]}>
+        <View style={[styles.feverMeter, styles.meterTrack]}>
           <View
             style={[
               styles.feverMeterFill,
               {
                 width: `${Math.round((fever ? 1 : feverProgress) * 100)}%`,
-                backgroundColor: fever ? "#FFB300" : colors.primary,
+                backgroundColor: fever ? "#FFB300" : "#56C23F",
               },
             ]}
           />
@@ -311,7 +306,6 @@ export function ItemCard({
   medal?: Medal | null;
 }) {
   const { t, itemName } = useI18n();
-  const { colors } = useAppTheme();
   const enter = useEnter(260, Easing.out(Easing.quad));
   const { reduceMotion } = useAppSettings();
   const [hand] = useState(() => new Animated.Value(0));
@@ -344,18 +338,19 @@ export function ItemCard({
     >
       <HudSurface style={styles.itemTag}>
         {/* Symbol in neutraler Blase – Farbe oder Material würden die Tonne verraten */}
-        <View style={[styles.itemBubble, { backgroundColor: colors.surfaceAlt }]}>
+        <View style={[styles.itemBubble, styles.itemBubbleWood]}>
           <AppText style={styles.itemEmoji}>{item.emoji}</AppText>
         </View>
         <View style={styles.itemText}>
-          <AppText variant="label" numberOfLines={1}>
+          {/* Ganzer Name (Web kürzte „Kronkorken“ zu „Kronkor…“); sehr lange Namen brechen um */}
+          <AppText variant="label" color={HUD_INK} numberOfLines={2}>
             {itemName(item)}
             {medal ? ` ${MEDAL_ICON[medal]}` : ""}
           </AppText>
           {/* Nur das Gewicht (Zielwurf/Trick): schwer fliegt flach, leicht hoch und
               treibt im Wind. Kein Material – das würde die Tonne verraten. */}
           {mass && mass !== "normal" && (
-            <AppText variant="caption" tone="textSecondary" numberOfLines={1}>
+            <AppText variant="caption" color="#8A6440" numberOfLines={1}>
               {mass === "schwer" ? "🪨" : "🪶"} {t(`item.mass.${mass}`)}
             </AppText>
           )}
@@ -411,7 +406,7 @@ export function LearnCard({ item, bin, reason }: { item: Item; bin: BinDef; reas
       accessibilityLabel={`${t("game.almost")} ${itemName(item)} ${t("game.belongsIn")} ${t(bin.labelKey)}${reason ? `. ${reason}` : ""}`}
     >
       <HudSurface style={[styles.learnPill, { borderColor: colors.warning }]}>
-        <AppText variant="caption" numberOfLines={1} style={styles.flexShrink}>
+        <AppText variant="caption" color={HUD_INK} numberOfLines={1} style={styles.flexShrink}>
           {item.emoji} {itemName(item)} →
         </AppText>
         <View style={[styles.learnBin, { backgroundColor: bin.color }]}>
@@ -423,7 +418,7 @@ export function LearnCard({ item, bin, reason }: { item: Item; bin: BinDef; reas
       {/* kurze Begründung (Einstellung „Begründung nach Fehlern“) */}
       {reason && (
         <HudSurface style={styles.learnReason}>
-          <AppText variant="caption" numberOfLines={1} center>
+          <AppText variant="caption" color={HUD_INK} numberOfLines={1} center>
             💡 {reason}
           </AppText>
         </HudSurface>
@@ -553,7 +548,6 @@ export function TipCard({
   /** Später „ploppen“ (ms), z. B. bis eine andere Karte ausgeblendet ist. */
   delay?: number;
 }) {
-  const { colors } = useAppTheme();
   const { t } = useI18n();
   const enter = useEnter(300, Easing.out(Easing.back(1.6)), delay);
   return (
@@ -569,14 +563,14 @@ export function TipCard({
         accessibilityLabel={text}
         accessibilityHint={t("common.tapToClose")}
         onPress={onClose}
-        style={[styles.tip, { backgroundColor: colors.surface, borderColor: "#F5B800" }]}
+        style={[styles.tip, styles.wood]}
       >
         <AppText style={styles.tipIcon}>💡</AppText>
-        <AppText variant="caption" style={styles.tipText}>
+        <AppText variant="caption" color={HUD_INK} style={styles.tipText}>
           {text}
         </AppText>
         {/* Zeigt, dass man die Karte wegtippen kann */}
-        <Feather name="x" size={16} color={colors.textMuted} />
+        <Feather name="x" size={16} color="#8A6440" />
       </Pressable>
     </Animated.View>
   );
@@ -856,7 +850,6 @@ export function TrickResult({
 /* ── Kleiner Knopf oben (Fertig) ───────────────────────────── */
 
 export function HudButton({ label, onPress }: { label: string; onPress: () => void }) {
-  const { colors } = useAppTheme();
   return (
     <Pressable
       accessibilityRole="button"
@@ -866,31 +859,28 @@ export function HudButton({ label, onPress }: { label: string; onPress: () => vo
         onPress();
       }}
       hitSlop={8}
-      style={({ pressed }) => [
-        styles.hudButton,
-        { backgroundColor: colors.hud, borderColor: colors.hudBorder },
-        pressed && press.pressed,
-      ]}
+      style={({ pressed }) => [styles.hudButton, styles.wood, pressed && press.pressed]}
     >
-      <AppText variant="label">{label}</AppText>
+      <AppText variant="label" color={HUD_INK}>
+        {label}
+      </AppText>
     </Pressable>
   );
 }
 
 /** Wie HudButton, aber nur Anzeige (z. B. Fortschritt einer Station). */
 export function HudPill({ label, sub }: { label: string; /** Kleine zweite Zeile. */ sub?: string }) {
-  const { colors } = useAppTheme();
   return (
     <View
       accessible
       accessibilityLabel={sub ? `${label}, ${sub}` : label}
-      style={[styles.hudButton, styles.hudPill, { backgroundColor: colors.hud, borderColor: colors.hudBorder }]}
+      style={[styles.hudButton, styles.hudPill, styles.wood]}
     >
-      <AppText variant="label" numberOfLines={1}>
+      <AppText variant="label" color={HUD_INK} numberOfLines={1}>
         {label}
       </AppText>
       {sub ? (
-        <AppText variant="caption" tone="textMuted" numberOfLines={1}>
+        <AppText variant="caption" color="#8A6440" numberOfLines={1}>
           {sub}
         </AppText>
       ) : null}
@@ -915,6 +905,8 @@ const styles = StyleSheet.create({
   bold: { fontFamily: FontFamily.bold },
   tabular: { fontVariant: ["tabular-nums"] },
   surface: { borderRadius: Radius.pill, borderWidth: 1, ...shadow },
+  wood: { backgroundColor: "#FBE7C6", borderColor: "#A0683A", borderWidth: 2.5, borderBottomWidth: 4.5, borderBottomColor: "#7A4A24" },
+  meterTrack: { backgroundColor: "rgba(122,74,36,0.22)" },
 
   scorePill: { alignItems: "center", paddingHorizontal: Spacing.md, paddingTop: 4, paddingBottom: 6, minWidth: 96 },
   scoreRow: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
@@ -954,8 +946,10 @@ const styles = StyleSheet.create({
     borderBottomWidth: 3,
   },
   itemBubble: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center" },
+  itemBubbleWood: { backgroundColor: "#F0D6A8" },
   itemEmoji: { fontSize: 22, lineHeight: 28 },
-  itemText: { flexShrink: 1 },
+  // Web: ohne feste Grenze bricht der Name mitten im Wort um („Kronkork|en“)
+  itemText: { flexShrink: 0, maxWidth: 230 },
 
   hint: { alignItems: "center" },
   hand: { fontSize: 24, marginBottom: -2 },

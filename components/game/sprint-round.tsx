@@ -613,7 +613,7 @@ export function SprintRound({
           pointerEvents="box-none"
           style={[styles.cover, { paddingTop: insets.top + 90, paddingBottom: insets.bottom + Spacing.lg }]}
         >
-          <View style={[styles.card, { backgroundColor: colors.surface }]}>
+          <View style={styles.card}>
             <AppText variant="title" style={styles.center}>
               {KIND[kind].emoji} {t(`${kind}.title`)}
             </AppText>
@@ -965,7 +965,8 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
     paddingHorizontal: Spacing.md,
   },
-  card: { borderRadius: Radius.xxl, padding: Spacing.lg, gap: Spacing.md },
+  // Holz-Look (Nutzer, 14.12.): Pergament mit Holzrahmen wie die Karten im Menü
+  card: { borderRadius: Radius.xxl, padding: Spacing.lg, gap: Spacing.md, backgroundColor: "#FBE7C6", borderWidth: 4, borderBottomWidth: 7, borderColor: "#A0683A", borderBottomColor: "#7A4A24" },
   pill: { borderRadius: Radius.lg, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.sm },
   countWrap: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },
   endRoot: { ...StyleSheet.absoluteFill },
