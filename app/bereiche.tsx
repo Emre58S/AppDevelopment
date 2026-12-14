@@ -9,12 +9,12 @@
 
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AreaPager } from "@/components/nav/area-pager";
 import { type Shell, ShellContext } from "@/components/nav/shell-context";
-import { MAIN_TABS, type MainTab, WOOD_TAB_BAR, WoodTabBar } from "@/components/nav/wood-tab-bar";
+import { MAIN_TABS, type MainTab, woodTabBarHeight, WoodTabBar } from "@/components/nav/wood-tab-bar";
 import { WOOD_TOP_BAR, WoodTopBar } from "@/components/nav/wood-top-bar";
 import { TrickArena } from "@/components/start/trick-arena";
 import { type AreaKey } from "@/constants/areas";
@@ -34,6 +34,7 @@ export default function BereicheScreen() {
   const { start, tab } = useLocalSearchParams<{ start?: string; tab?: string }>();
   const { reduceMotion } = useAppSettings();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const [active, setActive] = useState<MainTab>(() => asTab(start));
   /** Jeder Wechsel (auch Antippen des schon gewählten Reiters) lässt die Seite oben beginnen. */
   const [tops, setTops] = useState<Record<AreaKey, number>>({ pfad: 0, online: 0, regal: 0 });
@@ -78,7 +79,7 @@ export default function BereicheScreen() {
   const shell = useMemo<Shell>(
     () => ({
       inShell: true,
-      bottomInset: WOOD_TAB_BAR + insets.bottom,
+      bottomInset: woodTabBarHeight(width, insets.bottom),
       topBar: WOOD_TOP_BAR,
       goArea,
       tabs,
@@ -86,7 +87,7 @@ export default function BereicheScreen() {
       chestWaiting,
       setChestWaiting,
     }),
-    [insets.bottom, goArea, tabs, tops, chestWaiting],
+    [width, insets.bottom, goArea, tabs, tops, chestWaiting],
   );
 
   return (
