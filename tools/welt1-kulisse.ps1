@@ -1,6 +1,5 @@
 # Datei: tools/welt1-kulisse.ps1 — Level-Hintergrund Welt 1 aus dem Entwurf des Nutzers (14.12., 756 × 1344):
-# Abgelöst (14.12.): welt1-voll.jpg entsteht jetzt mit tools/welt-voll.ps1 (einheitlicher Stil, ohne Korb).
-# Müllhalde mit Korb, Zäunen und rissigem Boden. Die drei gemalten Tonnen werden entfernt (dort stehen im Spiel die
+# Müllhalde mit Zäunen und rissigem Boden (der gemalte Basketballkorb wird entfernt). Die drei gemalten Tonnen werden entfernt (dort stehen im Spiel die
 # 3D-Tonnen): die Fläche wird aus dem rissigen Boden darunter gespiegelt, oben kurz in den Boden darüber überblendet.
 # Oben kommt Himmel, unten gespiegelter Boden dazu, damit das Bild jedes Handy füllt.
 # Ergebnis: assets/start/welt1-voll.jpg (756 × 2144). Maße für das Spiel (components/game/backyard.tsx, FULL_SCENES):
@@ -11,6 +10,15 @@ Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @"
 using System; using System.Drawing; using System.Drawing.Imaging;
 public static class Fill {
   static int Bounce(int d, int a) { int m = d % (2 * a); return m < a ? m : 2 * a - 1 - m; }
+  static void Bridge(Color[,] px, int xa, int xb, int y0, int y1) {
+    for (int y = y0; y < y1; y++) {
+      Color a = px[xa, y], b = px[xb, y];
+      for (int x = xa + 1; x < xb; x++) {
+        double t = (x - xa) / (double)(xb - xa);
+        px[x, y] = Color.FromArgb((int)(a.R + (b.R - a.R) * t), (int)(a.G + (b.G - a.G) * t), (int)(a.B + (b.B - a.B) * t));
+      }
+    }
+  }
   public static Bitmap Run(Bitmap src, int x0, int y0, int x1, int y1, int above, int below, int blend, int top, int bottom) {
     int w = src.Width, h = src.Height;
     var px = new Color[w, h];
@@ -32,6 +40,10 @@ public static class Fill {
       Color o = px[x, y], f = fill[x, y];
       px[x, y] = Color.FromArgb((int)(o.R + (f.R - o.R) * e), (int)(o.G + (f.G - o.G) * e), (int)(o.B + (f.B - o.B) * e));
     }
+    // Basketballkorb weg (Nutzer, 14.12.: nur im Hinterhof): Brett + Netz vor dem Himmel, dann der schmale Mast –
+    // jede Zeile linear zwischen den Spalten links und rechts davon aufgefüllt
+    Bridge(px, 305, 450, 255, 398);
+    Bridge(px, 364, 390, 398, 602);
     var res = new Bitmap(w, h + top + bottom, PixelFormat.Format24bppRgb);
     for (int y = 0; y < h + top + bottom; y++) {
       int sy = y - top;
