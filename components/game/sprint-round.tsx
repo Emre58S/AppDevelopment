@@ -29,6 +29,7 @@ import {
   Pressable,
   Share,
   StyleSheet,
+  Text,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -43,8 +44,9 @@ import { MATERIAL_BURST, MATERIAL_SPARKS, SceneCanvas } from "@/components/game/
 import { GRAB_LAYOUT, type GrabSpin, useGrabThrow, useSkyCover } from "@/components/game/grab-throw";
 import { spinStage } from "@/components/game/hit-juice";
 import { ResultScreen } from "@/components/game/result-screen";
+import { noEmoji, WoodButton, WoodLearn, WoodPill, WoodRules, WoodText, WoodTitle } from "@/components/game/wood-ui";
 import { ONLINE_SCENE } from "@/components/game/world-scene";
-import { Banner, FloatingText, type FloatText, HudPill, RuleLines, ScoreBadge } from "@/components/game/hud";
+import { Banner, FloatingText, type FloatText, HudPill, ScoreBadge } from "@/components/game/hud";
 import {
   createBus,
   queueBinEvent,
@@ -55,8 +57,6 @@ import {
   type LandOutcome,
   type ThrowSpec,
 } from "@/components/game/scene-bus";
-import { AppText } from "@/components/ui/app-text";
-import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { type Item } from "@/constants/items";
 import { Radius, Spacing } from "@/constants/theme";
@@ -106,8 +106,6 @@ type Phase = "ready" | "countdown" | "play" | "end";
 
 /** Holzbrett der Karten (wie das Rundenende, components/game/result-screen.tsx). */
 const PLANK = require("@/assets/online/entwurf/brett.png");
-/** Schrift auf Holz. */
-const INK = "#4A2B14";
 
 /** Nach dem Ablauf der Zeit: so lange fliegen die letzten Würfe noch (ms). */
 const END_MS = 1100;
@@ -351,7 +349,7 @@ export function SprintRound({
   };
 
   /** Survival vorbei: falsch (Hinweis zeigt schon handleThrow), zu langsam oder geschafft. */
-  const out = (reason: "wrong" | "slow" | "max", missed?: Item) => {
+  const out = (reason: "wrong" | "slow" | "miss" | "max", missed?: Item) => {
     if (phaseRef.current !== "play") return;
     phaseRef.current = "end";
     const now = Date.now();
@@ -361,13 +359,13 @@ export function SprintRound({
     setItem(null);
     setPreview(bus.current, null);
     setGhostScore(ghostRef.current.ghost.correct);
-    if (reason === "slow") {
+    if (reason === "slow" || reason === "miss") {
       // Auch hier lernen: wohin der Gegenstand gehört, richtige Tonne hüpft
       const bin = missed ? getBinByCategory(missed.category) : undefined;
       const right = missed ? binOf(missed) : -1;
       if (right >= 0) queueBinEvent(bus.current, right, "peek");
       showBanner(
-        `⏳ ${t("survival.slow")}${bin && missed ? ` · ${t("duel.belongsIn", { item: itemName(missed), bin: t(bin.labelKey) })}` : ""}`,
+        `${t(reason === "miss" ? "survival.missOut" : "survival.slow")}${bin && missed ? ` · ${t("duel.belongsIn", { item: itemName(missed), bin: t(bin.labelKey) })}` : ""}`,
         OUT_MS,
       );
       sfx("plop");
@@ -466,6 +464,11 @@ export function SprintRound({
       const k = span ? ((outcome?.x ?? 0) - binXs[0]) / span : 0.5;
       const x = Math.min(Math.max(top0.x + k * (topN.x - top0.x), 40), screenW - 40);
       setFloats((fl) => [...fl.slice(-5), { id: ++ids.current, x, y: top0.y, text: t(outcome?.near ? "game.near" : "game.miss"), color: "#FFFFFF" }]);
+      // Survival (Nutzer, 16.12.): auch daneben beendet die Runde
+      if (survival) {
+        out("miss", current);
+        return;
+      }
       showItem(index, Date.now() - startRef.current);
       return;
     }
@@ -675,33 +678,27 @@ export function SprintRound({
         >
           <View style={styles.card}>
             <Image source={PLANK} contentFit="fill" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
-            <AppText variant="title" color={INK} style={styles.center}>
-              {KIND[kind].emoji} {t(`${kind}.title`)}
-            </AppText>
-            <RuleLines text={t(`${kind}.rules`)} />
-            <View style={[styles.pill, { backgroundColor: PLAYER[1].color }]}>
-              <AppText variant="label" color={PLAYER[1].on} style={styles.center} numberOfLines={3}>
-                {vsRival
-                  ? `${friend ? "👫" : "🌍"} ${t("online.rival", { name: rival.name, correct: rival.run.correct })}`
+            <WoodTitle text={t(`${kind}.title`)} />
+            <WoodRules text={t(`${kind}.rules`)} />
+            <WoodPill
+              text={
+                vsRival
+                  ? t("online.rival", { name: rival.name, correct: rival.run.correct })
                   : best
                     ? t(`${kind}.best`, { correct: best.correct })
-                    : t(`${kind}.practice`)}
-              </AppText>
-            </View>
+                    : t(`${kind}.practice`)
+              }
+            />
             {/* Suche, Umschalt-Knopf und Freundes-Hinweise teilen sich einen Platz in Knopfhöhe –
                 die Karte springt nicht */}
             {(searching || rival || friendNoRun || friendLost) && (
               <View style={styles.rivalSlot}>
                 {friendNoRun ? (
-                  <AppText variant="caption" tone="textSecondary" style={styles.center}>
-                    👫 {t("friends.noRun", { name: friendNoRun })}
-                  </AppText>
+                  <WoodText small muted text={t("friends.noRun", { name: friendNoRun })} />
                 ) : friendLost ? (
-                  <AppText variant="caption" tone="textSecondary" style={styles.center}>
-                    👫 {t("friends.runLost")}
-                  </AppText>
+                  <WoodText small muted text={t("friends.runLost")} />
                 ) : rival ? (
-                  <Button
+                  <WoodButton
                     title={
                       vsOwn
                         ? t("online.playRival", { name: rival.name })
@@ -710,17 +707,14 @@ export function SprintRound({
                           : t("online.vsPractice")
                     }
                     icon={vsOwn ? "globe" : "user"}
-                    variant="secondary"
                     onPress={() => setVsOwn((v) => !v)}
                   />
                 ) : (
-                  <AppText variant="caption" tone="textSecondary" style={styles.center}>
-                    {friend ? `👫 ${t("friends.loading")}` : `🌍 ${t("online.searching")}`}
-                  </AppText>
+                  <WoodText small muted text={friend ? t("friends.loading") : t("online.searching")} />
                 )}
               </View>
             )}
-            <Button title={t("duel.start")} icon="zap" size="lg" disabled={!loaded} onPress={start} />
+            <WoodButton blue title={t("duel.start")} icon="play" disabled={!loaded} onPress={start} />
           </View>
         </View>
       )}
@@ -839,7 +833,7 @@ function SprintEnd({
   onAgain: () => void;
   onMenu: () => void;
 }) {
-  const { t, itemName, formatNumber } = useI18n();
+  const { t, formatNumber } = useI18n();
   const { run, result, newBest, mission } = end;
   const sec = (ms: number) => `${formatNumber(Math.round(ms / 100) / 10)} s`;
   const title = rival
@@ -867,7 +861,7 @@ function SprintEnd({
       ? [t("survival.row.time"), sec(run.ms), sec(ghost.ms)]
       : [t("sprint.row.throws"), run.throws.length, ghost.throws.length],
   ];
-  const heads = [t("ghost.me"), `👻 ${ghostName}`];
+  const heads = [t("ghost.me"), ghostName];
   const rankLock = useRef(0);
   // Teilen (ROADMAP R8a): Ergebnis + eigener Freundes-Code, damit man zurückfordern kann.
   // Code schon jetzt laden – „Teilen“ wartet nie aufs Netz (fehlt er, ohne Code)
@@ -898,7 +892,7 @@ function SprintEnd({
 
   // Rundenende wie in den Pfad-Runden (Holzschild, Holzbrett, Holzknöpfe) – Inhalt passend zum Modus
   const missionText = mission ? `${t("mission.endDone", { xp: MISSION_XP })}${mission === "chest" ? ` · ${t("chest.end")}` : ""}` : undefined;
-  const pill = newBest ? `⭐ ${t(vsOther ? "online.newBest" : first ? `${kind}.firstSaved` : `${kind}.newBest`)}` : missionText;
+  const pill = newBest ? noEmoji(`${t(vsOther ? "online.newBest" : first ? `${kind}.firstSaved` : `${kind}.newBest`)}`) : missionText;
   return (
     <ResultScreen
       title={t(result === "win" ? "result.win" : result === "lose" ? "result.lose" : "result.draw")}
@@ -914,35 +908,9 @@ function SprintEnd({
       nextIcon="rotate-ccw"
       onNext={onAgain}
     >
-      <AppText variant="body" color={INK} center>
-        {title}
-      </AppText>
-      {newBest && missionText ? <AppText variant="label" color={INK} center>{missionText}</AppText> : null}
-      {learn.length > 0 && (
-        <View style={styles.learn}>
-          <AppText variant="label" color={INK}>
-            {t("duel.learn")}
-          </AppText>
-          {learn.map((it) => {
-            const bin = getBinByCategory(it.category);
-            return (
-              <View key={it.name} style={styles.learnRow}>
-                <AppText variant="body">{it.emoji}</AppText>
-                <AppText variant="body" color={INK} style={styles.flex}>
-                  {itemName(it)}
-                </AppText>
-                {bin && (
-                  <View style={[styles.binTag, { backgroundColor: bin.colorLight }]}>
-                    <AppText variant="caption" color="#1A1A1A">
-                      {t(bin.labelKey)}
-                    </AppText>
-                  </View>
-                )}
-              </View>
-            );
-          })}
-        </View>
-      )}
+      <WoodText text={title} />
+      {newBest && missionText ? <WoodText small text={missionText} /> : null}
+      <WoodLearn items={learn} />
       {leaderboardReady && (
         <Pressable
           accessibilityRole="button"
@@ -954,9 +922,7 @@ function SprintEnd({
           }}
           style={({ pressed }) => [styles.rankLink, pressed && styles.pressed]}
         >
-          <AppText variant="label" color={INK}>
-            🏆 {t("home.rank")}
-          </AppText>
+          <Text style={styles.rankText}>{t("home.rank")}</Text>
         </Pressable>
       )}
     </ResultScreen>
@@ -966,6 +932,7 @@ function SprintEnd({
 const styles = StyleSheet.create({
   root: { flex: 1 },
   rankLink: { minHeight: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: Spacing.md },
+  rankText: { fontFamily: "Fredoka_700Bold", fontSize: 16, color: "#4A2B14", textDecorationLine: "underline" },
   pressed: { opacity: 0.7 },
   flex: { flex: 1 },
   center: { textAlign: "center" },
@@ -977,7 +944,7 @@ const styles = StyleSheet.create({
   overlayRow: { position: "absolute", left: Spacing.md, right: Spacing.md, alignItems: "center", gap: Spacing.xs },
   cover: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(0,0,0,0.45)",
+    backgroundColor: "rgba(0,0,0,0.2)",
     justifyContent: "flex-end",
     paddingHorizontal: Spacing.md,
   },

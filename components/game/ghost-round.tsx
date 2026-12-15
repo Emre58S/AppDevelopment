@@ -36,6 +36,7 @@ import { SceneCanvas } from "@/components/game/game-round";
 import { GRAB_LAYOUT, type GrabSpin, useGrabThrow, useSkyCover } from "@/components/game/grab-throw";
 import { spinStage } from "@/components/game/hit-juice";
 import { ResultScreen } from "@/components/game/result-screen";
+import { noEmoji, WoodButton, WoodLearn, WoodPill, WoodRules, WoodText, WoodTitle } from "@/components/game/wood-ui";
 import { ONLINE_SCENE } from "@/components/game/world-scene";
 import { Banner, FloatingText, type FloatText, HudPill, ScoreBadge } from "@/components/game/hud";
 import {
@@ -48,8 +49,6 @@ import {
   type LandOutcome,
   type ThrowSpec,
 } from "@/components/game/scene-bus";
-import { AppText } from "@/components/ui/app-text";
-import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { type Item } from "@/constants/items";
 import { Radius, Spacing } from "@/constants/theme";
@@ -84,8 +83,6 @@ import { useLater } from "./round-hooks";
 
 /** Holzbrett der Karten (wie das Rundenende, components/game/result-screen.tsx). */
 const PLANK = require("@/assets/online/entwurf/brett.png");
-/** Schrift auf Holz. */
-const INK = "#4A2B14";
 
 type Phase = "ready" | "countdown" | "play" | "end";
 
@@ -549,15 +546,11 @@ function GhostRace({
             bounces={false}
           >
             <Image source={PLANK} contentFit="fill" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
-            <AppText variant="title" color={INK} style={styles.center}>
-              👻 {t("ghost.title")}
-            </AppText>
-            <AppText variant="body" tone="textSecondary" style={styles.center}>
-              {friendRun ? t("ghost.rulesFriend", { name: ghostName }) : t("ghost.rules")}
-            </AppText>
-            <View style={[styles.pill, { backgroundColor: PLAYER[1].color }]}>
-              <AppText variant="label" color={PLAYER[1].on} style={styles.center}>
-                {friendRun
+            <WoodTitle text={t("ghost.title")} />
+            <WoodRules text={friendRun ? t("ghost.rulesFriend", { name: ghostName }) : t("ghost.rules")} />
+            <WoodPill
+              text={
+                friendRun
                   ? t(from === "top" ? "ghost.top.info" : "ghost.challenge", {
                       name: ghostName,
                       correct: friendRun.correct,
@@ -566,38 +559,37 @@ function GhostRace({
                     })
                   : best
                     ? t("ghost.best", { correct: best.correct, total: GHOST_ITEMS, time: sec(best.ms) })
-                    : t("ghost.practice")}
-              </AppText>
-            </View>
+                    : t("ghost.practice")
+              }
+            />
             {!friendRun && top && (
-              <AppText variant="caption" tone="textSecondary" style={styles.center}>
-                {top.info.isMe
-                  ? t("ghost.top.me")
-                  : t("ghost.top.info", {
-                      name: top.info.name,
-                      correct: top.run.correct,
-                      total: GHOST_ITEMS,
-                      time: sec(top.run.ms),
-                    })}
-              </AppText>
+              <WoodText
+                small
+                muted
+                text={
+                  top.info.isMe
+                    ? t("ghost.top.me")
+                    : t("ghost.top.info", {
+                        name: top.info.name,
+                        correct: top.run.correct,
+                        total: GHOST_ITEMS,
+                        time: sec(top.run.ms),
+                      })
+                }
+              />
             )}
             {!friendRun && (
-              <AppText variant="caption" tone="textSecondary" style={styles.center}>
-                {t("ghost.codeWhere")}
-              </AppText>
+              <WoodText small muted text={t("ghost.codeWhere")} />
             )}
             {friendRun && day !== today && (
-              <AppText variant="caption" tone="textSecondary" style={styles.center}>
-                {t("ghost.trackFrom", { date: day.split("-").reverse().join(".") })}
-              </AppText>
+              <WoodText small muted text={t("ghost.trackFrom", { date: day.split("-").reverse().join(".") })} />
             )}
-            <Button title={t("duel.start")} icon="zap" size="lg" disabled={!loaded} onPress={start} />
+            <WoodButton blue title={t("duel.start")} icon="play" disabled={!loaded} onPress={start} />
             {/* Tagesbester (ROADMAP R8b): eigenen besten Lauf als Herausforderung teilen */}
             {!friendRun && top?.info.isMe && best && (
-              <Button
+              <WoodButton
                 title={t("ghost.top.share")}
-                icon="share-2"
-                variant="secondary"
+                icon="share"
                 onPress={() => {
                   getPlayer()
                     .then((p) =>
@@ -615,14 +607,13 @@ function GhostRace({
               />
             )}
             {friendRun ? (
-              <Button title={t("ghost.code.mine")} variant="secondary" onPress={() => onChallenge(null)} />
+              <WoodButton title={t("ghost.code.mine")} onPress={() => onChallenge(null)} />
             ) : (
               top &&
               !top.info.isMe && (
-                <Button
+                <WoodButton
                   title={t("ghost.top.play", { name: top.info.name })}
-                  icon="award"
-                  variant="secondary"
+                  icon="trophy"
                   onPress={() => onChallenge(top.ch, "top")}
                 />
               )
@@ -699,7 +690,7 @@ function GhostEnd({
   onAgain: () => void;
   onMenu: () => void;
 }) {
-  const { t, itemName } = useI18n();
+  const { t } = useI18n();
   const { run, result, newBest } = end;
   const title = friend
     ? t(result === "win" ? "ghost.winFriend" : result === "lose" ? "ghost.loseFriend" : "ghost.drawFriend", {
@@ -733,7 +724,7 @@ function GhostEnd({
     [t("ghost.row.correct"), `${run.correct}/${GHOST_ITEMS}`, `${ghost.correct}/${GHOST_ITEMS}`],
     [t("ghost.row.time"), sec(run.ms), sec(ghost.ms)],
   ];
-  const heads = [t("ghost.me"), `👻 ${ghostName}`];
+  const heads = [t("ghost.me"), ghostName];
   useEffect(() => {
     AccessibilityInfo.announceForAccessibility(`${title} ${run.correct} : ${ghost.correct}`);
   }, [title, run.correct, ghost.correct]);
@@ -750,7 +741,7 @@ function GhostEnd({
       scoreLabel={`${heads[0]} : ${heads[1]}`}
       score={`${run.correct} : ${ghost.correct}`}
       rows={rows.map(([label, l, r]) => ({ done: result !== "lose", text: `${label}: ${l} – ${r}` }))}
-      pill={newBest ? `⭐ ${t(first ? "ghost.firstSaved" : "ghost.newBest")}` : undefined}
+      pill={newBest ? noEmoji(t(first ? "ghost.firstSaved" : "ghost.newBest")) : undefined}
       onHome={onMenu}
       homeLabel={t("duel.menu")}
       onShare={share}
@@ -758,44 +749,10 @@ function GhostEnd({
       nextIcon="rotate-ccw"
       onNext={onAgain}
     >
-      <AppText variant="body" color={INK} center>
-        {title}
-      </AppText>
-      {byTime ? (
-        <AppText variant="caption" color={INK} center>
-          {byTime}
-        </AppText>
-      ) : null}
-      {friend && canSendBack ? (
-        <AppText variant="caption" color={INK} center>
-          {t("ghost.shareBack", { name: friend })}
-        </AppText>
-      ) : null}
-      {learn.length > 0 && (
-        <View style={styles.learn}>
-          <AppText variant="label" color={INK}>
-            {t("duel.learn")}
-          </AppText>
-          {learn.map((it) => {
-            const bin = getBinByCategory(it.category);
-            return (
-              <View key={it.name} style={styles.learnRow}>
-                <AppText variant="body">{it.emoji}</AppText>
-                <AppText variant="body" color={INK} style={styles.flex}>
-                  {itemName(it)}
-                </AppText>
-                {bin && (
-                  <View style={[styles.binTag, { backgroundColor: bin.colorLight }]}>
-                    <AppText variant="caption" color="#1A1A1A">
-                      {t(bin.labelKey)}
-                    </AppText>
-                  </View>
-                )}
-              </View>
-            );
-          })}
-        </View>
-      )}
+      <WoodText text={title} />
+      {byTime ? <WoodText small text={byTime} /> : null}
+      {friend && canSendBack ? <WoodText small muted text={t("ghost.shareBack", { name: friend })} /> : null}
+      <WoodLearn items={learn} />
     </ResultScreen>
   );
 }
@@ -812,7 +769,7 @@ const styles = StyleSheet.create({
   overlayRow: { position: "absolute", left: Spacing.md, right: Spacing.md, alignItems: "center", gap: Spacing.xs },
   cover: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(0,0,0,0.45)",
+    backgroundColor: "rgba(0,0,0,0.2)",
     justifyContent: "flex-end",
     paddingHorizontal: Spacing.md,
   },

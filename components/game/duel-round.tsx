@@ -17,6 +17,7 @@ import {
   Easing,
   StyleSheet,
   useWindowDimensions,
+  Text,
   View,
 } from "react-native";
 import { Image } from "expo-image";
@@ -26,6 +27,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { createFx, shake } from "@/components/game/fx";
 import { SceneCanvas } from "@/components/game/game-round";
 import { ResultScreen } from "@/components/game/result-screen";
+import { noEmoji, WoodButton, WoodLearn, WoodText, WoodTitle } from "@/components/game/wood-ui";
 import { ONLINE_SCENE } from "@/components/game/world-scene";
 import { Banner, FloatingText, type FloatText, ItemCard } from "@/components/game/hud";
 import {
@@ -38,7 +40,6 @@ import {
   type ThrowSpec,
 } from "@/components/game/scene-bus";
 import { AppText } from "@/components/ui/app-text";
-import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { type Item } from "@/constants/items";
 import { Radius, Spacing } from "@/constants/theme";
@@ -469,20 +470,14 @@ export function DuelRound({ onAgain, onExit }: { onAgain: () => void; onExit: ()
         >
           <View style={styles.card}>
             <Image source={PLANK} contentFit="fill" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
-            <AppText variant="title" color={CHIP_INK} style={styles.center}>
-              ⚡ {t("duel.title")}
-            </AppText>
-            <AppText variant="body" color={CHIP_INK} style={styles.center}>
-              {t("duel.rules")}
-            </AppText>
+            <WoodTitle text={t("duel.title")} />
+            <WoodText text={t("duel.rules")} />
             <View style={styles.rulesRow}>
               <RulePill p={0} text={t("duel.leftSide", { name: t(nameKey(0)) })} />
               <RulePill p={1} text={t("duel.rightSide", { name: t(nameKey(1)) })} />
             </View>
-            <AppText variant="caption" color="#8A6440" style={styles.center}>
-              {t("duel.rulesWrong")}
-            </AppText>
-            <Button title={t("duel.start")} icon="zap" size="lg" onPress={start} />
+            <WoodText small muted text={t("duel.rulesWrong")} />
+            <WoodButton blue title={t("duel.start")} icon="play" onPress={start} />
           </View>
         </View>
       )}
@@ -571,9 +566,7 @@ export function Tug({ value, calm }: { value: number; calm: boolean }) {
 function RulePill({ p, text }: { p: Player; text: string }) {
   return (
     <View style={[styles.pill, { backgroundColor: PLAYER[p].color }]}>
-      <AppText variant="label" color={PLAYER[p].on} style={styles.center}>
-        {text}
-      </AppText>
+      <Text style={[styles.pillText, { color: PLAYER[p].on }]}>{noEmoji(text)}</Text>
     </View>
   );
 }
@@ -641,41 +634,16 @@ function DuelEnd({
       onNext={onAgain}
     >
       {best && best.winner !== null && bestItem && (
-        <AppText variant="caption" color={CHIP_INK} center>
-          ⚡ {t("duel.highlightText", { name: t(nameKey(best.winner)), item: `${bestItem.emoji} ${itemName(bestItem)}`, time: sec(best.ms) })}
-        </AppText>
+        <WoodText small text={t("duel.highlightText", { name: t(nameKey(best.winner)), item: itemName(bestItem), time: sec(best.ms) })} />
       )}
-      {learn.length > 0 && (
-        <View style={styles.learn}>
-          <AppText variant="label" color={CHIP_INK}>
-            {t("duel.learn")}
-          </AppText>
-          {learn.map((it) => {
-            const bin = getBinByCategory(it.category);
-            return (
-              <View key={it.name} style={styles.learnRow}>
-                <AppText variant="body">{it.emoji}</AppText>
-                <AppText variant="body" color={CHIP_INK} style={styles.flex}>
-                  {itemName(it)}
-                </AppText>
-                {bin && (
-                  <View style={[styles.binTag, { backgroundColor: bin.colorLight }]}>
-                    <AppText variant="caption" color="#1A1A1A">
-                      {t(bin.labelKey)}
-                    </AppText>
-                  </View>
-                )}
-              </View>
-            );
-          })}
-        </View>
-      )}
+      <WoodLearn items={learn} />
     </ResultScreen>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  pillText: { fontFamily: "Fredoka_700Bold", fontSize: 14, lineHeight: 19, textAlign: "center" },
   flex: { flex: 1 },
   center: { textAlign: "center" },
   halves: { ...StyleSheet.absoluteFill, flexDirection: "row" },
@@ -738,7 +706,7 @@ const styles = StyleSheet.create({
   overlayRow: { position: "absolute", left: Spacing.md, right: Spacing.md, alignItems: "center", gap: Spacing.xs },
   cover: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(0,0,0,0.45)",
+    backgroundColor: "rgba(0,0,0,0.2)",
     justifyContent: "flex-end",
     paddingHorizontal: Spacing.md,
   },
