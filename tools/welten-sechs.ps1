@@ -1,5 +1,5 @@
 # Datei: tools/welten-sechs.ps1 — die sechs Pfad-Welten 1:1 aus der Vorlage des Nutzers (15.12.: „diese Welten 1 zu 1
-# mit unseren Tonnen nachbauen“). Quelle: tools/entwurf/welten/sechs-welten.png (2 × 3 Bilder, von schmutzig nach sauber).
+# mit unseren Tonnen nachbauen“). Quellen: tools/entwurf/welten/hd-welt1–4.jpg und sechs-welten.png (Welt 5/6), von schmutzig nach sauber.
 # Je Bild: ausschneiden, die gemalten Tonnen entfernen (der Boden darunter wird gespiegelt und zur Ferne hin gestaucht
 # hochgezogen, Ränder weich) – dort stehen im Spiel die 3D-Tonnen. Oben Himmel verlängert, seitlich gespiegelt, unten der unterste Bodenstreifen wiederholt,
 # dann 3× vergrößert und geschärft. Ergebnis: assets/welten/weltN.jpg; Maße im Spiel: components/game/world-scene.tsx (WORLD_SCENES).
@@ -120,15 +120,25 @@ $p.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawin
 $src = New-Object System.Drawing.Bitmap "$pwd\tools\entwurf\welten\sechs-welten.png"
 New-Item -ItemType Directory -Force "$pwd\assets\welten" | Out-Null
 
-# Bilder 386 × 630 (ohne runde Ecken); gemalte Tonnen bei x 58–335, Oberkante/Unterkante je Reihe
+# Welt 1–4: Einzelbilder in voller Größe vom Nutzer (15.12., tools/entwurf/welten/hd-weltN.jpg, 756 × 1344); gemalte
+# Tonnen bei x 124–645, Oberkante/Unterkante je Bild. 2× vergrößert, leicht nachgezeichnet.
+$hdTop = @(896, 852, 866, 810); $hdBottom = @(1120, 1099, 1105, 1038)
+for ($i = 1; $i -le 4; $i++) {
+  $hd = New-Object System.Drawing.Bitmap "$pwd\tools\entwurf\welten\hd-welt$i.jpg"
+  $px = [Welt]::Cut($hd, 0, 0, 756, 1344)
+  [Welt]::RemoveBins($px, 92, $hdTop[$i - 1] - 12, 678, $hdBottom[$i - 1] + 20, 12)
+  $big = [Welt]::Crisp([Welt]::Scale([Welt]::Extend($px, 60, 580, 260, 60, 40), 2), 2, 0.4)
+  $big.Save("$pwd\assets\welten\welt$i.jpg", $enc, $p)
+}
+
+# Welt 5 und 6 aus der Sammel-Vorlage: Bilder 386 × 630 (ohne runde Ecken); gemalte Tonnen bei x 58–335
 $xs = @(9, 413, 816); $ys = @(9, 657)
-$binTop = @(402, 364); $binBottom = @(521, 483)
-$i = 1
-foreach ($row in 0, 1) { foreach ($ox in $xs) {
-  $px = [Welt]::Cut($src, $ox, $ys[$row], 386, 630)
-  [Welt]::RemoveBins($px, 28, $binTop[$row] - 8, 366, $binBottom[$row] + 12, 8)
+$i = 5
+foreach ($ox in $xs[1], $xs[2]) {
+  $px = [Welt]::Cut($src, $ox, $ys[1], 386, 630)
+  [Welt]::RemoveBins($px, 28, 364 - 8, 366, 483 + 12, 8)
   $big = [Welt]::Crisp([Welt]::Scale([Welt]::Extend($px, 260, 300, 150, 120, 60), 3), 3, 0.6)
   $big.Save("$pwd\assets\welten\welt$i.jpg", $enc, $p)
   $i++
-} }
+}
 Write-Output "fertig"

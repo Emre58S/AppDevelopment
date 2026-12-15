@@ -14,12 +14,13 @@ type FullScene = { src: number; w: number; h: number; binW: number; binBottom: n
 
 /** Index = Pfad-Welt (0 = Welt 1). */
 export const WORLD_SCENES: (FullScene | undefined)[] = [
-  // Die sechs Welten 1:1 aus der Vorlage des Nutzers (15.12., tools/welten-sechs.ps1): gemalte Tonnen 267 px breit (3× vergrößert),
-  // Reihe bei x 771 (Bild seitlich je 180 px gespiegelt verbreitert); Unterkante oben 2343, unten 2229 (zweite Bildreihe der Vorlage)
-  { src: require("../../assets/welten/welt1.jpg"), w: 1518, h: 3570, binW: 267, binBottom: 2343, centerX: 771 },
-  { src: require("../../assets/welten/welt2.jpg"), w: 1518, h: 3570, binW: 267, binBottom: 2343, centerX: 771 },
-  { src: require("../../assets/welten/welt3.jpg"), w: 1518, h: 3570, binW: 267, binBottom: 2343, centerX: 771 },
-  { src: require("../../assets/welten/welt4.jpg"), w: 1518, h: 3570, binW: 267, binBottom: 2229, centerX: 771 },
+  // Die sechs Welten 1:1 aus den Vorlagen des Nutzers (15.12., tools/welten-sechs.ps1). Welt 1–4: Bilder in voller Größe,
+  // 2× vergrößert – gemalte Tonnen 314 px breit, Reihe bei x 849 (seitlich je 80 px gespiegelt verbreitert)
+  { src: require("../../assets/welten/welt1.jpg"), w: 1672, h: 3968, binW: 314, binBottom: 2360, centerX: 849 },
+  { src: require("../../assets/welten/welt2.jpg"), w: 1672, h: 3968, binW: 314, binBottom: 2318, centerX: 849 },
+  { src: require("../../assets/welten/welt3.jpg"), w: 1672, h: 3968, binW: 314, binBottom: 2330, centerX: 849 },
+  { src: require("../../assets/welten/welt4.jpg"), w: 1672, h: 3968, binW: 314, binBottom: 2196, centerX: 849 },
+  // Welt 5/6 aus der Sammel-Vorlage, 3× vergrößert: Tonnen 267 px, Reihe bei x 771, Unterkante 2229
   { src: require("../../assets/welten/welt5.jpg"), w: 1518, h: 3570, binW: 267, binBottom: 2229, centerX: 771 },
   { src: require("../../assets/welten/welt6.jpg"), w: 1518, h: 3570, binW: 267, binBottom: 2229, centerX: 771 },
 ];
@@ -47,7 +48,9 @@ export function WorldScene({ world, layout }: { world: number; layout: GameLayou
     const rect = layout.binRects[0];
     if (!rect) return;
     // Bildpunkt → Bildschirm: Maßstab aus der Tonnenbreite, Unterkante und Mitte der Reihe deckungsgleich
-    const s = rect.w / full.binW;
+    // Mit nur 2 Tonnen rückt die Kamera näher (Tonnen größer) – das Bild dann etwas kleiner, sonst ist von der Szene
+    // (Fabrik in Welt 1) zu wenig zu sehen; unsere Tonnen wirken dadurch nur wenig größer als die gemalten
+    const s = (rect.w / full.binW) * (layout.bins.length < 3 ? 0.8 : 1);
     const tx = size.width / 2 - full.centerX * s;
     const ty = rect.y + rect.h - full.binBottom * s;
     tex.repeat.set(size.width / s / full.w, size.height / s / full.h);
