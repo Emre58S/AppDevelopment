@@ -14,14 +14,14 @@ type FullScene = { src: number; w: number; h: number; binW: number; binBottom: n
 
 /** Index = Pfad-Welt (0 = Welt 1). */
 export const WORLD_SCENES: (FullScene | undefined)[] = [
-  // Die sechs Welten 1:1 aus der Vorlage des Nutzers (15.12., tools/welten-sechs.ps1): gemalte Tonnen 178 px breit,
-  // Reihe bei x 514 (Bild seitlich je 120 px gespiegelt verbreitert); Unterkante oben 1562, unten 1486 (zweite Bildreihe der Vorlage)
-  { src: require("../../assets/welten/welt1.jpg"), w: 1012, h: 2380, binW: 178, binBottom: 1562, centerX: 514 },
-  { src: require("../../assets/welten/welt2.jpg"), w: 1012, h: 2380, binW: 178, binBottom: 1562, centerX: 514 },
-  { src: require("../../assets/welten/welt3.jpg"), w: 1012, h: 2380, binW: 178, binBottom: 1562, centerX: 514 },
-  { src: require("../../assets/welten/welt4.jpg"), w: 1012, h: 2380, binW: 178, binBottom: 1486, centerX: 514 },
-  { src: require("../../assets/welten/welt5.jpg"), w: 1012, h: 2380, binW: 178, binBottom: 1486, centerX: 514 },
-  { src: require("../../assets/welten/welt6.jpg"), w: 1012, h: 2380, binW: 178, binBottom: 1486, centerX: 514 },
+  // Die sechs Welten 1:1 aus der Vorlage des Nutzers (15.12., tools/welten-sechs.ps1): gemalte Tonnen 267 px breit (3× vergrößert),
+  // Reihe bei x 771 (Bild seitlich je 180 px gespiegelt verbreitert); Unterkante oben 2343, unten 2229 (zweite Bildreihe der Vorlage)
+  { src: require("../../assets/welten/welt1.jpg"), w: 1518, h: 3570, binW: 267, binBottom: 2343, centerX: 771 },
+  { src: require("../../assets/welten/welt2.jpg"), w: 1518, h: 3570, binW: 267, binBottom: 2343, centerX: 771 },
+  { src: require("../../assets/welten/welt3.jpg"), w: 1518, h: 3570, binW: 267, binBottom: 2343, centerX: 771 },
+  { src: require("../../assets/welten/welt4.jpg"), w: 1518, h: 3570, binW: 267, binBottom: 2229, centerX: 771 },
+  { src: require("../../assets/welten/welt5.jpg"), w: 1518, h: 3570, binW: 267, binBottom: 2229, centerX: 771 },
+  { src: require("../../assets/welten/welt6.jpg"), w: 1518, h: 3570, binW: 267, binBottom: 2229, centerX: 771 },
 ];
 
 const cache = new Map<number, THREE.Texture>();

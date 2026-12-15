@@ -2,7 +2,7 @@
 # mit unseren Tonnen nachbauen“). Quelle: tools/entwurf/welten/sechs-welten.png (2 × 3 Bilder, von schmutzig nach sauber).
 # Je Bild: ausschneiden, die gemalten Tonnen entfernen (der Boden darunter wird gespiegelt und zur Ferne hin gestaucht
 # hochgezogen, Ränder weich) – dort stehen im Spiel die 3D-Tonnen. Oben Himmel verlängert, seitlich gespiegelt, unten der unterste Bodenstreifen wiederholt,
-# dann 2× vergrößert. Ergebnis: assets/welten/weltN.jpg; Maße im Spiel: components/game/world-scene.tsx (WORLD_SCENES).
+# dann 3× vergrößert und geschärft. Ergebnis: assets/welten/weltN.jpg; Maße im Spiel: components/game/world-scene.tsx (WORLD_SCENES).
 # Aufruf: powershell -ExecutionPolicy Bypass -File tools/welten-sechs.ps1
 Add-Type -AssemblyName System.Drawing
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @"
@@ -44,14 +44,14 @@ public static class Welt {
       else if (y < top + h) o[X, y] = px[x, y - top];
       else {
         // Unten: der unterste Bodenstreifen (mirror Zeilen) wiederholt, jede zweite Kachel seitenverkehrt – Steine und
-        // Büschel bleiben aufrecht (Spiegeln nach unten stellte sie auf den Kopf); Nahtstelle über 24 Zeilen weich
+        // Büschel bleiben aufrecht (Spiegeln nach unten stellte sie auf den Kopf); Nahtstelle über 8 Zeilen weich
         int t = y - top - h, tile = t / mirror, ty = t % mirror;
         int bx = tile % 2 == 0 ? w - 1 - x : x;
         var c = px[bx, h - mirror + ty];
-        if (ty < 24) {
-          // vorige Kachel (bzw. Bild) über die Naht gespiegelt fortgesetzt und ausgeblendet
-          var prev = px[(tile - 1) % 2 == 0 ? w - 1 - x : x, h - 1 - ty];
-          c = Mix(prev, c, ty / 24.0);
+        if (ty < 8) {
+          // von der letzten Zeile der vorigen Kachel (bzw. des Bildes) her einblenden – nicht spiegeln (Geisterbilder)
+          var prev = px[(tile - 1) % 2 == 0 ? w - 1 - x : x, h - 1];
+          c = Mix(prev, c, ty / 8.0);
         }
         o[X, y] = c;
       }
@@ -72,6 +72,46 @@ public static class Welt {
     }
     return res;
   }
+  // Nach dem Vergrößern wieder scharf (Nutzer 15.12.: Boden verschwommen): Kuwahara-Filter – jeder Punkt nimmt die
+  // Farbe des ruhigsten der vier Nachbarquadrate an; so werden die flachen Low-Poly-Facetten wieder einfarbig mit
+  // klaren Kanten (passt zum Stil), danach leicht nachgeschärft
+  public static Bitmap Crisp(Bitmap src, int r, double amount) {
+    int w = src.Width, h = src.Height;
+    var data = src.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+    int stride = data.Stride; var a = new byte[stride * h];
+    System.Runtime.InteropServices.Marshal.Copy(data.Scan0, a, 0, a.Length); src.UnlockBits(data);
+    var o = new byte[a.Length];
+    for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+      double best = double.MaxValue; double br = 0, bg = 0, bb = 0;
+      for (int q = 0; q < 4; q++) {
+        int dx0 = (q & 1) == 0 ? -r : 0, dy0 = (q & 2) == 0 ? -r : 0;
+        double sr = 0, sg = 0, sb = 0, sl = 0, sl2 = 0; int n = 0;
+        for (int dy = dy0; dy <= dy0 + r; dy++) for (int dx = dx0; dx <= dx0 + r; dx++) {
+          int xx = Math.Max(0, Math.Min(w - 1, x + dx)), yy = Math.Max(0, Math.Min(h - 1, y + dy));
+          int k = yy * stride + xx * 3;
+          double B = a[k], G = a[k + 1], R = a[k + 2], l = 0.3 * R + 0.59 * G + 0.11 * B;
+          sr += R; sg += G; sb += B; sl += l; sl2 += l * l; n++;
+        }
+        double v = sl2 / n - (sl / n) * (sl / n);
+        if (v < best) { best = v; br = sr / n; bg = sg / n; bb = sb / n; }
+      }
+      int o3 = y * stride + x * 3;
+      o[o3] = (byte)bb; o[o3 + 1] = (byte)bg; o[o3 + 2] = (byte)br;
+    }
+    // Nachschärfen: Unterschied zum 3×3-Mittel verstärken
+    var res = new Bitmap(w, h, PixelFormat.Format24bppRgb);
+    var rd = res.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
+    var p = new byte[rd.Stride * h];
+    for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) for (int c = 0; c < 3; c++) {
+      double m = 0;
+      for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++)
+        m += o[Math.Max(0, Math.Min(h - 1, y + dy)) * stride + Math.Max(0, Math.Min(w - 1, x + dx)) * 3 + c];
+      double v = o[y * stride + x * 3 + c]; v += amount * (v - m / 9);
+      p[y * rd.Stride + x * 3 + c] = (byte)Math.Max(0, Math.Min(255, v));
+    }
+    System.Runtime.InteropServices.Marshal.Copy(p, 0, rd.Scan0, p.Length); res.UnlockBits(rd);
+    return res;
+  }
 }
 "@
 $enc = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq "image/jpeg" }
@@ -87,7 +127,7 @@ $i = 1
 foreach ($row in 0, 1) { foreach ($ox in $xs) {
   $px = [Welt]::Cut($src, $ox, $ys[$row], 386, 630)
   [Welt]::RemoveBins($px, 28, $binTop[$row] - 8, 366, $binBottom[$row] + 12, 8)
-  $big = [Welt]::Scale([Welt]::Extend($px, 260, 300, 150, 120, 60), 2)
+  $big = [Welt]::Crisp([Welt]::Scale([Welt]::Extend($px, 260, 300, 150, 120, 60), 3), 3, 0.6)
   $big.Save("$pwd\assets\welten\welt$i.jpg", $enc, $p)
   $i++
 } }
