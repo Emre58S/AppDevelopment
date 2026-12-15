@@ -111,6 +111,21 @@ export function useEnter(delay: number) {
   };
 }
 
+/** Ruhige Variante (Wettkampf-Tafel, Nutzer 15.12.: „cleaner reinkommen“): ohne Federn und ohne Größenänderung –
+ *  blendet in `duration` ms gleichmäßig auf und gleitet dabei `rise` Punkte nach oben (sanft auslaufend). */
+export function useEnterSmooth(delay: number, rise = 10, duration = 260) {
+  const { reduceMotion } = useAppSettings();
+  const [v] = useState(() => new Animated.Value(reduceMotion ? 1 : 0));
+  useEffect(() => {
+    if (reduceMotion) return;
+    Animated.timing(v, { toValue: 1, delay, duration, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [v, delay, duration, reduceMotion]);
+  return {
+    opacity: v,
+    transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [rise, 0] }) }],
+  };
+}
+
 const styles = StyleSheet.create({
   bar: { position: "absolute", top: -10, bottom: -10, backgroundColor: "rgba(255,255,255,0.32)" },
 });
