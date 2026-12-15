@@ -15,16 +15,17 @@ import {
   Alert,
   Animated,
   Easing,
-  ScrollView,
   StyleSheet,
   useWindowDimensions,
   View,
 } from "react-native";
+import { Image } from "expo-image";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { createFx, shake } from "@/components/game/fx";
 import { SceneCanvas } from "@/components/game/game-round";
+import { ResultScreen } from "@/components/game/result-screen";
 import { ONLINE_SCENE } from "@/components/game/world-scene";
 import { Banner, FloatingText, type FloatText, ItemCard } from "@/components/game/hud";
 import {
@@ -467,17 +468,18 @@ export function DuelRound({ onAgain, onExit }: { onAgain: () => void; onExit: ()
           style={[styles.cover, { paddingTop: insets.top + 90, paddingBottom: insets.bottom + Spacing.lg }]}
         >
           <View style={styles.card}>
-            <AppText variant="title" style={styles.center}>
+            <Image source={PLANK} contentFit="fill" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
+            <AppText variant="title" color={CHIP_INK} style={styles.center}>
               ⚡ {t("duel.title")}
             </AppText>
-            <AppText variant="body" tone="textSecondary" style={styles.center}>
+            <AppText variant="body" color={CHIP_INK} style={styles.center}>
               {t("duel.rules")}
             </AppText>
             <View style={styles.rulesRow}>
               <RulePill p={0} text={t("duel.leftSide", { name: t(nameKey(0)) })} />
               <RulePill p={1} text={t("duel.rightSide", { name: t(nameKey(1)) })} />
             </View>
-            <AppText variant="caption" tone="textMuted" style={styles.center}>
+            <AppText variant="caption" color="#8A6440" style={styles.center}>
               {t("duel.rulesWrong")}
             </AppText>
             <Button title={t("duel.start")} icon="zap" size="lg" onPress={start} />
@@ -502,6 +504,8 @@ const nameKey = (p: Player) => (p === 0 ? "duel.p1" : "duel.p2");
 
 /** Schrift auf Pergament (wie HUD_INK der Pfad-Runden). */
 const CHIP_INK = "#4A2B14";
+/** Holzbrett der Karten (wie das Rundenende, components/game/result-screen.tsx). */
+const PLANK = require("@/assets/online/entwurf/brett.png");
 
 export function ScoreChip({
   p,
@@ -602,8 +606,6 @@ function DuelEnd({
   formatNumber: (n: number) => string;
 }) {
   const { t, itemName } = useI18n();
-  const { colors } = useAppTheme();
-  const insets = useSafeAreaInsets();
   const winner = duelWinner(duel);
   const [a, b] = duel.players;
   const sec = (ms: number | null) => (ms === null ? "–" : `${formatNumber(Math.round(ms / 100) / 10)} s`);
@@ -624,111 +626,51 @@ function DuelEnd({
     AccessibilityInfo.announceForAccessibility(`${text} ${a.points} : ${b.points}`);
   }, [winner, a.points, b.points, t]);
 
+  // Rundenende wie in den Pfad-Runden (Holzschild, Holzbrett, Holzknöpfe) – Inhalt passend zum Duell
   return (
-    <View style={[styles.endRoot, { backgroundColor: colors.bg }]}>
-      <ScrollView
-        contentContainerStyle={[
-          styles.endContent,
-          { paddingTop: insets.top + Spacing.lg, paddingBottom: insets.bottom + Spacing.lg },
-        ]}
-      >
-        <AppText variant="display" style={styles.center}>
-          {winner === null ? "🤝" : "🏆"}
+    <ResultScreen
+      title={winner === null ? t("result.draw") : t("duel.wins", { name: t(nameKey(winner)) })}
+      stars={null}
+      scoreLabel={`${t(nameKey(0))} : ${t(nameKey(1))}`}
+      score={`${a.points} : ${b.points}`}
+      rows={rows.map(([label, l, r]) => ({ done: true, text: `${label}: ${l} – ${r}` }))}
+      onHome={onMenu}
+      homeLabel={t("duel.menu")}
+      nextLabel={t("duel.again")}
+      nextIcon="rotate-ccw"
+      onNext={onAgain}
+    >
+      {best && best.winner !== null && bestItem && (
+        <AppText variant="caption" color={CHIP_INK} center>
+          ⚡ {t("duel.highlightText", { name: t(nameKey(best.winner)), item: `${bestItem.emoji} ${itemName(bestItem)}`, time: sec(best.ms) })}
         </AppText>
-        <AppText variant="title" style={styles.center}>
-          {winner === null ? t("duel.draw") : t("duel.wins", { name: t(nameKey(winner)) })}
-        </AppText>
-        <View style={styles.bigScore}>
-          <View style={[styles.scorePill, { backgroundColor: PLAYER[0].color }]}>
-            <AppText variant="display" color={PLAYER[0].on} style={styles.scoreNum}>
-              {a.points}
-            </AppText>
-          </View>
-          <AppText variant="title" tone="textMuted">
-            :
+      )}
+      {learn.length > 0 && (
+        <View style={styles.learn}>
+          <AppText variant="label" color={CHIP_INK}>
+            {t("duel.learn")}
           </AppText>
-          <View style={[styles.scorePill, { backgroundColor: PLAYER[1].color }]}>
-            <AppText variant="display" color={PLAYER[1].on} style={styles.scoreNum}>
-              {b.points}
-            </AppText>
-          </View>
-        </View>
-
-        {/* Tabelle: Spalte je Spieler */}
-        <View style={[styles.table, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <View style={styles.tableRow}>
-            <View style={styles.tableLabel} />
-            {([0, 1] as Player[]).map((p) => (
-              <View key={p} style={[styles.tableHead, { backgroundColor: PLAYER[p].color }]}>
-                <AppText variant="label" color={PLAYER[p].on}>
-                  {t(nameKey(p))}
+          {learn.map((it) => {
+            const bin = getBinByCategory(it.category);
+            return (
+              <View key={it.name} style={styles.learnRow}>
+                <AppText variant="body">{it.emoji}</AppText>
+                <AppText variant="body" color={CHIP_INK} style={styles.flex}>
+                  {itemName(it)}
                 </AppText>
+                {bin && (
+                  <View style={[styles.binTag, { backgroundColor: bin.colorLight }]}>
+                    <AppText variant="caption" color="#1A1A1A">
+                      {t(bin.labelKey)}
+                    </AppText>
+                  </View>
+                )}
               </View>
-            ))}
-          </View>
-          {rows.map(([label, l, r], i) => (
-            <View
-              key={label}
-              style={[styles.tableRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}
-              accessible
-              accessibilityLabel={`${label}: ${t(nameKey(0))} ${l}, ${t(nameKey(1))} ${r}`}
-            >
-              <AppText variant="body" tone="textSecondary" style={styles.tableLabel}>
-                {label}
-              </AppText>
-              <AppText variant="bodyStrong" style={styles.tableCell}>
-                {l}
-              </AppText>
-              <AppText variant="bodyStrong" style={styles.tableCell}>
-                {r}
-              </AppText>
-            </View>
-          ))}
+            );
+          })}
         </View>
-
-        {best && best.winner !== null && bestItem && (
-          <View style={[styles.highlight, { backgroundColor: colors.goldSoft }]}>
-            <AppText variant="label" color={colors.onGoldSoft}>
-              ⚡ {t("duel.highlight")}
-            </AppText>
-            <AppText variant="body" color={colors.onGoldSoft}>
-              {t("duel.highlightText", {
-                name: t(nameKey(best.winner)),
-                item: `${bestItem.emoji} ${itemName(bestItem)}`,
-                time: sec(best.ms),
-              })}
-            </AppText>
-          </View>
-        )}
-
-        {learn.length > 0 && (
-          <View style={[styles.learn, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <AppText variant="label">{t("duel.learn")}</AppText>
-            {learn.map((it) => {
-              const bin = getBinByCategory(it.category);
-              return (
-                <View key={it.name} style={styles.learnRow}>
-                  <AppText variant="body">{it.emoji}</AppText>
-                  <AppText variant="body" style={styles.flex}>
-                    {itemName(it)}
-                  </AppText>
-                  {bin && (
-                    <View style={[styles.binTag, { backgroundColor: bin.colorLight }]}>
-                      <AppText variant="caption" color="#1A1A1A">
-                        {t(bin.labelKey)}
-                      </AppText>
-                    </View>
-                  )}
-                </View>
-              );
-            })}
-          </View>
-        )}
-
-        <Button title={t("duel.again")} icon="refresh-cw" size="lg" onPress={onAgain} />
-        <Button title={t("duel.menu")} variant="secondary" onPress={onMenu} />
-      </ScrollView>
-    </View>
+      )}
+    </ResultScreen>
   );
 }
 
@@ -801,7 +743,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
   },
   // Holz-Look (Nutzer, 14.12.): Pergament mit Holzrahmen wie die Karten im Menü
-  card: { borderRadius: Radius.xxl, padding: Spacing.lg, gap: Spacing.md, backgroundColor: "#FBE7C6", borderWidth: 4, borderBottomWidth: 7, borderColor: "#A0683A", borderBottomColor: "#7A4A24" },
+  // Holzbrett wie das Rundenende (Bild als Hintergrund)
+  card: { paddingHorizontal: 26, paddingTop: 26, paddingBottom: 24, gap: Spacing.md },
   rulesRow: { flexDirection: "row", gap: Spacing.sm },
   pill: { flex: 1, borderRadius: Radius.lg, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.xs },
   countWrap: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },

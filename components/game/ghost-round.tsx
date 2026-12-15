@@ -25,14 +25,19 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { Image } from "expo-image";
+import { GestureDetector } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Countdown, PLAYER, ScoreChip, Tug } from "@/components/game/duel-round";
+import { ItemPill } from "@/components/game/backyard-hud";
+import { Countdown, PLAYER } from "@/components/game/duel-round";
 import { createFx, shake } from "@/components/game/fx";
 import { SceneCanvas } from "@/components/game/game-round";
+import { GRAB_LAYOUT, type GrabSpin, useGrabThrow, useSkyCover } from "@/components/game/grab-throw";
+import { spinStage } from "@/components/game/hit-juice";
+import { ResultScreen } from "@/components/game/result-screen";
 import { ONLINE_SCENE } from "@/components/game/world-scene";
-import { Banner, FloatingText, type FloatText, ItemCard } from "@/components/game/hud";
+import { Banner, FloatingText, type FloatText, HudPill, ScoreBadge } from "@/components/game/hud";
 import {
   createBus,
   queueBinEvent,
@@ -40,6 +45,7 @@ import {
   queueThrow,
   setLandHandler,
   setPreview,
+  type LandOutcome,
   type ThrowSpec,
 } from "@/components/game/scene-bus";
 import { AppText } from "@/components/ui/app-text";
@@ -58,16 +64,16 @@ import {
   type GhostResult,
   type GhostRun,
   type GhostThrow,
-  ghostTug,
   makeRun,
   parseRun,
   practiceRun,
   roundRun,
 } from "@/game/ghost";
 import { readCode, trackFor } from "@/game/ghost-track";
-import { itemMaterial } from "@/game/item-mass";
-import { BIN_OPENING_Y, computeLayout } from "@/game/layout";
-import { aimFromDrag } from "@/game/logic";
+import { itemMass, itemMaterial, MASS_FEEL } from "@/game/item-mass";
+import { JUICE_SOFT_RIM } from "@/game/juice";
+import { BIN_OPENING_Y, computeLayout, shotLanding } from "@/game/layout";
+import { type FreeShot } from "@/game/logic";
 import { useAppSettings, useAppTheme, useI18n } from "@/providers/app-settings";
 import { type DayGhost, fetchDayGhost, getPlayer, submitGhostRun } from "@/utils/leaderboard";
 import { playMusic } from "@/utils/music";
@@ -75,6 +81,11 @@ import { preloadSfx, refreshSfxSetting, sfx, sfxMaterial, sfxTrail } from "@/uti
 import { getGhostBest, saveGhostBest, todayKey } from "@/utils/storage";
 
 import { useLater } from "./round-hooks";
+
+/** Holzbrett der Karten (wie das Rundenende, components/game/result-screen.tsx). */
+const PLANK = require("@/assets/online/entwurf/brett.png");
+/** Schrift auf Holz. */
+const INK = "#4A2B14";
 
 type Phase = "ready" | "countdown" | "play" | "end";
 
@@ -156,7 +167,9 @@ function GhostRace({
     [challenge, correctBins, bins.length],
   );
   const { width: screenW, height: screenH } = useWindowDimensions();
-  const layout = useMemo(() => computeLayout(screenW, screenH, bins.length), [screenW, screenH, bins.length]);
+  // Kamera und Wurf wie in den Pfad-Runden (Welt 1): Greif-Wurf, Zielring, Drall (Nutzer 15.12.: „1 zu 1 wie Welt 1“)
+  const layout = useMemo(() => computeLayout(screenW, screenH, bins.length, GRAB_LAYOUT), [screenW, screenH, bins.length]);
+  const binXs = useMemo(() => layout.bins.map((b) => b.x), [layout]);
   const later = useLater();
 
   // Bester eigener Lauf von heute (oder null → Übungs-Ghost)
@@ -212,7 +225,12 @@ function GhostRace({
   const myThrows = useRef<GhostThrow[]>([]);
   const ids = useRef(0);
   /** Eigene Würfe und Ghost-Würfe in der Luft (für die Landung). */
-  const flying = useRef(new Map<number, { hit: boolean; bin: number; item: Item; ghost: boolean }>());
+  const flying = useRef(new Map<number, { hit: boolean; bin: number; item: Item; ghost: boolean; at?: number }>());
+  /** Eigener Gegenstand in der Luft – erst nach der Landung zählt er. */
+  const inAir = useRef<Item | null>(null);
+  /** Deckel zu nach der Landung (vom Greif-Wurf, der erst weiter unten entsteht). */
+  const closeLids = useRef(() => {});
+  const [hasThrown, setHasThrown] = useState(false);
   const [floats, setFloats] = useState<FloatText[]>([]);
   const [banner, setBanner] = useState<{ id: number; text: string } | null>(null);
   const [end, setEnd] = useState<EndInfo | null>(null);
@@ -292,42 +310,68 @@ function GhostRace({
     playMusic("menu");
   };
 
-  /** Richtung zu jeder Tonne vom Startpunkt des Daumens aus (wie im Duell). */
-  const anglesFrom = (x: number, y: number) =>
-    layout.binTops.map((b) => (Math.atan2(b.x - x, y - b.y) * 180) / Math.PI);
-
-  const handleThrow = (x0: number, y0: number, dx: number, dy: number, vy: number) => {
-    if (phaseRef.current !== "play" || !item) return;
-    const aim = aimFromDrag(dx, dy, anglesFrom(x0, y0));
-    if (!aim) return;
+  /** Greif-Wurf losgelassen: fliegt mit echter Physik – gewertet wird erst bei der Landung (resolveLand). */
+  const handleThrow = (shot: FreeShot, spin: GrabSpin) => {
+    if (phaseRef.current !== "play" || !item || inAir.current) return;
     const current = item;
-    const correct = bins[aim.binIndex].category === current.category;
-    const now = Date.now();
-    myThrows.current.push({ i: index, ms: now - startRef.current, bin: aim.binIndex, correct });
     const spec: ThrowSpec = {
       id: ++ids.current,
       item: current,
-      binIndex: aim.binIndex,
-      hit: correct,
+      binIndex: -1,
+      hit: false,
       perfect: false,
       glow: false,
-      power: Math.min(Math.max(0.8 + -vy / 5000, 0.8), 1.3),
+      ...spin,
+      crisp: true,
+      softRim: JUICE_SOFT_RIM,
+      land: shotLanding(layout, shot),
+      strength: shot.strength,
+      feel: MASS_FEEL[itemMass(current)],
+      free: { accept: bins.map((bn) => bn.category === current.category), center: shot.perfect && !spin.curve },
     };
-    flying.current.set(spec.id, { hit: correct, bin: aim.binIndex, item: current, ghost: false });
+    const stage = spinStage(spin.curve ?? 0);
+    if (stage === 3) spec.fire = true;
+    else if (stage > 0) spec.glow = true;
+    flying.current.set(spec.id, { hit: false, bin: -1, item: current, ghost: false, at: Date.now() - startRef.current });
+    inAir.current = current;
+    setHasThrown(true);
+    setItem(null);
+    setPreview(bus.current, null);
     queueThrow(bus.current, spec);
     sfx("throw");
     sfxTrail(bus.current.trail, "throw");
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
+  };
+
+  /** Eigener Wurf gelandet: in einer Tonne → zählt (richtig/falsch); daneben → derselbe Gegenstand noch einmal. */
+  const resolveLand = (current: Item, at: number, outcome?: LandOutcome) => {
+    inAir.current = null;
+    closeLids.current();
+    if (phaseRef.current !== "play") return;
+    if (!outcome || outcome.bin === null) {
+      sfx("plop");
+      const top0 = layout.binTops[0];
+      const topN = layout.binTops[layout.binTops.length - 1];
+      const span = binXs[binXs.length - 1] - binXs[0];
+      const k = span ? ((outcome?.x ?? 0) - binXs[0]) / span : 0.5;
+      const x = Math.min(Math.max(top0.x + k * (topN.x - top0.x), 40), screenW - 40);
+      setFloats((fl) => [...fl.slice(-5), { id: ++ids.current, x, y: top0.y, text: t(outcome?.near ? "game.near" : "game.miss"), color: "#FFFFFF" }]);
+      showItem(index);
+      return;
+    }
+    const bin = outcome.bin;
+    const correct = bins[bin].category === current.category;
+    myThrows.current.push({ i: index, ms: at, bin, correct });
     if (correct) {
       setMe((n) => n + 1);
-      const top = layout.binTops[aim.binIndex];
-      setFloats((f) => [...f.slice(-5), { id: ++ids.current, x: top.x, y: top.y, text: "+1", color: PLAYER[0].color }]);
+      const top = layout.binTops[bin];
+      setFloats((fl) => [...fl.slice(-5), { id: ++ids.current, x: top.x, y: top.y, text: "+1", color: "#FFE07A" }]);
     } else {
       // Lernmoment: sagen, wohin es gehört, richtige Tonne hüpft – weiter geht's
       const right = binOf(current);
       if (right >= 0) later(() => queueBinEvent(bus.current, right, "peek"), 250);
-      const bin = getBinByCategory(current.category);
-      if (bin) showBanner(t("duel.belongsIn", { item: itemName(current), bin: t(bin.labelKey) }), 1500);
+      const binDef = getBinByCategory(current.category);
+      if (binDef) showBanner(t("duel.belongsIn", { item: itemName(current), bin: t(binDef.labelKey) }), 1500);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => undefined);
     }
     if (index + 1 < GHOST_ITEMS) showItem(index + 1);
@@ -336,11 +380,15 @@ function GhostRace({
       setPreview(bus.current, null);
       phaseRef.current = "end";
       // Fertig: Uhr anhalten, beim Ghost gleich seinen Endstand zeigen (wie im Ergebnis)
-      setStoppedAt(now);
+      setStoppedAt(startRef.current + at);
       setGhostScore(ghost.correct);
       later(finish, END_MS);
     }
   };
+  const landRef = useRef(resolveLand);
+  useLayoutEffect(() => {
+    landRef.current = resolveLand;
+  });
   const throwRef = useRef(handleThrow);
   useLayoutEffect(() => {
     throwRef.current = handleThrow;
@@ -349,15 +397,20 @@ function GhostRace({
   // Landung: eigene Treffer jubeln, der Ghost bleibt leise (Tonne wackelt nur)
   useEffect(() => {
     const b = bus.current;
-    setLandHandler(b, (id) => {
+    setLandHandler(b, (id, outcome) => {
       const thrown = flying.current.get(id);
       if (!thrown) return;
       flying.current.delete(id);
-      const { hit, bin, item: it, ghost: isGhost } = thrown;
+      const { item: it, ghost: isGhost } = thrown;
       if (isGhost) {
-        if (hit) queueBinEvent(b, bin, "bump");
+        if (thrown.hit) queueBinEvent(b, thrown.bin, "bump");
         return;
       }
+      // Eigener Greif-Wurf: die Physik sagt, in welcher Tonne er liegt
+      landRef.current(it, thrown.at ?? 0, outcome);
+      if (!outcome || outcome.bin === null) return;
+      const bin = outcome.bin;
+      const hit = bins[bin].category === it.category;
       queueBinEvent(b, bin, hit ? "hit" : "reject");
       if (hit) {
         // Landeklang je Material (Glas klirrt, Dose scheppert …)
@@ -379,7 +432,7 @@ function GhostRace({
       } else sfx("plop");
     });
     return () => setLandHandler(b, () => undefined);
-  }, [layout]);
+  }, [layout, bins]);
 
   const askExit = () => {
     if (phaseRef.current === "end" || phaseRef.current === "ready") {
@@ -392,27 +445,25 @@ function GhostRace({
     ]);
   };
 
-  /* eslint-disable react-hooks/refs */
-  const gesture = useMemo(
-    () =>
-      Gesture.Pan()
-        .runOnJS(true)
-        .minDistance(6)
-        .onEnd((e) =>
-          throwRef.current(
-            e.absoluteX - e.translationX,
-            e.absoluteY - e.translationY,
-            e.translationX,
-            e.translationY,
-            e.velocityY,
-          ),
-        ),
-    [],
-  );
-  /* eslint-enable react-hooks/refs */
+  const grabThrow = useGrabThrow({
+    layout,
+    binXs,
+    width: screenW,
+    height: screenH,
+    bus,
+    enabled: phase === "play",
+    canGrab: () => phaseRef.current === "play" && !!item && !inAir.current,
+    assist: () => undefined,
+    onThrow: (shot, spin) => throwRef.current(shot, spin),
+  });
+  useLayoutEffect(() => {
+    closeLids.current = grabThrow.closeLids;
+  });
+  // Bis der Hinterhof steht: Himmelfarbe davor (wie im Pfad)
+  const sky = useSkyCover(true);
+
 
   const ready = screenW > 0 && screenH > 0;
-  const itemTagTop = layout.item.screen.y + screenW * 0.15 + 4;
   const onFloatDone = useCallback((id: number) => setFloats((f) => f.filter((x) => x.id !== id)), []);
   const sec = (ms: number) => `${formatNumber(Math.round(ms / 100) / 10)} s`;
 
@@ -435,11 +486,15 @@ function GhostRace({
           dirt={0}
           world={ONLINE_SCENE}
           guide={false}
+          openLids={grabThrow.lidsUp}
           warmItems={queue}
+          onShown={sky.onShown}
         />
       )}
+      {sky.element}
+      {phase === "play" && grabThrow.overlay}
 
-      <GestureDetector gesture={gesture}>
+      <GestureDetector gesture={grabThrow.gesture}>
         <View
           style={StyleSheet.absoluteFill}
           pointerEvents={phase === "play" ? "auto" : "none"}
@@ -456,16 +511,19 @@ function GhostRace({
       <View pointerEvents="box-none" style={[styles.top, { paddingTop: insets.top + Spacing.sm }]}>
         <View pointerEvents="box-none" style={styles.topRow}>
           <IconButton subtle icon="x" label={t("common.close")} onPress={askExit} />
-          <ScoreChip p={0} points={me} hot={false} label={t("ghost.me")} calm={reduceMotion} />
-          <View style={styles.counter}>
-            <AppText variant="label" color="#FFFFFF" style={styles.shadow}>
-              {phase === "play" || phase === "end" ? `${Math.min(index + 1, GHOST_ITEMS)}/${GHOST_ITEMS}` : "VS"}
-            </AppText>
-            {phase === "play" && <Clock since={startedAt} stop={stoppedAt} format={sec} />}
-          </View>
-          <ScoreChip p={1} points={ghostScore} hot={false} label={`👻 ${ghostName}`} calm={reduceMotion} />
+          {/* Wie die Pfad-Runden: Punkte in der Mitte, rechts Fortschritt, Zeit und Ghost */}
+          <ScoreBadge score={me} streak={0} multiplier={1} feverProgress={0} fever={false} />
+          {phase === "play" || phase === "end" ? (
+            <Clock
+              since={startedAt}
+              stop={stoppedAt}
+              format={(ms) => `${Math.min(index + 1, GHOST_ITEMS)}/${GHOST_ITEMS} · ${sec(ms)}`}
+              sub={`👻 ${ghostName}: ${ghostScore}`}
+            />
+          ) : (
+            <HudPill label="VS" sub={`👻 ${ghostName}`} />
+          )}
         </View>
-        <Tug value={ghostTug(me, ghostScore)} calm={reduceMotion} />
       </View>
 
       {banner && (
@@ -474,10 +532,8 @@ function GhostRace({
         </View>
       )}
 
-      {item && phase === "play" && (
-        <View pointerEvents="none" style={[styles.overlayRow, { top: itemTagTop }]}>
-          <ItemCard key={`${index}-${item.name}`} item={item} showHint={false} />
-        </View>
+      {item && phase === "play" && sky.revealed && (
+        <ItemPill text={itemName(item)} hint={hasThrown ? undefined : t("trick.curveHint")} bottom={insets.bottom + Spacing.lg} />
       )}
 
       {phase === "ready" && (
@@ -492,7 +548,8 @@ function GhostRace({
             keyboardShouldPersistTaps="handled"
             bounces={false}
           >
-            <AppText variant="title" style={styles.center}>
+            <Image source={PLANK} contentFit="fill" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
+            <AppText variant="title" color={INK} style={styles.center}>
               👻 {t("ghost.title")}
             </AppText>
             <AppText variant="body" tone="textSecondary" style={styles.center}>
@@ -601,18 +658,14 @@ function GhostRace({
 }
 
 /** Laufende Zeit – eigene kleine Anzeige, damit nicht die ganze Runde neu zeichnet. */
-function Clock({ since, stop, format }: { since: number; stop: number | null; format: (ms: number) => string }) {
+function Clock({ since, stop, format, sub }: { since: number; stop: number | null; format: (ms: number) => string; sub: string }) {
   const [now, setNow] = useState(since);
   useEffect(() => {
     if (stop !== null) return;
     const id = setInterval(() => setNow(Date.now()), 100);
     return () => clearInterval(id);
   }, [stop]);
-  return (
-    <AppText variant="caption" color="#FFFFFF" style={styles.shadow}>
-      {format(Math.max(0, (stop ?? now) - since))}
-    </AppText>
-  );
+  return <HudPill label={format(Math.max(0, (stop ?? now) - since))} sub={sub} />;
 }
 
 function GhostEnd({
@@ -647,8 +700,6 @@ function GhostEnd({
   onMenu: () => void;
 }) {
   const { t, itemName } = useI18n();
-  const { colors } = useAppTheme();
-  const insets = useSafeAreaInsets();
   const { run, result, newBest } = end;
   const title = friend
     ? t(result === "win" ? "ghost.winFriend" : result === "lose" ? "ghost.loseFriend" : "ghost.drawFriend", {
@@ -687,107 +738,65 @@ function GhostEnd({
     AccessibilityInfo.announceForAccessibility(`${title} ${run.correct} : ${ghost.correct}`);
   }, [title, run.correct, ghost.correct]);
 
+  // Rundenende wie in den Pfad-Runden (Holzschild, Holzbrett, Holzknöpfe) – Inhalt passend zum Modus
+  const byTime =
+    run.correct === ghost.correct && (result === "draw" ? !!friend : sec(run.ms) !== sec(ghost.ms))
+      ? t(result === "draw" ? "ghost.drawWhy" : "ghost.byTime")
+      : null;
   return (
-    <View style={[styles.endRoot, { backgroundColor: colors.bg }]}>
-      <ScrollView
-        contentContainerStyle={[
-          styles.endContent,
-          { paddingTop: insets.top + Spacing.lg, paddingBottom: insets.bottom + Spacing.lg },
-        ]}
-      >
-        <AppText variant="display" style={styles.center}>
-          {result === "win" ? "🏆" : result === "lose" ? "👻" : "🤝"}
+    <ResultScreen
+      title={t(result === "win" ? "result.win" : result === "lose" ? "result.lose" : "result.draw")}
+      stars={null}
+      scoreLabel={`${heads[0]} : ${heads[1]}`}
+      score={`${run.correct} : ${ghost.correct}`}
+      rows={rows.map(([label, l, r]) => ({ done: result !== "lose", text: `${label}: ${l} – ${r}` }))}
+      pill={newBest ? `⭐ ${t(first ? "ghost.firstSaved" : "ghost.newBest")}` : undefined}
+      onHome={onMenu}
+      homeLabel={t("duel.menu")}
+      onShare={share}
+      nextLabel={friend ? t("ghost.rematch") : t("ghost.again")}
+      nextIcon="rotate-ccw"
+      onNext={onAgain}
+    >
+      <AppText variant="body" color={INK} center>
+        {title}
+      </AppText>
+      {byTime ? (
+        <AppText variant="caption" color={INK} center>
+          {byTime}
         </AppText>
-        <AppText variant="title" style={styles.center}>
-          {title}
+      ) : null}
+      {friend && canSendBack ? (
+        <AppText variant="caption" color={INK} center>
+          {t("ghost.shareBack", { name: friend })}
         </AppText>
-        {/* Gleich viele richtig: sagen, dass die Zeit entschieden hat – nur wenn die
-            Tabelle es zeigt (gegen den eigenen Ghost zählen genaue ms, angezeigt 0,1 s);
-            Gleichstand „auf 0,1 s genau“ gibt es nur gegen den Freund (roundRun) */}
-        {run.correct === ghost.correct &&
-          (result === "draw" ? !!friend : sec(run.ms) !== sec(ghost.ms)) && (
-          <AppText variant="body" tone="textSecondary" style={styles.center}>
-            {t(result === "draw" ? "ghost.drawWhy" : "ghost.byTime")}
+      ) : null}
+      {learn.length > 0 && (
+        <View style={styles.learn}>
+          <AppText variant="label" color={INK}>
+            {t("duel.learn")}
           </AppText>
-        )}
-        {newBest && (
-          <View style={[styles.highlight, { backgroundColor: colors.goldSoft }]}>
-            <AppText variant="body" color={colors.onGoldSoft} style={styles.center}>
-              ⭐ {t(first ? "ghost.firstSaved" : "ghost.newBest")}
-            </AppText>
-          </View>
-        )}
-
-        <View style={[styles.table, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <View style={styles.tableRow}>
-            <View style={styles.tableLabel} />
-            {heads.map((h, p) => (
-              <View key={h} style={[styles.tableHead, { backgroundColor: PLAYER[p].color }]}>
-                <AppText variant="label" color={PLAYER[p].on} numberOfLines={1}>
-                  {h}
+          {learn.map((it) => {
+            const bin = getBinByCategory(it.category);
+            return (
+              <View key={it.name} style={styles.learnRow}>
+                <AppText variant="body">{it.emoji}</AppText>
+                <AppText variant="body" color={INK} style={styles.flex}>
+                  {itemName(it)}
                 </AppText>
+                {bin && (
+                  <View style={[styles.binTag, { backgroundColor: bin.colorLight }]}>
+                    <AppText variant="caption" color="#1A1A1A">
+                      {t(bin.labelKey)}
+                    </AppText>
+                  </View>
+                )}
               </View>
-            ))}
-          </View>
-          {rows.map(([label, l, r]) => (
-            <View
-              key={label}
-              style={[styles.tableRow, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}
-              accessible
-              accessibilityLabel={`${label}: ${heads[0]} ${l}, ${heads[1]} ${r}`}
-            >
-              <AppText variant="body" tone="textSecondary" style={styles.tableLabel}>
-                {label}
-              </AppText>
-              <AppText variant="bodyStrong" style={styles.tableCell}>
-                {l}
-              </AppText>
-              <AppText variant="bodyStrong" style={styles.tableCell}>
-                {r}
-              </AppText>
-            </View>
-          ))}
+            );
+          })}
         </View>
-
-        {learn.length > 0 && (
-          <View style={[styles.learn, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <AppText variant="label">{t("duel.learn")}</AppText>
-            {learn.map((it) => {
-              const bin = getBinByCategory(it.category);
-              return (
-                <View key={it.name} style={styles.learnRow}>
-                  <AppText variant="body">{it.emoji}</AppText>
-                  <AppText variant="body" style={styles.flex}>
-                    {itemName(it)}
-                  </AppText>
-                  {bin && (
-                    <View style={[styles.binTag, { backgroundColor: bin.colorLight }]}>
-                      <AppText variant="caption" color="#1A1A1A">
-                        {t(bin.labelKey)}
-                      </AppText>
-                    </View>
-                  )}
-                </View>
-              );
-            })}
-          </View>
-        )}
-
-        <Button
-          title={friend && canSendBack ? t("ghost.shareBack", { name: friend }) : t("ghost.share")}
-          icon="share-2"
-          size="lg"
-          onPress={share}
-        />
-        <Button
-          title={friend ? t("ghost.rematch") : t("ghost.again")}
-          icon="refresh-cw"
-          variant="secondary"
-          onPress={onAgain}
-        />
-        <Button title={t("duel.menu")} variant="secondary" onPress={onMenu} />
-      </ScrollView>
-    </View>
+      )}
+    </ResultScreen>
   );
 }
 
@@ -808,7 +817,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
   },
   // Holz-Look (Nutzer, 14.12.): Pergament mit Holzrahmen wie die Karten im Menü
-  card: { borderRadius: Radius.xxl, padding: Spacing.lg, gap: Spacing.md, backgroundColor: "#FBE7C6", borderWidth: 4, borderBottomWidth: 7, borderColor: "#A0683A", borderBottomColor: "#7A4A24" },
+  // Holzbrett wie das Rundenende (Bild als Hintergrund)
+  card: { paddingHorizontal: 26, paddingTop: 26, paddingBottom: 24, gap: Spacing.md },
   cardScroll: { flexGrow: 0, borderRadius: Radius.xxl },
   pill: { borderRadius: Radius.lg, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.sm },
   row: { flexDirection: "row", gap: Spacing.sm, flexWrap: "wrap" },

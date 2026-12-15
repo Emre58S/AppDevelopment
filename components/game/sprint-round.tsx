@@ -26,20 +26,25 @@ import {
   Alert,
   Animated,
   Easing,
-  ScrollView,
+  Pressable,
   Share,
   StyleSheet,
   useWindowDimensions,
   View,
 } from "react-native";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { Image } from "expo-image";
+import { GestureDetector } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Countdown, PLAYER, ScoreChip, Tug } from "@/components/game/duel-round";
+import { ItemPill } from "@/components/game/backyard-hud";
+import { Countdown, PLAYER } from "@/components/game/duel-round";
 import { createFx, shake } from "@/components/game/fx";
 import { MATERIAL_BURST, MATERIAL_SPARKS, SceneCanvas } from "@/components/game/game-round";
+import { GRAB_LAYOUT, type GrabSpin, useGrabThrow, useSkyCover } from "@/components/game/grab-throw";
+import { spinStage } from "@/components/game/hit-juice";
+import { ResultScreen } from "@/components/game/result-screen";
 import { ONLINE_SCENE } from "@/components/game/world-scene";
-import { Banner, FloatingText, type FloatText, ItemCard, RuleLines } from "@/components/game/hud";
+import { Banner, FloatingText, type FloatText, HudPill, RuleLines, ScoreBadge } from "@/components/game/hud";
 import {
   createBus,
   queueBinEvent,
@@ -47,6 +52,7 @@ import {
   queueThrow,
   setLandHandler,
   setPreview,
+  type LandOutcome,
   type ThrowSpec,
 } from "@/components/game/scene-bus";
 import { AppText } from "@/components/ui/app-text";
@@ -55,11 +61,12 @@ import { IconButton } from "@/components/ui/icon-button";
 import { type Item } from "@/constants/items";
 import { Radius, Spacing } from "@/constants/theme";
 import { getBinByCategory } from "@/game/bins";
-import { type GhostRun, type GhostThrow, ghostTug } from "@/game/ghost";
+import { type GhostRun, type GhostThrow } from "@/game/ghost";
 import { sprintTrackFor } from "@/game/ghost-track";
-import { itemMaterial } from "@/game/item-mass";
-import { BIN_OPENING_Y, computeLayout } from "@/game/layout";
-import { aimFromDrag } from "@/game/logic";
+import { itemMass, itemMaterial, MASS_FEEL } from "@/game/item-mass";
+import { JUICE_SOFT_RIM } from "@/game/juice";
+import { BIN_OPENING_Y, computeLayout, shotLanding } from "@/game/layout";
+import { type FreeShot } from "@/game/logic";
 import {
   decodeSprint,
   encodeSprint,
@@ -96,6 +103,11 @@ import {
 import { useLater } from "./round-hooks";
 
 type Phase = "ready" | "countdown" | "play" | "end";
+
+/** Holzbrett der Karten (wie das Rundenende, components/game/result-screen.tsx). */
+const PLANK = require("@/assets/online/entwurf/brett.png");
+/** Schrift auf Holz. */
+const INK = "#4A2B14";
 
 /** Nach dem Ablauf der Zeit: so lange fliegen die letzten Würfe noch (ms). */
 const END_MS = 1100;
@@ -138,7 +150,7 @@ export function SprintRound({
 }) {
   const survival = kind === "survival";
   const insets = useSafeAreaInsets();
-  const { scheme, colors } = useAppTheme();
+  const { scheme } = useAppTheme();
   const { t, lang, itemName } = useI18n();
   const { reduceMotion } = useAppSettings();
   const fx = useRef(createFx());
@@ -154,7 +166,9 @@ export function SprintRound({
     [survival, day, correctBins, bins.length],
   );
   const { width: screenW, height: screenH } = useWindowDimensions();
-  const layout = useMemo(() => computeLayout(screenW, screenH, bins.length), [screenW, screenH, bins.length]);
+  // Kamera und Wurf wie in den Pfad-Runden (Welt 1): Greif-Wurf, Zielring, Drall (Nutzer 15.12.: „1 zu 1 wie Welt 1“)
+  const layout = useMemo(() => computeLayout(screenW, screenH, bins.length, GRAB_LAYOUT), [screenW, screenH, bins.length]);
+  const binXs = useMemo(() => layout.bins.map((b) => b.x), [layout]);
   const later = useLater();
 
   // Bester eigener Lauf dieser Art von heute (oder null → Übungs-Ghost)
@@ -251,7 +265,12 @@ export function SprintRound({
   const quitting = useRef(false);
   const ids = useRef(0);
   /** Eigene Würfe und Ghost-Würfe in der Luft (für die Landung). */
-  const flying = useRef(new Map<number, { hit: boolean; bin: number; item: Item; ghost: boolean }>());
+  const flying = useRef(new Map<number, { hit: boolean; bin: number; item: Item; ghost: boolean; at?: number }>());
+  /** Deckel zu nach der Landung (vom Greif-Wurf, der erst weiter unten entsteht). */
+  const closeLids = useRef(() => {});
+  /** Eigener Gegenstand in der Luft – erst nach der Landung zählt er (danach kommt der nächste). */
+  const inAir = useRef<Item | null>(null);
+  const [hasThrown, setHasThrown] = useState(false);
   const [floats, setFloats] = useState<FloatText[]>([]);
   const [banner, setBanner] = useState<{ id: number; text: string } | null>(null);
   const [end, setEnd] = useState<EndInfo | null>(null);
@@ -393,60 +412,91 @@ export function SprintRound({
     }, 2100);
   };
 
-  /** Richtung zu jeder Tonne vom Startpunkt des Daumens aus (wie im Duell). */
-  const anglesFrom = (x: number, y: number) =>
-    layout.binTops.map((b) => (Math.atan2(b.x - x, y - b.y) * 180) / Math.PI);
-
-  const handleThrow = (x0: number, y0: number, dx: number, dy: number, vy: number) => {
-    if (phaseRef.current !== "play" || !item || Date.now() < lockUntil.current) return;
-    const aim = aimFromDrag(dx, dy, anglesFrom(x0, y0));
-    if (!aim) return;
+  /** Greif-Wurf losgelassen: fliegt mit echter Physik – gewertet wird erst bei der Landung (resolveLand). */
+  const handleThrow = (shot: FreeShot, spin: GrabSpin) => {
+    if (phaseRef.current !== "play" || !item || inAir.current || Date.now() < lockUntil.current) return;
     const current = item;
-    const correct = bins[aim.binIndex].category === current.category;
     const now = Date.now();
     // Der Zeit-um-Timer kann ein paar ms später kommen – solche Würfe zählen nicht
     if (!survival && now - startRef.current > SPRINT_MS) return;
     lockUntil.current = now + (survival ? SURVIVAL_GAP_MS : THROW_GAP_MS);
+    // Survival: geworfen ist rechtzeitig – der Zu-langsam-Timer dieses Gegenstands greift nicht mehr
     itemSeq.current += 1;
-    myThrows.current.push({ i: index, ms: now - startRef.current, bin: aim.binIndex, correct });
     const spec: ThrowSpec = {
       id: ++ids.current,
       item: current,
-      binIndex: aim.binIndex,
-      hit: correct,
+      binIndex: -1,
+      hit: false,
       perfect: false,
       glow: false,
-      power: Math.min(Math.max(0.8 + -vy / 5000, 0.8), 1.3),
+      ...spin,
+      crisp: true,
+      softRim: JUICE_SOFT_RIM,
+      land: shotLanding(layout, shot),
+      strength: shot.strength,
+      feel: MASS_FEEL[itemMass(current)],
+      free: { accept: bins.map((bn) => bn.category === current.category), center: shot.perfect && !spin.curve },
     };
-    flying.current.set(spec.id, { hit: correct, bin: aim.binIndex, item: current, ghost: false });
+    // Drall färbt die Spur (wie im Pfad)
+    const stage = spinStage(spin.curve ?? 0);
+    if (stage === 3) spec.fire = true;
+    else if (stage > 0) spec.glow = true;
+    flying.current.set(spec.id, { hit: false, bin: -1, item: current, ghost: false, at: now - startRef.current });
+    inAir.current = current;
+    setHasThrown(true);
+    setItem(null);
+    setPreview(bus.current, null);
     queueThrow(bus.current, spec);
     sfx("throw");
     sfxTrail(bus.current.trail, "throw");
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
-    if (correct) {
-      setMe((n) => n + 1);
-      const top = layout.binTops[aim.binIndex];
-      setFloats((f) => [...f.slice(-5), { id: ++ids.current, x: top.x, y: top.y, text: "+1", color: PLAYER[0].color }]);
-    } else {
-      // Lernmoment: sagen, wohin es gehört, richtige Tonne hüpft – weiter geht's
-      const right = binOf(current);
-      if (right >= 0) later(() => queueBinEvent(bus.current, right, "peek"), 250);
-      const bin = getBinByCategory(current.category);
-      if (bin) showBanner(t("duel.belongsIn", { item: itemName(current), bin: t(bin.labelKey) }), survival ? OUT_MS : 1500);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => undefined);
-      if (survival) {
-        out("wrong");
-        return;
-      }
-      // Kurz durchatmen: Hinweis lesen, dann kommt der nächste Gegenstand
-      setItem(null);
-      setPreview(bus.current, null);
-      const next = index + 1;
-      later(() => phaseRef.current === "play" && showItem(next), WRONG_PAUSE_MS);
+  };
+
+  /** Eigener Wurf gelandet: in einer Tonne → zählt (richtig/falsch); daneben → derselbe Gegenstand noch einmal. */
+  const resolveLand = (current: Item, at: number, outcome?: LandOutcome) => {
+    inAir.current = null;
+    closeLids.current();
+    if (phaseRef.current !== "play") return;
+    if (!outcome || outcome.bin === null) {
+      // Daneben: kein Sortierfehler – kurz zeigen, wo, dann gleich nochmal
+      sfx("plop");
+      const top0 = layout.binTops[0];
+      const topN = layout.binTops[layout.binTops.length - 1];
+      const span = binXs[binXs.length - 1] - binXs[0];
+      const k = span ? ((outcome?.x ?? 0) - binXs[0]) / span : 0.5;
+      const x = Math.min(Math.max(top0.x + k * (topN.x - top0.x), 40), screenW - 40);
+      setFloats((fl) => [...fl.slice(-5), { id: ++ids.current, x, y: top0.y, text: t(outcome?.near ? "game.near" : "game.miss"), color: "#FFFFFF" }]);
+      showItem(index, Date.now() - startRef.current);
       return;
     }
-    showItem(index + 1, now - startRef.current);
+    const bin = outcome.bin;
+    const correct = bins[bin].category === current.category;
+    myThrows.current.push({ i: index, ms: at, bin, correct });
+    if (correct) {
+      setMe((n) => n + 1);
+      const top = layout.binTops[bin];
+      setFloats((fl) => [...fl.slice(-5), { id: ++ids.current, x: top.x, y: top.y, text: "+1", color: "#FFE07A" }]);
+      showItem(index + 1, Date.now() - startRef.current);
+      return;
+    }
+    // Lernmoment: sagen, wohin es gehört, richtige Tonne hüpft – weiter geht's
+    const right = binOf(current);
+    if (right >= 0) later(() => queueBinEvent(bus.current, right, "peek"), 250);
+    const binDef = getBinByCategory(current.category);
+    if (binDef) showBanner(t("duel.belongsIn", { item: itemName(current), bin: t(binDef.labelKey) }), survival ? OUT_MS : 1500);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => undefined);
+    if (survival) {
+      out("wrong");
+      return;
+    }
+    // Kurz durchatmen: Hinweis lesen, dann kommt der nächste Gegenstand
+    const next = index + 1;
+    later(() => phaseRef.current === "play" && showItem(next, Date.now() - startRef.current), WRONG_PAUSE_MS);
   };
+  const landRef = useRef(resolveLand);
+  useLayoutEffect(() => {
+    landRef.current = resolveLand;
+  });
   const throwRef = useRef(handleThrow);
   useLayoutEffect(() => {
     throwRef.current = handleThrow;
@@ -455,15 +505,20 @@ export function SprintRound({
   // Landung: eigene Treffer jubeln, der Ghost bleibt leise (Tonne wackelt nur)
   useEffect(() => {
     const b = bus.current;
-    setLandHandler(b, (id) => {
+    setLandHandler(b, (id, outcome) => {
       const thrown = flying.current.get(id);
       if (!thrown) return;
       flying.current.delete(id);
-      const { hit, bin, item: it, ghost: isGhost } = thrown;
+      const { item: it, ghost: isGhost } = thrown;
       if (isGhost) {
-        if (hit) queueBinEvent(b, bin, "bump");
+        if (thrown.hit) queueBinEvent(b, thrown.bin, "bump");
         return;
       }
+      // Eigener Greif-Wurf: die Physik sagt, in welcher Tonne er liegt
+      landRef.current(it, thrown.at ?? 0, outcome);
+      if (!outcome || outcome.bin === null) return;
+      const bin = outcome.bin;
+      const hit = bins[bin].category === it.category;
       queueBinEvent(b, bin, hit ? "hit" : "reject");
       if (hit) {
         // Landeklang je Material (Glas klirrt, Dose scheppert …)
@@ -491,7 +546,7 @@ export function SprintRound({
       } else sfx("plop");
     });
     return () => setLandHandler(b, () => undefined);
-  }, [layout]);
+  }, [layout, bins]);
 
   // Die Uhr hält im Dialog nicht an – sonst gäbe er Bedenkzeit (Online-Wertung); der Text sagt es.
   // Endet der Lauf, während der Dialog offen ist, zählt er normal (erst „Beenden“ verwirft ihn).
@@ -515,27 +570,25 @@ export function SprintRound({
     ]);
   };
 
-  /* eslint-disable react-hooks/refs */
-  const gesture = useMemo(
-    () =>
-      Gesture.Pan()
-        .runOnJS(true)
-        .minDistance(6)
-        .onEnd((e) =>
-          throwRef.current(
-            e.absoluteX - e.translationX,
-            e.absoluteY - e.translationY,
-            e.translationX,
-            e.translationY,
-            e.velocityY,
-          ),
-        ),
-    [],
-  );
-  /* eslint-enable react-hooks/refs */
+  const grabThrow = useGrabThrow({
+    layout,
+    binXs,
+    width: screenW,
+    height: screenH,
+    bus,
+    enabled: phase === "play",
+    canGrab: () => phaseRef.current === "play" && !!item && !inAir.current && Date.now() >= lockUntil.current,
+    assist: () => undefined,
+    onThrow: (shot, spin) => throwRef.current(shot, spin),
+  });
+  useLayoutEffect(() => {
+    closeLids.current = grabThrow.closeLids;
+  });
+  // Bis der Hinterhof steht: Himmelfarbe davor (wie im Pfad)
+  const sky = useSkyCover(true);
+
 
   const ready = screenW > 0 && screenH > 0;
-  const itemTagTop = layout.item.screen.y + screenW * 0.15 + 4;
   const onFloatDone = useCallback((id: number) => setFloats((f) => f.filter((x) => x.id !== id)), []);
 
   return (
@@ -557,11 +610,15 @@ export function SprintRound({
           dirt={0}
           world={ONLINE_SCENE}
           guide={false}
+          openLids={grabThrow.lidsUp}
           warmItems={queue}
+          onShown={sky.onShown}
         />
       )}
+      {sky.element}
+      {phase === "play" && grabThrow.overlay}
 
-      <GestureDetector gesture={gesture}>
+      <GestureDetector gesture={grabThrow.gesture}>
         <View
           style={StyleSheet.absoluteFill}
           pointerEvents={phase === "play" ? "auto" : "none"}
@@ -578,25 +635,20 @@ export function SprintRound({
       <View pointerEvents="box-none" style={[styles.top, { paddingTop: insets.top + Spacing.sm }]}>
         <View pointerEvents="box-none" style={styles.topRow}>
           <IconButton subtle icon="x" label={t("common.close")} onPress={askExit} />
-          <ScoreChip p={0} points={me} hot={false} label={t("ghost.me")} calm={reduceMotion} />
-          <View style={styles.counter}>
-            {phase === "play" || phase === "end" ? (
-              <RoundClock
-                since={startedAt}
-                stop={stoppedAt}
-                total={survival ? undefined : SPRINT_MS}
-                warn={colors.warning}
-                label={(n) => t(survival ? "survival.elapsed" : "sprint.timeLeft", { n })}
-              />
-            ) : (
-              <AppText variant="label" color="#FFFFFF" style={styles.shadow}>
-                VS
-              </AppText>
-            )}
-          </View>
-          <ScoreChip p={1} points={ghostScore} hot={false} label={`👻 ${ghostName}`} calm={reduceMotion} />
+          {/* Wie die Pfad-Runden: Punkte in der Mitte, rechts Zeit und Ghost */}
+          <ScoreBadge score={me} streak={0} multiplier={1} feverProgress={0} fever={false} />
+          {phase === "play" || phase === "end" ? (
+            <RoundClock
+              since={startedAt}
+              stop={stoppedAt}
+              total={survival ? undefined : SPRINT_MS}
+              sub={`👻 ${ghostName}: ${ghostScore}`}
+              label={(n) => t(survival ? "survival.elapsed" : "sprint.timeLeft", { n })}
+            />
+          ) : (
+            <HudPill label="VS" sub={`👻 ${ghostName}`} />
+          )}
         </View>
-        <Tug value={ghostTug(me, ghostScore)} calm={reduceMotion} />
       </View>
 
       {banner && (
@@ -605,11 +657,15 @@ export function SprintRound({
         </View>
       )}
 
-      {item && phase === "play" && (
-        <View pointerEvents="none" style={[styles.overlayRow, { top: itemTagTop }]}>
-          <ItemCard key={`${index}-${item.name}`} item={item} showHint={false} />
-          {survival && limit > 0 && <ItemTimer key={`t${index}`} ms={limit} color={PLAYER[0].color} warn={TIMER_WARN} />}
-        </View>
+      {item && phase === "play" && sky.revealed && (
+        <>
+          <ItemPill text={itemName(item)} hint={hasThrown ? undefined : t("trick.curveHint")} bottom={insets.bottom + Spacing.lg} />
+          {survival && limit > 0 && (
+            <View pointerEvents="none" style={[styles.timerRow, { bottom: insets.bottom + Spacing.lg + 70 }]}>
+              <ItemTimer key={`t${index}`} ms={limit} color="#56C23F" warn={TIMER_WARN} />
+            </View>
+          )}
+        </>
       )}
 
       {phase === "ready" && (
@@ -618,7 +674,8 @@ export function SprintRound({
           style={[styles.cover, { paddingTop: insets.top + 90, paddingBottom: insets.bottom + Spacing.lg }]}
         >
           <View style={styles.card}>
-            <AppText variant="title" style={styles.center}>
+            <Image source={PLANK} contentFit="fill" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
+            <AppText variant="title" color={INK} style={styles.center}>
               {KIND[kind].emoji} {t(`${kind}.title`)}
             </AppText>
             <RuleLines text={t(`${kind}.rules`)} />
@@ -699,13 +756,14 @@ function RoundClock({
   since,
   stop,
   total,
-  warn,
+  sub,
   label,
 }: {
   since: number;
   stop: number | null;
   total?: number;
-  warn: string;
+  /** Zweite Zeile (Ghost und seine Punkte). */
+  sub: string;
   label: (n: number) => string;
 }) {
   const [now, setNow] = useState(since);
@@ -718,10 +776,8 @@ function RoundClock({
     return () => clearInterval(id);
   }, [done]);
   return (
-    <View accessible accessibilityLabel={label(shown)}>
-      <AppText variant="title" color={total !== undefined && shown <= 5 ? warn : "#FFFFFF"} style={styles.shadow}>
-        {shown} s
-      </AppText>
+    <View accessible accessibilityLabel={`${label(shown)}, ${sub}`}>
+      <HudPill label={`${shown} s`} sub={sub} />
     </View>
   );
 }
@@ -784,8 +840,6 @@ function SprintEnd({
   onMenu: () => void;
 }) {
   const { t, itemName, formatNumber } = useI18n();
-  const { colors } = useAppTheme();
-  const insets = useSafeAreaInsets();
   const { run, result, newBest, mission } = end;
   const sec = (ms: number) => `${formatNumber(Math.round(ms / 100) / 10)} s`;
   const title = rival
@@ -842,119 +896,77 @@ function SprintEnd({
     AccessibilityInfo.announceForAccessibility(`${title} ${run.correct} : ${ghost.correct}`);
   }, [title, run.correct, ghost.correct]);
 
+  // Rundenende wie in den Pfad-Runden (Holzschild, Holzbrett, Holzknöpfe) – Inhalt passend zum Modus
+  const missionText = mission ? `${t("mission.endDone", { xp: MISSION_XP })}${mission === "chest" ? ` · ${t("chest.end")}` : ""}` : undefined;
+  const pill = newBest ? `⭐ ${t(vsOther ? "online.newBest" : first ? `${kind}.firstSaved` : `${kind}.newBest`)}` : missionText;
   return (
-    <View style={[styles.endRoot, { backgroundColor: colors.bg }]}>
-      <ScrollView
-        contentContainerStyle={[
-          styles.endContent,
-          { paddingTop: insets.top + Spacing.lg, paddingBottom: insets.bottom + Spacing.lg },
-        ]}
-      >
-        <AppText variant="display" style={styles.center}>
-          {result === "win" ? "🏆" : result === "lose" ? "👻" : "🤝"}
-        </AppText>
-        <AppText variant="title" style={styles.center}>
-          {title}
-        </AppText>
-        {newBest && (
-          <View style={[styles.highlight, { backgroundColor: colors.goldSoft }]}>
-            <AppText variant="body" color={colors.onGoldSoft} style={styles.center}>
-              ⭐ {t(vsOther ? "online.newBest" : first ? `${kind}.firstSaved` : `${kind}.newBest`)}
-            </AppText>
-          </View>
-        )}
-
-        {mission && (
-          <AppText variant="label" tone="primary" center>
-            {t("mission.endDone", { xp: MISSION_XP })}
+    <ResultScreen
+      title={t(result === "win" ? "result.win" : result === "lose" ? "result.lose" : "result.draw")}
+      stars={null}
+      scoreLabel={`${heads[0]} : ${heads[1]}`}
+      score={`${run.correct} : ${ghost.correct}`}
+      rows={rows.map(([label, l, r]) => ({ done: result !== "lose", text: `${label}: ${l} – ${r}` }))}
+      pill={pill}
+      onHome={onMenu}
+      homeLabel={t("duel.menu")}
+      onShare={run.correct > 0 ? share : undefined}
+      nextLabel={t("ghost.again")}
+      nextIcon="rotate-ccw"
+      onNext={onAgain}
+    >
+      <AppText variant="body" color={INK} center>
+        {title}
+      </AppText>
+      {newBest && missionText ? <AppText variant="label" color={INK} center>{missionText}</AppText> : null}
+      {learn.length > 0 && (
+        <View style={styles.learn}>
+          <AppText variant="label" color={INK}>
+            {t("duel.learn")}
           </AppText>
-        )}
-        {mission === "chest" && (
-          <AppText variant="label" tone="primary" center>
-            {t("chest.end")}
-          </AppText>
-        )}
-
-        <View style={[styles.table, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <View style={styles.tableRow}>
-            <View style={styles.tableLabel} />
-            {heads.map((h, p) => (
-              <View key={h} style={[styles.tableHead, { backgroundColor: PLAYER[p].color }]}>
-                <AppText variant="label" color={PLAYER[p].on} numberOfLines={1}>
-                  {h}
+          {learn.map((it) => {
+            const bin = getBinByCategory(it.category);
+            return (
+              <View key={it.name} style={styles.learnRow}>
+                <AppText variant="body">{it.emoji}</AppText>
+                <AppText variant="body" color={INK} style={styles.flex}>
+                  {itemName(it)}
                 </AppText>
+                {bin && (
+                  <View style={[styles.binTag, { backgroundColor: bin.colorLight }]}>
+                    <AppText variant="caption" color="#1A1A1A">
+                      {t(bin.labelKey)}
+                    </AppText>
+                  </View>
+                )}
               </View>
-            ))}
-          </View>
-          {rows.map(([label, l, r]) => (
-            <View
-              key={label}
-              style={[styles.tableRow, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}
-              accessible
-              accessibilityLabel={`${label}: ${heads[0]} ${l}, ${heads[1]} ${r}`}
-            >
-              <AppText variant="body" tone="textSecondary" style={styles.tableLabel}>
-                {label}
-              </AppText>
-              <AppText variant="bodyStrong" style={styles.tableCell}>
-                {l}
-              </AppText>
-              <AppText variant="bodyStrong" style={styles.tableCell}>
-                {r}
-              </AppText>
-            </View>
-          ))}
+            );
+          })}
         </View>
-
-        {learn.length > 0 && (
-          <View style={[styles.learn, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <AppText variant="label">{t("duel.learn")}</AppText>
-            {learn.map((it) => {
-              const bin = getBinByCategory(it.category);
-              return (
-                <View key={it.name} style={styles.learnRow}>
-                  <AppText variant="body">{it.emoji}</AppText>
-                  <AppText variant="body" style={styles.flex}>
-                    {itemName(it)}
-                  </AppText>
-                  {bin && (
-                    <View style={[styles.binTag, { backgroundColor: bin.colorLight }]}>
-                      <AppText variant="caption" color="#1A1A1A">
-                        {t(bin.labelKey)}
-                      </AppText>
-                    </View>
-                  )}
-                </View>
-              );
-            })}
-          </View>
-        )}
-
-        <Button title={t("ghost.again")} icon="refresh-cw" size="lg" onPress={onAgain} />
-        {run.correct > 0 && (
-          <Button title={t("game.end.share")} icon="share" variant="secondary" onPress={share} />
-        )}
-        {leaderboardReady && (
-          <Button
-            title={t("home.rank")}
-            icon="award"
-            variant="secondary"
-            onPress={() => {
-              // Sperre gegen Doppeltippen (sonst zwei Ranglisten übereinander)
-              if (Date.now() < rankLock.current) return;
-              rankLock.current = Date.now() + 900;
-              router.push({ pathname: "/rangliste", params: { tab: kind } });
-            }}
-          />
-        )}
-        <Button title={t("duel.menu")} variant="secondary" onPress={onMenu} />
-      </ScrollView>
-    </View>
+      )}
+      {leaderboardReady && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            // Sperre gegen Doppeltippen (sonst zwei Ranglisten übereinander)
+            if (Date.now() < rankLock.current) return;
+            rankLock.current = Date.now() + 900;
+            router.push({ pathname: "/rangliste", params: { tab: kind } });
+          }}
+          style={({ pressed }) => [styles.rankLink, pressed && styles.pressed]}
+        >
+          <AppText variant="label" color={INK}>
+            🏆 {t("home.rank")}
+          </AppText>
+        </Pressable>
+      )}
+    </ResultScreen>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  rankLink: { minHeight: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: Spacing.md },
+  pressed: { opacity: 0.7 },
   flex: { flex: 1 },
   center: { textAlign: "center" },
   shadow: { textAlign: "center", textShadowColor: "rgba(0,0,0,0.6)", textShadowRadius: 4 },
@@ -970,7 +982,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
   },
   // Holz-Look (Nutzer, 14.12.): Pergament mit Holzrahmen wie die Karten im Menü
-  card: { borderRadius: Radius.xxl, padding: Spacing.lg, gap: Spacing.md, backgroundColor: "#FBE7C6", borderWidth: 4, borderBottomWidth: 7, borderColor: "#A0683A", borderBottomColor: "#7A4A24" },
+  // Holzbrett wie das Rundenende (Bild als Hintergrund)
+  card: { paddingHorizontal: 26, paddingTop: 26, paddingBottom: 24, gap: Spacing.md },
+  timerRow: { position: "absolute", left: "22%", right: "22%" },
   pill: { borderRadius: Radius.lg, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.sm },
   countWrap: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },
   endRoot: { ...StyleSheet.absoluteFill },
