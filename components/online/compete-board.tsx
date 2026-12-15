@@ -8,7 +8,7 @@ import { Image, type ImageSource, type ImageStyle } from "expo-image";
 import { Animated, StyleSheet, Text, View } from "react-native";
 
 import { Art, BOARD_ART, Label, Push, useBoardLayout } from "@/components/online/online-board";
-import { Idle, Shine, useEnterSmooth } from "@/components/ui/idle";
+import { Idle, Shine, useEnter } from "@/components/ui/idle";
 import { Outlined } from "@/components/ui/outlined-text";
 
 const BOARD: ImageSource = require("@/assets/online/wettkampf/tafel.png");
@@ -49,8 +49,7 @@ export function CompeteBoard({
   onFriends: () => void;
 }) {
   const { k, at: page } = useBoardLayout(height);
-  // Tafel gleitet ruhig herein, die Zeilen folgen kurz danach (Nutzer 15.12.: „cleaner“, vorher federte alles einzeln)
-  const appear = useEnterSmooth(0, 14, 280);
+  const appear = useEnter(0);
   /** Bildschirmpunkte je Tafel-Bildpunkt. */
   const s = (PAGE_W / W) * k;
   const at = ([x, y, w, h]: [number, number, number, number]) => ({ position: "absolute" as const, left: x * s, top: y * s, width: w * s, height: h * s });
@@ -62,7 +61,7 @@ export function CompeteBoard({
   return (
     <>
       {/* Brett „Echte Gegner“ zuerst: die untere Kante der Tafel liegt darüber */}
-      <Push box={PLANK} at={page} label={`${vsTitle}. ${vsDesc}. ${friendsLabel}`} onPress={onFriends} enter={260} smooth>
+      <Push box={PLANK} at={page} label={`${vsTitle}. ${vsDesc}. ${friendsLabel}`} onPress={onFriends} enter={420}>
         <Art source={BOARD_ART.plankWide} />
         <View pointerEvents="none" style={inPlank([22, 56, 140, 108])}>
           <Idle kind="bob" amp={2.5 * k} period={2800} delay={400}>
@@ -89,7 +88,7 @@ export function CompeteBoard({
           <Outlined text={title.toUpperCase()} style={[styles.title, { fontSize: fit(title, 68, 440), lineHeight: 80 * s }]} width={3.5 * s} outline="#6B3E1C" />
         </View>
         {rows.map((row, i) => (
-          <Push key={i} box={[60, 272 + i * 200, 772, 192]} at={at} label={`${row.title}. ${row.desc}`} onPress={row.onPress} enter={120 + i * 50} smooth>
+          <Push key={i} box={[60, 272 + i * 200, 772, 192]} at={at} label={`${row.title}. ${row.desc}`} onPress={row.onPress} enter={100 + i * 80}>
             <Image source={ROWS[i]} contentFit="fill" style={StyleSheet.absoluteFill as ImageStyle} accessibilityIgnoresInvertColors />
             <View style={[at([228, 24, 372, 148]), styles.texts]}>
               <Text allowFontScaling={false} numberOfLines={1} style={[styles.rowTitle, { fontSize: fit(row.title, 42, 376) }]}>

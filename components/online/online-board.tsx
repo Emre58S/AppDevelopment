@@ -14,7 +14,7 @@ import { Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useShell } from "@/components/nav/shell-context";
-import { useEnter, useEnterSmooth } from "@/components/ui/idle";
+import { useEnter } from "@/components/ui/idle";
 import { tapHaptic } from "@/components/ui/press";
 import { useAppSettings } from "@/providers/app-settings";
 import { sfx } from "@/utils/sfx";
@@ -97,7 +97,6 @@ export function Push({
   label,
   onPress,
   enter = 0,
-  smooth = false,
   children,
 }: {
   box: Box;
@@ -106,15 +105,11 @@ export function Push({
   onPress: () => void;
   /** Verzögerung (ms) fürs einmalige Einblenden beim ersten Zeigen */
   enter?: number;
-  /** Ruhig einblenden (ohne Federn/Größenänderung) – Wettkampf-Tafel */
-  smooth?: boolean;
   children: ReactNode;
 }) {
   const { reduceMotion } = useAppSettings();
   const [v] = useState(() => new Animated.Value(1));
-  const bouncy = useEnter(enter);
-  const calm = useEnterSmooth(enter, 8, 240);
-  const appear = smooth ? calm : bouncy;
+  const appear = useEnter(enter);
   const to = (n: number) => Animated.spring(v, { toValue: n, speed: 40, bounciness: n === 1 ? 12 : 0, useNativeDriver: true }).start();
   return (
     <Animated.View style={[at(box), appear]}>
