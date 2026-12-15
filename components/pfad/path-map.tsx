@@ -38,8 +38,6 @@ const SIGN_FOOT = 0.93;
 
 /** Wolkenband (tools/wolken.ps1), 1000 × 330 Karten-Einheiten; Unterkante der Bausche bei CLOUD_EDGE. */
 const CLOUDS = require("@/assets/pfad/wolken.png");
-/** Holzbrett wie das Welt-Schild oben (tools/pfad-schilder.ps1), 760 × 250. */
-const WORLD_PLANK = require("@/assets/pfad/welt-schild.png");
 const CLOUD_H = 330;
 const CLOUD_EDGE = 300;
 /** Farbe über dem Wolkenband (oben im Bild). */
@@ -138,10 +136,7 @@ export function PathMap({
           accessibilityIgnoresInvertColors
         />
       ))}
-      {/* Übergang von Welt zu Welt: kleines Holzschild mitten auf dem Weg (Nutzer, 13.12.) */}
-      {WORLDS.filter((w) => w.index > WORLDS[0].index && w.index <= reveal.world).map((w) => (
-        <WorldGate key={w.index} world={w} scale={s} />
-      ))}
+      {/* keine kleinen „Welt N“-Holzschilder mehr auf dem Weg (Nutzer, 15.12.) – das große Schild oben reicht */}
       {/* Von oben nach unten gezeichnet: untere (nähere) Schilder stehen vorn */}
       {WORLDS.filter((world) => world.index <= reveal.world)
         .flatMap((world) => world.stations.map((station, i) => ({ world, station, i })))
@@ -182,31 +177,6 @@ export function PathMap({
         </Animated.View>
       )}
      </View>
-    </View>
-  );
-}
-
-/** Holzschild „Welt N“ am Wegrand zwischen dem Boss der Welt davor und dem ersten Level dieser Welt – auf der
- *  Seite zur Kartenmitte (auf dem Weg selbst stehen dort schon die Schilder). */
-function WorldGate({ world, scale }: { world: World; scale: number }) {
-  const { t } = useI18n();
-  const first = STONES[stationNumber(world.stations[0].id) - 1];
-  const before = STONES[stationNumber(world.stations[0].id) - 2];
-  if (!first || !before) return null;
-  const W = 230;
-  const mx = (first.x + before.x) / 2;
-  const side = mx < PATH_WIDTH / 2 ? 1 : -1;
-  const cx = Math.max(W / 2 + 10, Math.min(PATH_WIDTH - W / 2 - 10, mx + side * (W / 2 + before.w * 0.85)));
-  const w = W * scale;
-  const h = w * (250 / 760);
-  return (
-    <View pointerEvents="none" style={{ position: "absolute", left: cx * scale - w / 2, top: before.y * scale - h * 1.6, width: w, height: h }}>
-      <Image source={WORLD_PLANK} contentFit="fill" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
-      <View style={[StyleSheet.absoluteFill, styles.gate]}>
-        <Text allowFontScaling={false} numberOfLines={1} style={[styles.gateText, { fontSize: h * 0.4 }]}>
-          {t("campaign.world", { n: world.index })}
-        </Text>
-      </View>
     </View>
   );
 }
@@ -386,14 +356,6 @@ function Spot({
 }
 
 const styles = StyleSheet.create({
-  gate: { alignItems: "center", justifyContent: "center", paddingBottom: "2%" },
-  gateText: {
-    fontFamily: "Fredoka_700Bold",
-    color: "#FFF3D6",
-    textShadowColor: "#3A2210",
-    textShadowOffset: { width: 0, height: 1.5 },
-    textShadowRadius: 1.5,
-  },
   cloudText: { position: "absolute", left: 0, flexDirection: "row", alignItems: "center", justifyContent: "center", paddingHorizontal: 24, gap: 5 },
   cloudTitle: { fontFamily: "Fredoka_600SemiBold", fontSize: 13, color: "#8EA8C4" },
   shade: { opacity: 0.38 },

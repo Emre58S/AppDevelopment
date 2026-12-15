@@ -12,7 +12,7 @@ import * as THREE from "three";
 import { type GameLayout } from "@/game/layout";
 
 /** Gemaltes Level-Bild: Größe, Breite einer gemalten Tonne, deren Unterkante (y) und die Mitte der Reihe (x). */
-type FullScene = { src: number; w: number; h: number; binW: number; binBottom: number; centerX: number };
+type FullScene = { src: number; w: number; h: number; binW: number; binBottom: number; centerX: number; cover?: number };
 
 /** Index = Pfad-Welt (0 = Welt 1). */
 export const WORLD_SCENES: (FullScene | undefined)[] = [
@@ -27,7 +27,16 @@ export const WORLD_SCENES: (FullScene | undefined)[] = [
   // Welt 7 (Boss-Welt) behält ihre eigene Kulisse
   undefined,
   // Trickwürfe-Hinterhof (Nutzer 15.12.), gleiche Tonnenreihe wie Welt 6 – Index TRICK_SCENE
-  { src: require("../../assets/welten/trick-hinterhof.jpg"), w: 1672, h: 3968, binW: 314, binBottom: 2168, centerX: 849 },
+  // cover: dasselbe Bild mit unseren Tonnen (tools/trick-tonnen.ps1) – Abdeckung beim Laden, Tonnen sind sofort da
+  {
+    src: require("../../assets/welten/trick-hinterhof.jpg"),
+    cover: require("../../assets/welten/trick-hinterhof-tonnen.jpg"),
+    w: 1672,
+    h: 3968,
+    binW: 314,
+    binBottom: 2168,
+    centerX: 849,
+  },
 ];
 
 /** Index des gemalten Trickwürfe-Hinterhofs in WORLD_SCENES (keine Pfad-Welt). */
@@ -60,9 +69,10 @@ export function preloadWorldScene(world: number): Promise<void> {
   const full = WORLD_SCENES[world];
   if (!full) return Promise.resolve();
   // auch für die Abdeckung (expo-image), sonst ist sie beim ersten Öffnen kurz leer
-  if (!covered.has(full.src)) {
-    covered.add(full.src);
-    const uri = Asset.fromModule(full.src).uri;
+  const coverSrc = full.cover ?? full.src;
+  if (!covered.has(coverSrc)) {
+    covered.add(coverSrc);
+    const uri = Asset.fromModule(coverSrc).uri;
     if (uri) void Image.prefetch(uri).catch(() => undefined);
   }
   return load(full.src).ready;
@@ -78,11 +88,11 @@ export function worldSceneBox(world: number, layout: GameLayout, width: number) 
   // Mit nur 2 Tonnen rückt die Kamera näher (Tonnen größer) – das Bild dann etwas kleiner, sonst ist von der Szene
   // (Fabrik in Welt 1) zu wenig zu sehen; unsere Tonnen wirken dadurch nur wenig größer als die gemalten
   const s = (rect.w / full.binW) * (layout.bins.length < 3 ? 0.8 : 1);
-  return { src: full.src, s, left: width / 2 - full.centerX * s, top: rect.y + rect.h - full.binBottom * s, width: full.w * s, height: full.h * s };
+  return { src: full.cover ?? full.src, s, left: width / 2 - full.centerX * s, top: rect.y + rect.h - full.binBottom * s, width: full.w * s, height: full.h * s };
 }
 
-/** Das gemalte Bild als normales Bild (vor/hinter der 3D-Fläche): sieht genau aus wie der Hintergrund der Szene –
- *  so blendet nichts Leeres oder Verschwommenes auf, während Tonnen und Gegenstand hereinkommen. */
+/** Das gemalte Bild als normales Bild vor der 3D-Fläche, solange sie lädt: sieht genau aus wie die fertige Szene (mit
+ *  `cover` samt Tonnen) – so ist nichts Leeres oder Verschwommenes zu sehen und der Hintergrund nicht vor den Tonnen da. */
 export function WorldSceneCover({ world, layout, width, style }: { world: number; layout: GameLayout; width: number; style?: object }) {
   const box = worldSceneBox(world, layout, width);
   if (!box) return null;

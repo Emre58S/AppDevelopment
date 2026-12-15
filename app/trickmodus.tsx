@@ -17,7 +17,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react
 import { AccessibilityInfo, Animated, Easing, type GestureResponderEvent, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { preloadWorldScene, TRICK_LAYOUT, TRICK_SCENE, WorldSceneCover } from "@/components/game/world-scene";
+import { preloadWorldScene, TRICK_LAYOUT, TRICK_SCENE, worldSceneBox, WorldSceneCover } from "@/components/game/world-scene";
 import { useShell } from "@/components/nav/shell-context";
 import { Outlined } from "@/components/ui/outlined-text";
 import { tapHaptic } from "@/components/ui/press";
@@ -192,6 +192,11 @@ export default function TrickModeScreen() {
   }, [zoomed, zoom]);
   // Gleiche Lage wie in der Runde – der Zoom endet genau im Bild, mit dem die Runde beginnt (kein Sprung, nichts Unscharfes)
   const roundLayout = useMemo(() => computeLayout(window.width, window.height, BACKYARD_BINS.length, TRICK_LAYOUT), [window.width, window.height]);
+  const zoomBox = worldSceneBox(TRICK_SCENE, roundLayout, window.width);
+  // Mitte des Vorschaubilds (Bildzeile 524 der Vorlage → Zeile 1168 im großen Bild) steht zu Beginn mittig im Ausschnitt
+  const focusShift = zoomBox ? window.height / 2 - (zoomBox.top + 1168 * zoomBox.s) : 0;
+  const zoomX = zoom.interpolate({ inputRange: [0, 1], outputRange: [zoomed ? zoomed.width / window.width : 1, 1] });
+  const zoomY = zoom.interpolate({ inputRange: [0, 1], outputRange: [zoomed ? zoomed.height / window.height : 1, 1] });
   const [stars, setStars] = useState(0);
   const [best, setBest] = useState(getPreviewBest);
   /** Zählt Tipps auf gesperrte Orte; 0 = Hinweis aus. */
@@ -297,7 +302,38 @@ export default function TrickModeScreen() {
       </View>
 
       {zoomed && (
-        <View style={StyleSheet.absoluteFill}>
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          {/* Scharfer Zoom (Nutzer 15.12.: nichts Verschwommenes): nicht das kleine Vorschaubild wird aufgeblasen, sondern
+              ein Ausschnitt des großen Rundenbilds wächst aus der Karte bis auf den ganzen Schirm – am Ende genau das
+              Bild, mit dem die Runde beginnt (samt Tonnen). Außen: Ausschnitt (Rahmen der Karte → Schirm); innen
+              gleicht scaleY die ungleiche Streckung aus, das Bild bleibt unverzerrt. */}
+          <Animated.View
+            style={[
+              styles.zoomClip,
+              {
+                width: window.width,
+                height: window.height,
+                transform: [
+                  { translateX: zoom.interpolate({ inputRange: [0, 1], outputRange: [zoomed.x + zoomed.width / 2 - window.width / 2, 0] }) },
+                  { translateY: zoom.interpolate({ inputRange: [0, 1], outputRange: [zoomed.y + zoomed.height / 2 - window.height / 2, 0] }) },
+                  { scaleX: zoomX },
+                  { scaleY: zoomY },
+                ],
+              },
+            ]}
+          >
+            <Animated.View
+              style={{
+                width: window.width,
+                height: window.height,
+                backgroundColor: SKY,
+                transform: [{ scaleY: Animated.divide(zoomX, zoomY) }, { translateY: zoom.interpolate({ inputRange: [0, 1], outputRange: [focusShift, 0] }) }],
+              }}
+            >
+              <WorldSceneCover world={TRICK_SCENE} layout={roundLayout} width={window.width} />
+            </Animated.View>
+          </Animated.View>
+          {/* Vorschaubild der Karte blendet zu Beginn weich in den Ausschnitt über */}
           <Animated.View
             style={{
               position: "absolute",
@@ -307,17 +343,10 @@ export default function TrickModeScreen() {
               height: zoomed.height,
               borderRadius: 13,
               overflow: "hidden",
-              transform: [
-                { translateX: zoom.interpolate({ inputRange: [0, 1], outputRange: [0, window.width / 2 - (zoomed.x + zoomed.width / 2)] }) },
-                { translateY: zoom.interpolate({ inputRange: [0, 1], outputRange: [0, window.height / 2 - (zoomed.y + zoomed.height / 2)] }) },
-                { scale: zoom.interpolate({ inputRange: [0, 1], outputRange: [1, Math.max(window.width / zoomed.width, window.height / zoomed.height) * 1.05] }) },
-              ],
+              opacity: zoom.interpolate({ inputRange: [0, 0.2], outputRange: [1, 0], extrapolate: "clamp" }),
             }}
           >
             <Image source={zoomed.image} contentFit="cover" style={styles.fill} />
-          </Animated.View>
-          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: SKY, opacity: zoom.interpolate({ inputRange: [0, 0.3, 0.8], outputRange: [0, 0, 1], extrapolate: "clamp" }) }]}>
-            <WorldSceneCover world={TRICK_SCENE} layout={roundLayout} width={window.width} />
           </Animated.View>
         </View>
       )}
@@ -329,6 +358,7 @@ const styles = StyleSheet.create({
   fill: { width: "100%", height: "100%" },
   shine: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, borderRadius: 19, backgroundColor: "#FFFFFF" },
   screen: { flex: 1, backgroundColor: "#4F8FCB" },
+  zoomClip: { position: "absolute", left: 0, top: 0, overflow: "hidden" },
   column: { flex: 1, width: "100%", maxWidth: 430, alignSelf: "center", paddingHorizontal: 16, gap: 12 },
   header: { flexDirection: "row", alignItems: "center", gap: 6 },
   back: { width: 56, height: 58 },
