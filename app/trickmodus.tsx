@@ -30,10 +30,10 @@ import { goHome } from "@/utils/nav";
 import { sfx } from "@/utils/sfx";
 import { getTrickStars } from "@/utils/storage";
 
-// Klare Kulisse wie bei Online (Nutzer 15.12.: „denselben klaren Hintergrund“), nicht mehr unscharf
-const BACKGROUND = require("../assets/online/entwurf/kulisse.jpg");
 
 /** Holz und Pergament wie im Regal und bei Online. */
+/** Hintergrund des Menüs: der gemalte Hinterhof der Trickrunde (ohne Tonnen). */
+const BACKGROUND = require("../assets/welten/trick-hinterhof.jpg");
 const ART = {
   banner: require("../assets/regal/schild.png"),
   back: require("../assets/regal/zurueck.png"),
@@ -244,7 +244,9 @@ export default function TrickModeScreen() {
 
   return (
     <View style={styles.screen}>
-      <Image source={BACKGROUND} contentFit="cover" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
+      {/* Gemalter Hinterhof, überall scharf (Nutzer 15.12.): die Online-Kulisse ist in der Mitte weich gefüllt (dort liegen
+          die Online-Karten) – hinter den hereinfliegenden Trick-Karten war das kurz als verschwommene Fläche zu sehen */}
+      <Image source={BACKGROUND} contentFit="cover" contentPosition="top" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
       <View
         style={[
           styles.column,
@@ -357,7 +359,7 @@ export default function TrickModeScreen() {
 const styles = StyleSheet.create({
   fill: { width: "100%", height: "100%" },
   shine: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, borderRadius: 19, backgroundColor: "#FFFFFF" },
-  screen: { flex: 1, backgroundColor: "#4F8FCB" },
+  screen: { flex: 1, overflow: "hidden", backgroundColor: "#8FD0F0" },
   zoomClip: { position: "absolute", left: 0, top: 0, overflow: "hidden" },
   column: { flex: 1, width: "100%", maxWidth: 430, alignSelf: "center", paddingHorizontal: 16, gap: 12 },
   header: { flexDirection: "row", alignItems: "center", gap: 6 },
