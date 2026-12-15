@@ -62,6 +62,7 @@ import { setPreviewBest } from "@/game/preview-best";
 
 import { cancelSlowMotion, createFx, hitStop, punch, shake } from "./fx";
 import { MATERIAL_BURST, MATERIAL_SPARKS, SceneCanvas } from "./game-round";
+import { TRICK_SCENE } from "./world-scene";
 import {
   FloatingText,
   type FloatText,
@@ -820,6 +821,8 @@ export function TrickRound({
             calm={reduceMotion}
             lang={lang}
             scene={level.scene ?? "haus"}
+            dirt={backyard ? 0 : undefined}
+            world={backyard ? TRICK_SCENE : undefined}
             guide={false}
             openLids={!backyard || lidsUp}
             trick={trick}

@@ -151,4 +151,9 @@ for ($i = 1; $i -le 6; $i++) {
   $big = [Welt]::Scale([Welt]::Extend($px, 60, 580, 240, 48, 60, 40), 2)
   $big.Save("$pwd\assets\welten\welt$i.jpg", $enc, $p)
 }
+# Trickwürfe-Hinterhof (Nutzer 15.12., hd-trick.jpg): gleiche Tonnenreihe wie Welt 6 (x 123–645, Deckel 782, Räder 1024)
+$px = [Welt]::Load((New-Object System.Drawing.Bitmap "$pwd\tools\entwurf\welten\hd-trick.jpg"))
+[Welt]::FillHole($px, 116, 782 - 4, 656, 1024 + 3, 48, 12)
+$big = [Welt]::Scale([Welt]::Extend($px, 60, 580, 240, 48, 60, 40), 2)
+$big.Save("$pwd\assets\welten\trick-hinterhof.jpg", $enc, $p)
 Write-Output "fertig"

@@ -27,7 +27,8 @@ import { goHome } from "@/utils/nav";
 import { sfx } from "@/utils/sfx";
 import { getTrickStars } from "@/utils/storage";
 
-const BACKGROUND = require("../assets/book/hintergrund.png");
+// Klare Kulisse wie bei Online (Nutzer 15.12.: „denselben klaren Hintergrund“), nicht mehr unscharf
+const BACKGROUND = require("../assets/online/entwurf/kulisse.jpg");
 
 /** Holz und Pergament wie im Regal und bei Online. */
 const ART = {
@@ -47,8 +48,8 @@ const SKY = "#8CCBEF";
 /** `streak`: eigener Akzent (Flamme) für die Serien-Variante. */
 type Place = { name: TranslationKey; image: number; streak?: boolean; href?: "/runde?mode=trick&level=99" | "/runde?mode=trick&level=98" };
 const PLACES: Place[] = [
-  { name: "world.backyard", image: require("../assets/tricks/hinterhof.png"), href: "/runde?mode=trick&level=99" },
-  { name: "world.backyardSeries", image: require("../assets/tricks/hinterhof.png"), streak: true, href: "/runde?mode=trick&level=98" },
+  { name: "world.backyard", image: require("../assets/tricks/hinterhof-neu.jpg"), href: "/runde?mode=trick&level=99" },
+  { name: "world.backyardSeries", image: require("../assets/tricks/hinterhof-neu.jpg"), streak: true, href: "/runde?mode=trick&level=98" },
   { name: "world.kitchen", image: require("../assets/tricks/kueche.png") },
   { name: "world.school", image: require("../assets/tricks/schulhof.png") },
   { name: "world.park", image: require("../assets/tricks/stadtpark.png") },
@@ -231,7 +232,7 @@ export default function TrickModeScreen() {
 
   return (
     <View style={styles.screen}>
-      <Image source={BACKGROUND} contentFit="cover" blurRadius={8} style={StyleSheet.absoluteFill} />
+      <Image source={BACKGROUND} contentFit="cover" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
       <View
         style={[
           styles.column,

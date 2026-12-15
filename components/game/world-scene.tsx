@@ -22,7 +22,14 @@ export const WORLD_SCENES: (FullScene | undefined)[] = [
   { src: require("../../assets/welten/welt4.jpg"), w: 1672, h: 3968, binW: 314, binBottom: 2196, centerX: 849 },
   { src: require("../../assets/welten/welt5.jpg"), w: 1672, h: 3968, binW: 314, binBottom: 2192, centerX: 849 },
   { src: require("../../assets/welten/welt6.jpg"), w: 1672, h: 3968, binW: 314, binBottom: 2168, centerX: 849 },
+  // Welt 7 (Boss-Welt) behält ihre eigene Kulisse
+  undefined,
+  // Trickwürfe-Hinterhof (Nutzer 15.12.), gleiche Tonnenreihe wie Welt 6 – Index TRICK_SCENE
+  { src: require("../../assets/welten/trick-hinterhof.jpg"), w: 1672, h: 3968, binW: 314, binBottom: 2168, centerX: 849 },
 ];
+
+/** Index des gemalten Trickwürfe-Hinterhofs in WORLD_SCENES (keine Pfad-Welt). */
+export const TRICK_SCENE = 7;
 
 const cache = new Map<number, THREE.Texture>();
 function texture(src: number) {
