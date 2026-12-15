@@ -9,15 +9,14 @@
 // hängen nur an der Rundenzeit der Szene – gleicher Wurf, gleiches Ergebnis.
 import { type BinDef, getItemsForBins, STANDARD_BINS } from "@/game/bins";
 import { BIN_OPENING_Y, computeLayout, shotLanding } from "@/game/layout";
-import { type FreeShot, FULL_SWIPE_SHARE } from "@/game/logic";
+import { type FreeShot } from "@/game/logic";
+import { JUICE_SOFT_RIM } from "@/game/juice";
 import { itemMass, itemMaterial, MASS_FEEL } from "@/game/item-mass";
 import { dailyParcoursId, decodeParcours, encodeParcours, type ParcoursRun, parcoursPoints, parcoursQueue, parseParcoursRun } from "@/game/parcours";
 import { DAILY_PARCOURS_IDS, levelColliders, meetsRequirement, parcoursLane, type ParcoursLevel } from "@/game/trick-levels";
 import { type Item } from "@/constants/items";
 import { ITEM_REASONS } from "@/i18n/item-reasons";
-import { Radius, Spacing } from "@/constants/theme";
-import { AppText } from "@/components/ui/app-text";
-import { Button } from "@/components/ui/button";
+import { Spacing } from "@/constants/theme";
 import { IconButton } from "@/components/ui/icon-button";
 import { useAppSettings, useAppTheme, useI18n } from "@/providers/app-settings";
 import {
@@ -44,17 +43,22 @@ import {
 import * as Haptics from "expo-haptics";
 import Reanimated, { FadeOut } from "react-native-reanimated";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AccessibilityInfo, AppState, ScrollView, Share, StyleSheet, useWindowDimensions, View } from "react-native";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { AccessibilityInfo, AppState, Pressable, ScrollView, Share, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Image } from "expo-image";
+import { GestureDetector } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { cancelSlowMotion, createFx } from "./fx";
 import { MATERIAL_BURST, MATERIAL_SPARKS, SceneCanvas } from "./game-round";
 import { TRICK_SCENE } from "@/components/game/world-scene";
-import { FloatingText, type FloatText, ItemCard, LearnCard, ParcoursHud, RuleLines, TipCard } from "./hud";
+import { FloatingText, type FloatText, LearnCard, ParcoursHud, TipCard } from "./hud";
+import { ItemPill } from "./backyard-hud";
+import { GRAB_LAYOUT, type GrabSpin, useGrabThrow, useSkyCover } from "./grab-throw";
+import { spinStage } from "./hit-juice";
+import { ResultScreen } from "./result-screen";
+import { noEmoji, WoodButton, WoodRules, WoodText, WoodTitle, WOOD_INK } from "./wood-ui";
 import { learnCardMs, useLater } from "./round-hooks";
 import { type TipId, useTips } from "./tips";
-import { beginThrow, createThrowInput, previewShot, releaseShot, stepClick } from "./throw-input";
 import {
   createBus,
   type LandOutcome,
@@ -64,12 +68,13 @@ import {
   setBinSkin,
   setLandHandler,
   setPreview,
-  setShotGuide,
   setTrail,
   type ThrowSpec,
 } from "./scene-bus";
 
 type Phase = "ready" | "play" | "end";
+/** Holzbrett der Karten (wie das Rundenende). */
+const PLANK = require("@/assets/online/entwurf/brett.png");
 
 export function ParcoursRound({
   level,
@@ -85,7 +90,7 @@ export function ParcoursRound({
 }) {
   const insets = useSafeAreaInsets();
   const { scheme } = useAppTheme();
-  const { t, lang } = useI18n();
+  const { t, lang, itemName } = useI18n();
   const { reduceMotion, learnReason } = useAppSettings();
   const fx = useRef(createFx());
   const bus = useRef(createBus());
@@ -95,7 +100,12 @@ export function ParcoursRound({
 
   const bins: BinDef[] = STANDARD_BINS;
   const { width: screenW, height: screenH } = useWindowDimensions();
-  const layout = useMemo(() => computeLayout(screenW, screenH, bins.length), [screenW, screenH, bins.length]);
+  // Hinterhof (Parcours des Tages): Kamera wie Trickmodus und Online-Runden (Greif-Wurf)
+  const backyard = level.scene === "hinterhof";
+  const layout = useMemo(
+    () => computeLayout(screenW, screenH, bins.length, backyard ? GRAB_LAYOUT : undefined),
+    [screenW, screenH, bins.length, backyard],
+  );
   const binXs = useMemo(() => layout.bins.map((b) => b.x), [layout]);
   // Gleiche Hindernisse für alle Spuren – nur Zieltonne/Pflicht wechseln je
   // Gegenstand (parcoursLane). Klappende Deckel gelten mit flapAll für alle.
@@ -110,7 +120,6 @@ export function ParcoursRound({
     }),
     [level],
   );
-  const feelOf = (it: Item) => ({ loft: 1, drift: MASS_FEEL[itemMass(it)].drift });
   const binOf = (it: Item) => Math.max(0, bins.findIndex((b) => b.category === it.category)) as 0 | 1 | 2;
 
   // Gegenstände des Tages – für alle gleich (später: Ghost des Gegners)
@@ -137,7 +146,8 @@ export function ParcoursRound({
   /** Id des Wurfs in der Luft (0 = keiner) – späte oder doppelte Landungen zählen nicht. */
   const flightRef = useRef(0);
   const ids = useRef(0);
-  const input = useRef(createThrowInput());
+  /** Schon einmal geworfen – dann verschwindet der Hinweis unter dem Gegenstand. */
+  const [hasThrown, setHasThrown] = useState(false);
   const [points, setPoints] = useState(0);
   const pointsRef = useRef(0);
   const counts = useRef({ right: 0, tricks: 0, wrong: 0 });
@@ -294,7 +304,7 @@ export function ParcoursRound({
     later(() => showTip(tip), 900);
   };
 
-  const throwShot = (shot: FreeShot) => {
+  const throwShot = (shot: FreeShot, spin: GrabSpin) => {
     const current = itemRef.current;
     if (!current || busy.current || over.current || phaseRef.current !== "play") return;
     // Zeit schon um (z. B. App war im Hintergrund, Timer kam noch nicht)
@@ -314,11 +324,20 @@ export function ParcoursRound({
       hit: false,
       perfect: false,
       glow: false,
+      ...spin,
+      crisp: true,
+      softRim: JUICE_SOFT_RIM,
       land: shotLanding(layout, shot),
       strength: shot.strength,
-      feel: feelOf(current),
-      free: { accept: bins.map((b) => b.category === current.category), center: shot.perfect },
+      feel: MASS_FEEL[itemMass(current)],
+      free: { accept: bins.map((b) => b.category === current.category), center: shot.perfect && !spin.curve },
     };
+    // Drall färbt die Spur (wie im Pfad)
+    const stage = spinStage(spin.curve ?? 0);
+    if (stage === 3) spec.fire = true;
+    else if (stage > 0) spec.glow = true;
+    setLearn(null);
+    setHasThrown(true);
     queueThrow(bus.current, spec);
     flightRef.current = spec.id;
     // Sicherheitsnetz: meldet die Szene keine Landung, zählt der Wurf als daneben
@@ -425,52 +444,21 @@ export function ParcoursRound({
     const wrong = bin !== null && bin !== correct;
     later(() => {
       if (over.current) return;
-      indexRef.current += 1;
+      if (bin !== null) indexRef.current += 1;
       setItem(queue[indexRef.current % queue.length] ?? null);
     }, wrong ? 1200 : 250);
   };
 
-  // Gesten-Handler (aktuell halten, ohne die Geste neu zu bauen)
+  // Handler aktuell halten (Szene und AppState rufen über den Ref)
   const handlers = useRef({
-    begin: () => {},
-    aim: (_dx: number, _dy: number, _vy: number) => {},
-    release: (_dx: number, _dy: number, _vy: number) => {},
-    cancel: () => {},
     land: (_id: number, _outcome?: LandOutcome) => {},
     /** Zurück aus dem Hintergrund: abgelaufene Zeit sofort beenden. */
     resume: () => {},
   });
-  const throwCtx = () => ({
-    full: screenH * FULL_SWIPE_SHARE,
-    binAngles: layout.binAngles,
-    binXs,
-    // Trampolin: kurze Würfe sind gewollt – sie sollen den Schwung nicht umlernen
-    learn: !level.props.some((p) => p.kind === "trampoline"),
-  });
+  const throwRef = useRef(throwShot);
   useLayoutEffect(() => {
+    throwRef.current = throwShot;
     handlers.current = {
-      begin: () => beginThrow(input.current, Date.now()),
-      aim: (dx, dy, vy) => {
-        if (busy.current || over.current || phaseRef.current !== "play") return;
-        const shot = previewShot(input.current, Date.now(), dx, dy, vy, throwCtx());
-        if (!input.current.aiming) return;
-        setShotGuide(
-          bus.current,
-          shot && itemRef.current ? { ...shotLanding(layout, shot), strength: shot.strength, ...feelOf(itemRef.current) } : null,
-        );
-        if (stepClick(input.current, shot)) Haptics.selectionAsync().catch(() => undefined);
-      },
-      release: (dx, dy, vy) => {
-        setShotGuide(bus.current, null);
-        if (busy.current || over.current || phaseRef.current !== "play") return;
-        const shot = releaseShot(input.current, dx, dy, vy, throwCtx());
-        if (shot) {
-          // Neuer Wurf: Lernkarte vom letzten Fehlwurf weg, sie verdeckt sonst den Flug
-          setLearn(null);
-          throwShot(shot);
-        } else if (dy > 60) float(`👆 ${t("game.swipeHint")}`, screenW / 2, layout.binTops[0].y);
-      },
-      cancel: () => setShotGuide(bus.current, null),
       land: handleLand,
       resume: () => {
         if (phaseRef.current === "play" && Date.now() >= endsRef.current) timeUp();
@@ -489,31 +477,26 @@ export function ParcoursRound({
     return () => sub.remove();
   }, []);
 
-  const onBegin = useCallback(() => handlers.current.begin(), []);
-  const onAim = useCallback((dx: number, dy: number, vy: number) => handlers.current.aim(dx, dy, vy), []);
-  const onRelease = useCallback((dx: number, dy: number, vy: number) => handlers.current.release(dx, dy, vy), []);
-  const onCancel = useCallback(() => handlers.current.cancel(), []);
   const playing = phase === "play";
-  /* eslint-disable react-hooks/refs */
-  const gesture = useMemo(
-    () =>
-      Gesture.Pan()
-        .enabled(playing)
-        .runOnJS(true)
-        .minDistance(6)
-        .onBegin(onBegin)
-        .onUpdate((e) => onAim(e.translationX, e.translationY, e.velocityY))
-        .onEnd((e) => onRelease(e.translationX, e.translationY, e.velocityY))
-        .onFinalize(onCancel),
-    [onBegin, onAim, onRelease, onCancel, playing],
-  );
-  /* eslint-enable react-hooks/refs */
+  // Greif-Wurf wie in Welt 1 und den Online-Runden: anfassen, kreisen (Drall), schnippen
+  const grabThrow = useGrabThrow({
+    layout,
+    binXs,
+    width: screenW,
+    height: screenH,
+    bus,
+    enabled: playing,
+    canGrab: () => phaseRef.current === "play" && !!itemRef.current && !busy.current && !over.current,
+    assist: () => undefined,
+    onThrow: (shot, spin) => throwRef.current(shot, spin),
+  });
+  // Bis die Kulisse steht: Himmelfarbe davor (wie im Pfad)
+  const sky = useSkyCover(backyard);
   const onFloatDone = useCallback((id: number) => {
     setFloats((f) => f.filter((x) => x.id !== id));
   }, []);
 
   const ready = screenW > 0 && screenH > 0;
-  const itemTagTop = layout.item.screen.y + screenW * 0.15 + 4;
   const tipTop = Math.max(0, ...layout.binRects.map((r) => r.y + r.h)) + 10;
   const title = t("parcours.title", { n: level.id });
   const bestLine = !result
@@ -553,7 +536,7 @@ export function ParcoursRound({
             });
 
   return (
-    <GestureDetector gesture={gesture}>
+    <>
       <View style={[styles.root, { width: screenW, height: screenH }]}>
         {ready && (
           <SceneCanvas
@@ -575,8 +558,14 @@ export function ParcoursRound({
             openLids
             trick={trick}
             warmItems={queue}
+            onShown={backyard ? sky.onShown : undefined}
           />
         )}
+        {sky.element}
+        {playing && grabThrow.overlay}
+        <GestureDetector gesture={grabThrow.gesture}>
+          <View style={StyleSheet.absoluteFill} pointerEvents={playing ? "auto" : "none"} accessible accessibilityLabel={t("ghost.swipe")} />
+        </GestureDetector>
         {ready && (
           <>
             {floats.map((f) => (
@@ -587,11 +576,8 @@ export function ParcoursRound({
               <ParcoursHud title={title} task={t(level.task)} points={points} endsAt={endsAt} total={level.seconds} ghost={ghost} ghostName={ghostName} />
               <View style={styles.topSpacer} />
             </View>
-            {item && playing && (
-              <View pointerEvents="none" style={[styles.overlayRow, { top: itemTagTop }]}>
-                {/* Strecke ohne direkte Doppelte: der Name reicht als key */}
-                <ItemCard key={item.name} item={item} showHint={false} />
-              </View>
+            {item && playing && (!backyard || sky.revealed) && (
+              <ItemPill text={itemName(item)} hint={hasThrown ? undefined : t("trick.curveHint")} bottom={insets.bottom + Spacing.lg} />
             )}
           </>
         )}
@@ -625,124 +611,84 @@ export function ParcoursRound({
             {/* Scrollt nur, wenn die Karte zu hoch wird (kleines iPhone, große Schrift) */}
             <ScrollView style={styles.cardScroll} bounces={false} showsVerticalScrollIndicator={false}>
               <View style={styles.card}>
-                <AppText variant="title" center accessibilityRole="header">
-                  {title}
-                </AppText>
-                <AppText variant="label" center>
-                  {t(level.task)}
-                </AppText>
-                <RuleLines text={t("parcours.rules")} />
-                <AppText variant="label" tone="textSecondary" center>
-                  {t("parcours.time", { n: level.seconds })}
-                  {best > 0 ? ` · ${t("parcours.best", { n: best })}` : ""}
-                </AppText>
+                <Image source={PLANK} contentFit="fill" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
+                <WoodTitle text={title} />
+                <WoodText text={t(level.task)} />
+                <WoodRules text={t("parcours.rules")} />
+                <WoodText
+                  small
+                  muted
+                  text={`${t("parcours.time", { n: level.seconds })}${best > 0 ? ` · ${t("parcours.best", { n: best })}` : ""}`}
+                />
                 {/* Während der Suche nur diese Zeile – sonst springt die Karte zweimal */}
-                {searching && !rival && (
-                  <AppText variant="caption" tone="textMuted" center>
-                    {friend ? `👫 ${t("friends.loading")}` : t("parcours.rivalSearch")}
-                  </AppText>
-                )}
+                {searching && !rival && <WoodText small muted text={friend ? t("friends.loading") : t("parcours.rivalSearch")} />}
                 {ghost && !searching && (
-                  <AppText variant="caption" tone="textSecondary" center>
-                    {rival
-                      ? t(friend ? "parcours.friendInfo" : "parcours.rivalInfo", {
-                          name: rival,
-                          points: t("parcours.points", { n: ghost.points }),
-                        })
-                      : `${t("parcours.ghostInfo")} (${t("parcours.points", { n: ghost.points })})`}
-                  </AppText>
+                  <WoodText
+                    small
+                    text={
+                      rival
+                        ? t(friend ? "parcours.friendInfo" : "parcours.rivalInfo", {
+                            name: rival,
+                            points: t("parcours.points", { n: ghost.points }),
+                          })
+                        : `${t("parcours.ghostInfo")} (${t("parcours.points", { n: ghost.points })})`
+                    }
+                  />
                 )}
                 {/* Nur ohne eigenen Lauf von heute – sonst sagt die Ghost-Zeile schon alles */}
-                {noRival && !ghost && (
-                  <AppText variant="caption" tone="textSecondary" center>
-                    {t("parcours.noRival")}
-                  </AppText>
-                )}
-                {friendNoRun && (
-                  <AppText variant="caption" tone="textSecondary" center>
-                    👫 {t("friends.noRun", { name: friendNoRun })}
-                  </AppText>
-                )}
-                {friendLost && (
-                  <AppText variant="caption" tone="textSecondary" center>
-                    👫 {t("parcours.friendLost")}
-                  </AppText>
-                )}
-                <Button title={t("duel.start")} icon="zap" size="lg" onPress={start} />
+                {noRival && !ghost && <WoodText small muted text={t("parcours.noRival")} />}
+                {friendNoRun && <WoodText small muted text={t("friends.noRun", { name: friendNoRun })} />}
+                {friendLost && <WoodText small muted text={t("parcours.friendLost")} />}
+                <WoodButton blue title={t("duel.start")} icon="play" onPress={start} />
               </View>
             </ScrollView>
           </View>
         )}
         {phase === "end" && result && (
-          <View
-            style={[
-              styles.cover,
-              styles.coverCenter,
-              { paddingTop: insets.top + Spacing.md, paddingBottom: insets.bottom + Spacing.lg },
+          <ResultScreen
+            title={
+              ghost
+                ? t(result.points > ghost.points ? "result.win" : result.points < ghost.points ? "result.lose" : "result.draw")
+                : t("parcours.timeUp")
+            }
+            stars={null}
+            scoreLabel={title}
+            score={t("parcours.points", { n: result.points })}
+            rows={[
+              { done: result.right > 0, text: t("parcours.summary", { right: result.right, tricks: result.tricks }) },
+              ...(result.wrong > 0 ? [{ done: false, text: t("parcours.wrongCount", { n: result.wrong }) }] : []),
             ]}
+            pill={result.points > result.best && result.points > 0 ? noEmoji(bestLine) : undefined}
+            onHome={onExit}
+            homeLabel={t("parcours.overview")}
+            onShare={isDaily && result.points > 0 ? share : undefined}
+            nextLabel={t("trick.retry")}
+            nextIcon="rotate-ccw"
+            onNext={onRetry}
           >
-            <ScrollView style={styles.cardScroll} bounces={false} showsVerticalScrollIndicator={false}>
-              <View style={styles.card}>
-                <AppText variant="title" center accessibilityRole="header">
-                  {t("parcours.timeUp")}
-                </AppText>
-                <AppText variant="display" tone="gold" center>
-                  {t("parcours.points", { n: result.points })}
-                </AppText>
-                <AppText variant="body" center>
-                  {t("parcours.summary", { right: result.right, tricks: result.tricks })}
-                </AppText>
-                {result.wrong > 0 && (
-                  <AppText variant="caption" tone="textSecondary" center>
-                    {t("parcours.wrongCount", { n: result.wrong })}
-                  </AppText>
-                )}
-                {/* Bestwert-Zeile entfällt, wenn der Ghost schon dasselbe sagt (Bestwert = Lauf von heute) */}
-                {(!ghost || rival !== null || ghost.points !== result.best || result.points > result.best) && (
-                  <AppText
-                    variant="label"
-                    tone={result.points > result.best ? "gold" : "textSecondary"}
-                    center
-                    // Screenreader ohne Emoji (🏆)
-                    accessibilityLabel={bestLine.replace("🏆", "").trim()}
-                  >
-                    {bestLine}
-                  </AppText>
-                )}
-                {ghostLine !== null && ghost && (
-                  <AppText
-                    variant="label"
-                    tone={result.points > ghost.points ? "gold" : "textSecondary"}
-                    center
-                    // Screenreader ohne Emoji
-                    accessibilityLabel={ghostLine.replace("👻", "").trim()}
-                  >
-                    {ghostLine}
-                  </AppText>
-                )}
-                <Button title={t("trick.retry")} icon="rotate-ccw" onPress={onRetry} />
-                {isDaily && result.points > 0 && (
-                  <Button title={t("game.end.share")} icon="share" variant="secondary" onPress={share} />
-                )}
-                {leaderboardReady && isDaily && result.points > 0 && (
-                  <Button
-                    title={t("home.rank")}
-                    icon="award"
-                    variant="secondary"
-                    onPress={() => {
-                      if (Date.now() < rankLock.current) return;
-                      rankLock.current = Date.now() + 900;
-                      router.push({ pathname: "/rangliste", params: { tab: "parcours" } });
-                    }}
-                  />
-                )}
-                <Button title={t("parcours.overview")} variant="secondary" onPress={onExit} />
-              </View>
-            </ScrollView>
-          </View>
+            {ghostLine !== null && ghost ? <WoodText text={ghostLine} /> : null}
+            {/* Bestwert-Zeile entfällt, wenn der Ghost schon dasselbe sagt (Bestwert = Lauf von heute) */}
+            {!(result.points > result.best && result.points > 0) &&
+            (!ghost || rival !== null || ghost.points !== result.best) ? (
+              <WoodText small muted text={bestLine} />
+            ) : null}
+            {leaderboardReady && isDaily && result.points > 0 && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  if (Date.now() < rankLock.current) return;
+                  rankLock.current = Date.now() + 900;
+                  router.push({ pathname: "/rangliste", params: { tab: "parcours" } });
+                }}
+                style={({ pressed }) => [styles.rankLink, pressed && styles.pressed]}
+              >
+                <Text style={styles.rankText}>{t("home.rank")}</Text>
+              </Pressable>
+            )}
+          </ResultScreen>
         )}
       </View>
-    </GestureDetector>
+    </>
   );
 }
 
@@ -762,13 +708,15 @@ const styles = StyleSheet.create({
   overlayRow: { position: "absolute", left: Spacing.md, right: Spacing.md, alignItems: "center" },
   cover: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(0,0,0,0.35)",
+    backgroundColor: "rgba(0,0,0,0.2)",
     justifyContent: "flex-end",
     paddingHorizontal: Spacing.md,
   },
-  coverCenter: { justifyContent: "center", backgroundColor: "rgba(0,0,0,0.55)" },
-  // Holz-Look (Nutzer, 14.12.): Pergament mit Holzrahmen wie die Karten im Menü
-  card: { borderRadius: Radius.xxl, padding: Spacing.lg, gap: Spacing.md, backgroundColor: "#FBE7C6", borderWidth: 4, borderBottomWidth: 7, borderColor: "#A0683A", borderBottomColor: "#7A4A24" },
+  // Holzbrett wie das Rundenende (Bild als Hintergrund)
+  card: { paddingHorizontal: 26, paddingTop: 26, paddingBottom: 24, gap: Spacing.md },
+  rankLink: { minHeight: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: Spacing.md },
+  rankText: { fontFamily: "Fredoka_700Bold", fontSize: 16, color: WOOD_INK, textDecorationLine: "underline" },
+  pressed: { opacity: 0.7 },
   // Nur so hoch wie der Inhalt (höchstens der Platz) – dann scrollbar
   cardScroll: { flexGrow: 0 },
 });
