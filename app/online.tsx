@@ -36,7 +36,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { AREAS } from "@/constants/areas";
 import { Radius, Spacing } from "@/constants/theme";
 import { dailyParcoursId } from "@/game/parcours";
-import { PARCOURS } from "@/game/trick-levels";
+import { DAILY_PARCOURS_IDS, PARCOURS } from "@/game/trick-levels";
 import { useAppTheme, useI18n } from "@/providers/app-settings";
 import { type Friend, fetchFriends, fetchOpenChallenges, fetchParcoursBoard, getPlayer, leaderboardReady, setPlayerName } from "@/utils/leaderboard";
 import { parseSprint } from "@/game/sprint";
@@ -58,7 +58,7 @@ import { RankingPanel } from "./rangliste";
 
 /** Parcours des Tages zu einem Tag (für alle gleich). */
 function parcoursOfDay(day: string) {
-  const id = dailyParcoursId(day, PARCOURS.map((p) => p.id));
+  const id = dailyParcoursId(day, DAILY_PARCOURS_IDS);
   return PARCOURS.find((p) => p.id === id) ?? PARCOURS[0];
 }
 

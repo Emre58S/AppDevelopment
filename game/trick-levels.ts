@@ -655,6 +655,8 @@ const CLASSIC_PARCOURS: ParcoursLevel[] = [
     flapAll: true,
     bonus: "swish",
     task: "trick.task.flapAll",
+    // Im gemalten Hinterhof wie das Level im Trickmodus (Nutzer 15.12.); Kopien unten setzen ihre eigene Szene
+    scene: "hinterhof",
   },
 ];
 
@@ -802,6 +804,10 @@ export const STREET_PARCOURS: ParcoursLevel[] = [
 
 /** Die Parcours, die das Spiel anzeigt und für den Tages-Parcours zieht. */
 export const PARCOURS: ParcoursLevel[] = [...CLASSIC_PARCOURS, ...KITCHEN_PARCOURS, ...OFFICE_PARCOURS, ...YARD_PARCOURS, ...STREET_PARCOURS];
+
+/** Parcours, aus denen der „Parcours des Tages“ gewählt wird. Vorerst nur das Level aus dem Trickmodus (Nutzer 15.12.):
+ *  Hinterhof, alle Deckel klappen im Takt. Wieder alle: PARCOURS.map((p) => p.id). */
+export const DAILY_PARCOURS_IDS: number[] = [4];
 
 /* ── Physik und Wertung ───────────────────────────────────── */
 

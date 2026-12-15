@@ -16,7 +16,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { WOOD_COLORS, WoodButton, WoodCard, woodDivider, woodText } from "@/components/ui/wood";
 import { dailyParcoursId } from "@/game/parcours";
 import { readCode } from "@/game/ghost-track";
-import { PARCOURS } from "@/game/trick-levels";
+import { DAILY_PARCOURS_IDS } from "@/game/trick-levels";
 import { type TranslationKey } from "@/i18n";
 import { useI18n } from "@/providers/app-settings";
 import {
@@ -137,7 +137,7 @@ export function FriendsPanel() {
         onPress: () =>
           router.push({
             pathname: "/runde",
-            params: { mode: "parcours", level: String(dailyParcoursId(todayKey(), PARCOURS.map((p) => p.id))), friend: friend.code },
+            params: { mode: "parcours", level: String(dailyParcoursId(todayKey(), DAILY_PARCOURS_IDS)), friend: friend.code },
           }),
       },
       { text: t("common.cancel"), style: "cancel" },

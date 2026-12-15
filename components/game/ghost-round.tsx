@@ -31,6 +31,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Countdown, PLAYER, ScoreChip, Tug } from "@/components/game/duel-round";
 import { createFx, shake } from "@/components/game/fx";
 import { SceneCanvas } from "@/components/game/game-round";
+import { ONLINE_SCENE } from "@/components/game/world-scene";
 import { Banner, FloatingText, type FloatText, ItemCard } from "@/components/game/hud";
 import {
   createBus,
@@ -147,7 +148,7 @@ function GhostRace({
   }, [reduceMotion]);
   const [today] = useState(todayKey);
   const day = challenge?.day ?? today;
-  const { scene, bins, queue, correctBins, sign } = useMemo(() => trackFor(day), [day]);
+  const { bins, queue, correctBins, sign } = useMemo(() => trackFor(day), [day]);
   const binOf = useCallback((it: Item) => bins.findIndex((b) => b.category === it.category), [bins]);
   const practice = useMemo(() => practiceRun(day, correctBins, bins.length), [day, correctBins, bins.length]);
   const friendRun = useMemo(
@@ -429,7 +430,10 @@ function GhostRace({
           bus={bus}
           calm={reduceMotion}
           lang={lang}
-          scene={scene}
+          // Neuer Look (Nutzer 15.12.): gemalte Welt 1 als Kulisse, Tonnen wie im Pfad (Tonnen-Satz bleibt der des Tages)
+          scene="hinterhof"
+          dirt={0}
+          world={ONLINE_SCENE}
           guide={false}
           warmItems={queue}
         />

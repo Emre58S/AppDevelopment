@@ -15,7 +15,7 @@ import { Avatar, Podium } from "@/components/areas/people";
 import { PlaquePage } from "@/components/ui/plaque-page";
 import { WOOD_COLORS, WoodButton, WoodCard, woodDivider, WoodTabs, woodText } from "@/components/ui/wood";
 import { dailyParcoursId } from "@/game/parcours";
-import { PARCOURS } from "@/game/trick-levels";
+import { DAILY_PARCOURS_IDS, PARCOURS } from "@/game/trick-levels";
 import { type TranslationKey } from "@/i18n";
 import { useI18n } from "@/providers/app-settings";
 import {
@@ -72,7 +72,7 @@ export function RankingPanel({ startTab }: { startTab?: string }) {
   // Parcours des Tages (wie auf der Online-Karte) – beim Öffnen gewählt
   const [today] = useState(() => {
     const day = todayKey();
-    const id = dailyParcoursId(day, PARCOURS.map((p) => p.id));
+    const id = dailyParcoursId(day, DAILY_PARCOURS_IDS);
     return { day, level: PARCOURS.find((p) => p.id === id) ?? PARCOURS[0] };
   });
 

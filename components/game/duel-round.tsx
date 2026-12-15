@@ -25,6 +25,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { createFx, shake } from "@/components/game/fx";
 import { SceneCanvas } from "@/components/game/game-round";
+import { ONLINE_SCENE } from "@/components/game/world-scene";
 import { Banner, FloatingText, type FloatText, ItemCard } from "@/components/game/hud";
 import {
   createBus,
@@ -390,7 +391,10 @@ export function DuelRound({ onAgain, onExit }: { onAgain: () => void; onExit: ()
           bus={bus}
           calm={reduceMotion}
           lang={lang}
-          scene={scene}
+          // Neuer Look (Nutzer 15.12.): gemalte Welt 1 als Kulisse, Tonnen wie im Pfad (Tonnen-Satz bleibt der des Tages)
+          scene="hinterhof"
+          dirt={0}
+          world={ONLINE_SCENE}
           guide={false}
           warmItems={queue}
         />
@@ -496,6 +500,9 @@ export function DuelRound({ onAgain, onExit }: { onAgain: () => void; onExit: ()
 
 const nameKey = (p: Player) => (p === 0 ? "duel.p1" : "duel.p2");
 
+/** Schrift auf Pergament (wie HUD_INK der Pfad-Runden). */
+const CHIP_INK = "#4A2B14";
+
 export function ScoreChip({
   p,
   points,
@@ -519,13 +526,17 @@ export function ScoreChip({
     <Animated.View
       accessible
       accessibilityLabel={`${label}: ${points}`}
-      style={[styles.chip, { backgroundColor: PLAYER[p].color, transform: [{ scale: pulse }] }]}
+      // Pergament wie die Anzeigen der Pfad-Runden (Nutzer 15.12.: neues Design); Spielerfarbe als Punkt und Unterkante
+      style={[styles.chip, { borderBottomColor: PLAYER[p].color, transform: [{ scale: pulse }] }]}
     >
-      <AppText variant="caption" color={PLAYER[p].on} numberOfLines={1}>
-        {label}
-        {hot ? " 🔥" : ""}
-      </AppText>
-      <AppText variant="title" color={PLAYER[p].on}>
+      <View style={styles.chipLabel}>
+        <View style={[styles.chipDot, { backgroundColor: PLAYER[p].color }]} />
+        <AppText variant="caption" color={CHIP_INK} numberOfLines={1} style={styles.flexShrink}>
+          {label}
+          {hot ? " 🔥" : ""}
+        </AppText>
+      </View>
+      <AppText variant="title" color={CHIP_INK}>
         {points}
       </AppText>
     </Animated.View>
@@ -756,13 +767,20 @@ const styles = StyleSheet.create({
     borderRadius: Radius.lg,
     paddingVertical: Spacing.xs,
     paddingHorizontal: Spacing.sm,
+    backgroundColor: "rgba(251,231,198,0.9)",
+    borderWidth: 1.5,
+    borderBottomWidth: 4,
+    borderColor: "rgba(122,74,36,0.55)",
   },
+  chipLabel: { flexDirection: "row", alignItems: "center", gap: 5, maxWidth: "100%" },
+  chipDot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1, borderColor: "rgba(74,43,20,0.5)" },
+  flexShrink: { flexShrink: 1 },
   tug: {
     height: 12,
     borderRadius: Radius.pill,
     overflow: "hidden",
     borderWidth: 2,
-    borderColor: "rgba(255,255,255,0.85)",
+    borderColor: "rgba(122,74,36,0.75)",
   },
   tugLeft: { position: "absolute", left: 0, top: 0, bottom: 0 },
   tugMid: {

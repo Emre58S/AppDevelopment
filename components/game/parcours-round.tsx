@@ -12,13 +12,7 @@ import { BIN_OPENING_Y, computeLayout, shotLanding } from "@/game/layout";
 import { type FreeShot, FULL_SWIPE_SHARE } from "@/game/logic";
 import { itemMass, itemMaterial, MASS_FEEL } from "@/game/item-mass";
 import { dailyParcoursId, decodeParcours, encodeParcours, type ParcoursRun, parcoursPoints, parcoursQueue, parseParcoursRun } from "@/game/parcours";
-import {
-  levelColliders,
-  meetsRequirement,
-  PARCOURS,
-  type ParcoursLevel,
-  parcoursLane,
-} from "@/game/trick-levels";
+import { DAILY_PARCOURS_IDS, levelColliders, meetsRequirement, parcoursLane, type ParcoursLevel } from "@/game/trick-levels";
 import { type Item } from "@/constants/items";
 import { ITEM_REASONS } from "@/i18n/item-reasons";
 import { Radius, Spacing } from "@/constants/theme";
@@ -56,6 +50,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { cancelSlowMotion, createFx } from "./fx";
 import { MATERIAL_BURST, MATERIAL_SPARKS, SceneCanvas } from "./game-round";
+import { TRICK_SCENE } from "@/components/game/world-scene";
 import { FloatingText, type FloatText, ItemCard, LearnCard, ParcoursHud, RuleLines, TipCard } from "./hud";
 import { learnCardMs, useLater } from "./round-hooks";
 import { type TipId, useTips } from "./tips";
@@ -171,7 +166,7 @@ export function ParcoursRound({
   const [friendNoRun, setFriendNoRun] = useState<string | null>(null);
   const [friendLost, setFriendLost] = useState(false);
   /** Parcours des Tages – nur der hat eine Rangliste (Reiter „Parcours des Tages“). */
-  const isDaily = dailyParcoursId(day, PARCOURS.map((p) => p.id)) === level.id;
+  const isDaily = dailyParcoursId(day, DAILY_PARCOURS_IDS) === level.id;
   // Sperre gegen Doppeltippen (sonst zwei Ranglisten übereinander)
   const rankLock = useRef(0);
   // Teilen (ROADMAP R8a): Ergebnis + eigener Freundes-Code – Code vorab laden,
@@ -573,6 +568,9 @@ export function ParcoursRound({
             calm={reduceMotion}
             lang={lang}
             scene={level.scene ?? "haus"}
+            // Hinterhof: gemalte Kulisse wie im Trickmodus (Tonnen wie im Pfad)
+            dirt={level.scene === "hinterhof" ? 0 : undefined}
+            world={level.scene === "hinterhof" ? TRICK_SCENE : undefined}
             guide={false}
             openLids
             trick={trick}

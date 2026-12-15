@@ -42,6 +42,9 @@ export const WORLD_SCENES: (FullScene | undefined)[] = [
 /** Index des gemalten Trickwürfe-Hinterhofs in WORLD_SCENES (keine Pfad-Welt). */
 export const TRICK_SCENE = 7;
 
+/** Kulisse der Online-Runden (Zeit-Sprint, Survival, Ghost, Duell): Welt 1 (Nutzer 15.12.). */
+export const ONLINE_SCENE = 0;
+
 /** Einstellungen der Hinterhof-Trickrunde für computeLayout (trick-round.tsx; das Menü rechnet damit die Abdeckung). */
 export const TRICK_LAYOUT = { sideMargin: 0.9, itemNdcY: -0.66, itemWidth: 0.2 };
 

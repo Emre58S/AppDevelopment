@@ -38,6 +38,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Countdown, PLAYER, ScoreChip, Tug } from "@/components/game/duel-round";
 import { createFx, shake } from "@/components/game/fx";
 import { MATERIAL_BURST, MATERIAL_SPARKS, SceneCanvas } from "@/components/game/game-round";
+import { ONLINE_SCENE } from "@/components/game/world-scene";
 import { Banner, FloatingText, type FloatText, ItemCard, RuleLines } from "@/components/game/hud";
 import {
   createBus,
@@ -146,7 +147,7 @@ export function SprintRound({
     fx.current.calm = reduceMotion;
   }, [reduceMotion]);
   const [day] = useState(todayKey);
-  const { scene, bins, queue, correctBins } = useMemo(() => sprintTrackFor(day, kind), [day, kind]);
+  const { bins, queue, correctBins } = useMemo(() => sprintTrackFor(day, kind), [day, kind]);
   const binOf = useCallback((it: Item) => bins.findIndex((b) => b.category === it.category), [bins]);
   const practice = useMemo(
     () => (survival ? practiceSurvival : practiceSprint)(day, correctBins, bins.length),
@@ -551,7 +552,10 @@ export function SprintRound({
           bus={bus}
           calm={reduceMotion}
           lang={lang}
-          scene={scene}
+          // Neuer Look (Nutzer 15.12.): gemalte Welt 1 als Kulisse, Tonnen wie im Pfad (Tonnen-Satz bleibt der des Tages)
+          scene="hinterhof"
+          dirt={0}
+          world={ONLINE_SCENE}
           guide={false}
           warmItems={queue}
         />
