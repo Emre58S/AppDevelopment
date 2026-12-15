@@ -248,7 +248,10 @@ export const BACKYARD_PREVIEW: TrickLevel = {
   props: [],
   requires: [],
   bonus: "swish",
-  task: "trick.task.backyard",
+  // Erster Trick (Nutzer 15.12.): alle Deckel klappen im Takt (wie Parcours 4) – werfen, wenn der Deckel offen ist
+  binFlap: { period: 2.6 },
+  flapAll: true,
+  task: "trick.task.flapAll",
   scene: "hinterhof",
 };
 
@@ -260,7 +263,10 @@ export const BACKYARD_SERIES: TrickLevel = {
   props: [],
   requires: [],
   bonus: "swish",
-  task: "trick.task.backyard",
+  // Erster Trick (Nutzer 15.12.): alle Deckel klappen im Takt (wie Parcours 4) – werfen, wenn der Deckel offen ist
+  binFlap: { period: 2.6 },
+  flapAll: true,
+  task: "trick.task.flapAll",
   scene: "hinterhof",
   series: 10,
 };

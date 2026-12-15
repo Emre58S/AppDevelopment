@@ -13,13 +13,16 @@
 import { FontAwesome } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { router, useFocusEffect } from "expo-router";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, type GestureResponderEvent, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { preloadWorldScene, TRICK_LAYOUT, TRICK_SCENE, WorldSceneCover } from "@/components/game/world-scene";
 import { useShell } from "@/components/nav/shell-context";
 import { Outlined } from "@/components/ui/outlined-text";
 import { tapHaptic } from "@/components/ui/press";
+import { BACKYARD_BINS } from "@/game/bins";
+import { computeLayout } from "@/game/layout";
 import { getPreviewBest } from "@/game/preview-best";
 import { type TranslationKey } from "@/i18n";
 import { useAppSettings, useI18n } from "@/providers/app-settings";
@@ -42,7 +45,7 @@ const ART = {
 const INK = "#4A2B14";
 const GOLD = "#FFC83A";
 const GREEN = "#56C23F";
-/** Himmel des Hinterhofs – dorthin blendet der Zoom. */
+/** Himmel des Hinterhofs – Grund unter dem Bild, in das der Zoom blendet. */
 const SKY = "#8CCBEF";
 
 /** `streak`: eigener Akzent (Flamme) für die Serien-Variante. */
@@ -187,6 +190,8 @@ export default function TrickModeScreen() {
       clearTimeout(clear);
     };
   }, [zoomed, zoom]);
+  // Gleiche Lage wie in der Runde – der Zoom endet genau im Bild, mit dem die Runde beginnt (kein Sprung, nichts Unscharfes)
+  const roundLayout = useMemo(() => computeLayout(window.width, window.height, BACKYARD_BINS.length, TRICK_LAYOUT), [window.width, window.height]);
   const [stars, setStars] = useState(0);
   const [best, setBest] = useState(getPreviewBest);
   /** Zählt Tipps auf gesperrte Orte; 0 = Hinweis aus. */
@@ -199,6 +204,8 @@ export default function TrickModeScreen() {
   useFocusEffect(
     useCallback(() => {
       let active = true;
+      // Hinterhof-Bild schon jetzt laden: die Runde startet dann ohne Warten mit fertigem Hintergrund
+      void preloadWorldScene(TRICK_SCENE);
       setBest(getPreviewBest());
       getTrickStars()
         .then((all) => active && setStars(Object.values(all).reduce((a, b) => a + b, 0)))
@@ -309,7 +316,9 @@ export default function TrickModeScreen() {
           >
             <Image source={zoomed.image} contentFit="cover" style={styles.fill} />
           </Animated.View>
-          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: SKY, opacity: zoom.interpolate({ inputRange: [0, 0.55, 1], outputRange: [0, 0, 1] }) }]} />
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: SKY, opacity: zoom.interpolate({ inputRange: [0, 0.3, 0.8], outputRange: [0, 0, 1], extrapolate: "clamp" }) }]}>
+            <WorldSceneCover world={TRICK_SCENE} layout={roundLayout} width={window.width} />
+          </Animated.View>
         </View>
       )}
     </View>

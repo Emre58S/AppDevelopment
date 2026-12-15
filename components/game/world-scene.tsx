@@ -4,6 +4,8 @@
 // und Größe wie immer. Bilder: tools/welt1-kulisse.ps1. Unter jeder Tonne ein weicher Schatten.
 
 import { useThree } from "@react-three/fiber/native";
+import { Asset } from "expo-asset";
+import { Image } from "expo-image";
 import { useEffect } from "react";
 import * as THREE from "three";
 
@@ -31,16 +33,67 @@ export const WORLD_SCENES: (FullScene | undefined)[] = [
 /** Index des gemalten Trickwürfe-Hinterhofs in WORLD_SCENES (keine Pfad-Welt). */
 export const TRICK_SCENE = 7;
 
-const cache = new Map<number, THREE.Texture>();
-function texture(src: number) {
-  let tex = cache.get(src);
-  if (!tex) {
+/** Einstellungen der Hinterhof-Trickrunde für computeLayout (trick-round.tsx; das Menü rechnet damit die Abdeckung). */
+export const TRICK_LAYOUT = { sideMargin: 0.9, itemNdcY: -0.66, itemWidth: 0.2 };
+
+const cache = new Map<number, { tex: THREE.Texture; ready: Promise<void> }>();
+function load(src: number) {
+  let entry = cache.get(src);
+  if (!entry) {
+    let done = () => {};
+    const ready = new Promise<void>((resolve) => (done = resolve));
     // R3F (native) lädt Asset-Module über expo-asset – Modul-ID als „URL“ (wie bin-label-textures.ts)
-    tex = new THREE.TextureLoader().load(src as unknown as string);
+    const tex = new THREE.TextureLoader().load(src as unknown as string, () => done(), undefined, () => done());
     tex.colorSpace = THREE.SRGBColorSpace;
-    cache.set(src, tex);
+    // Bild wird kaum verkleinert gezeigt: ohne Mipmaps ein Drittel weniger Grafikspeicher und schnelleres Hochladen
+    tex.generateMipmaps = false;
+    tex.minFilter = THREE.LinearFilter;
+    entry = { tex, ready };
+    cache.set(src, entry);
   }
-  return tex;
+  return entry;
+}
+const texture = (src: number) => load(src).tex;
+
+/** Bild schon laden (z. B. im Trick-Menü), damit die Runde ohne Warten mit fertigem Hintergrund startet. */
+export function preloadWorldScene(world: number): Promise<void> {
+  const full = WORLD_SCENES[world];
+  if (!full) return Promise.resolve();
+  // auch für die Abdeckung (expo-image), sonst ist sie beim ersten Öffnen kurz leer
+  if (!covered.has(full.src)) {
+    covered.add(full.src);
+    const uri = Asset.fromModule(full.src).uri;
+    if (uri) void Image.prefetch(uri).catch(() => undefined);
+  }
+  return load(full.src).ready;
+}
+const covered = new Set<number>();
+
+/** Lage des gemalten Bilds auf dem Bildschirm (Punkte) – genau wie WorldScene es als Hintergrund zeigt. */
+export function worldSceneBox(world: number, layout: GameLayout, width: number) {
+  const full = WORLD_SCENES[world];
+  const rect = layout.binRects[0];
+  if (!full || !rect) return null;
+  // Bildpunkt → Bildschirm: Maßstab aus der Tonnenbreite, Unterkante und Mitte der Reihe deckungsgleich
+  // Mit nur 2 Tonnen rückt die Kamera näher (Tonnen größer) – das Bild dann etwas kleiner, sonst ist von der Szene
+  // (Fabrik in Welt 1) zu wenig zu sehen; unsere Tonnen wirken dadurch nur wenig größer als die gemalten
+  const s = (rect.w / full.binW) * (layout.bins.length < 3 ? 0.8 : 1);
+  return { src: full.src, s, left: width / 2 - full.centerX * s, top: rect.y + rect.h - full.binBottom * s, width: full.w * s, height: full.h * s };
+}
+
+/** Das gemalte Bild als normales Bild (vor/hinter der 3D-Fläche): sieht genau aus wie der Hintergrund der Szene –
+ *  so blendet nichts Leeres oder Verschwommenes auf, während Tonnen und Gegenstand hereinkommen. */
+export function WorldSceneCover({ world, layout, width, style }: { world: number; layout: GameLayout; width: number; style?: object }) {
+  const box = worldSceneBox(world, layout, width);
+  if (!box) return null;
+  return (
+    <Image
+      source={box.src}
+      contentFit="fill"
+      style={[{ position: "absolute", left: box.left, top: box.top, width: box.width, height: box.height }, style]}
+      accessibilityIgnoresInvertColors
+    />
+  );
 }
 
 export function WorldScene({ world, layout }: { world: number; layout: GameLayout }) {
@@ -51,14 +104,9 @@ export function WorldScene({ world, layout }: { world: number; layout: GameLayou
   useEffect(() => {
     if (!full) return;
     const tex = texture(full.src);
-    const rect = layout.binRects[0];
-    if (!rect) return;
-    // Bildpunkt → Bildschirm: Maßstab aus der Tonnenbreite, Unterkante und Mitte der Reihe deckungsgleich
-    // Mit nur 2 Tonnen rückt die Kamera näher (Tonnen größer) – das Bild dann etwas kleiner, sonst ist von der Szene
-    // (Fabrik in Welt 1) zu wenig zu sehen; unsere Tonnen wirken dadurch nur wenig größer als die gemalten
-    const s = (rect.w / full.binW) * (layout.bins.length < 3 ? 0.8 : 1);
-    const tx = size.width / 2 - full.centerX * s;
-    const ty = rect.y + rect.h - full.binBottom * s;
+    const box = worldSceneBox(world, layout, size.width);
+    if (!box) return;
+    const { s, left: tx, top: ty } = box;
     tex.repeat.set(size.width / s / full.w, size.height / s / full.h);
     tex.offset.set(-tx / s / full.w, 1 - (size.height - ty) / s / full.h);
     // eslint-disable-next-line react-hooks/immutability -- Hintergrund der R3F-Szene setzen (gehört zur Szene)
@@ -66,7 +114,7 @@ export function WorldScene({ world, layout }: { world: number; layout: GameLayou
     return () => {
       scene.background = null;
     };
-  }, [full, scene, size.width, size.height, layout]);
+  }, [full, world, scene, size.width, size.height, layout]);
 
   if (!full) return null;
   return (

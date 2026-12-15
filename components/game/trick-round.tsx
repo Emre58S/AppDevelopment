@@ -62,7 +62,7 @@ import { setPreviewBest } from "@/game/preview-best";
 
 import { cancelSlowMotion, createFx, hitStop, punch, shake } from "./fx";
 import { MATERIAL_BURST, MATERIAL_SPARKS, SceneCanvas } from "./game-round";
-import { TRICK_SCENE } from "./world-scene";
+import { preloadWorldScene, TRICK_LAYOUT, TRICK_SCENE, WorldSceneCover } from "./world-scene";
 import {
   FloatingText,
   type FloatText,
@@ -137,7 +137,7 @@ export function TrickRound({
   const { width: screenW, height: screenH } = useWindowDimensions();
   const layout = useMemo(
     // Entwurfs-Level: Kamera weiter weg, damit man die Kulisse sieht
-    () => computeLayout(screenW, screenH, bins.length, backyard ? { sideMargin: 0.9, itemNdcY: -0.66, itemWidth: 0.2 } : {}),
+    () => computeLayout(screenW, screenH, bins.length, backyard ? TRICK_LAYOUT : {}),
     [screenW, screenH, bins.length, backyard],
   );
   const binXs = useMemo(() => layout.bins.map((b) => b.x), [layout]);
@@ -206,11 +206,14 @@ export function TrickRound({
   };
   useEffect(() => stopHold, []);
   const thrownCurve = useRef(0);
-  // Hinterhof: Himmelfarbe über der Szene, bis sie steht, dann weich einblenden (kein Aufblitzen)
+  // Hinterhof: das gemalte Bild (genau wie der Szenen-Hintergrund) liegt davor, bis Szene und Bild geladen sind –
+  // dann blenden nur Tonnen und Gegenstand weich ein, der Hintergrund bleibt stehen (Nutzer 15.12.)
   const [cover] = useState(() => new Animated.Value(1));
   const [covered, setCovered] = useState(backyard);
   const showScene = useCallback(() => {
-    Animated.timing(cover, { toValue: 0, duration: 260, useNativeDriver: true }).start(() => setCovered(false));
+    void preloadWorldScene(TRICK_SCENE).then(() =>
+      Animated.timing(cover, { toValue: 0, duration: 260, useNativeDriver: true }).start(() => setCovered(false)),
+    );
   }, [cover]);
   useEffect(() => {
     // Falls die Meldung der Szene ausbleibt, nie verdeckt hängen bleiben
@@ -830,7 +833,11 @@ export function TrickRound({
             onShown={backyard ? showScene : undefined}
           />
         )}
-        {covered && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: "#8CCBEF", opacity: cover }]} />}
+        {covered && (
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: "#8CCBEF", opacity: cover }]}>
+            <WorldSceneCover world={TRICK_SCENE} layout={layout} width={screenW} />
+          </Animated.View>
+        )}
         {ready && (
           <>
             {backyard && hit && !finished && (JUICE_HIT_TIERS && tier ? (
