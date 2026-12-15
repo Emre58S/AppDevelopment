@@ -14,15 +14,14 @@ type FullScene = { src: number; w: number; h: number; binW: number; binBottom: n
 
 /** Index = Pfad-Welt (0 = Welt 1). */
 export const WORLD_SCENES: (FullScene | undefined)[] = [
-  // Die sechs Welten 1:1 aus den Vorlagen des Nutzers (15.12., tools/welten-sechs.ps1). Welt 1–4: Bilder in voller Größe,
+  // Die sechs Welten 1:1 aus den Vorlagen des Nutzers (15.12., tools/welten-sechs.ps1). Bilder in voller Größe,
   // 2× vergrößert – gemalte Tonnen 314 px breit, Reihe bei x 849 (seitlich je 80 px gespiegelt verbreitert)
   { src: require("../../assets/welten/welt1.jpg"), w: 1672, h: 3968, binW: 314, binBottom: 2360, centerX: 849 },
   { src: require("../../assets/welten/welt2.jpg"), w: 1672, h: 3968, binW: 314, binBottom: 2318, centerX: 849 },
   { src: require("../../assets/welten/welt3.jpg"), w: 1672, h: 3968, binW: 314, binBottom: 2330, centerX: 849 },
   { src: require("../../assets/welten/welt4.jpg"), w: 1672, h: 3968, binW: 314, binBottom: 2196, centerX: 849 },
-  // Welt 5/6 aus der Sammel-Vorlage, 3× vergrößert: Tonnen 267 px, Reihe bei x 771, Unterkante 2229
-  { src: require("../../assets/welten/welt5.jpg"), w: 1518, h: 3570, binW: 267, binBottom: 2229, centerX: 771 },
-  { src: require("../../assets/welten/welt6.jpg"), w: 1518, h: 3570, binW: 267, binBottom: 2229, centerX: 771 },
+  { src: require("../../assets/welten/welt5.jpg"), w: 1672, h: 3968, binW: 314, binBottom: 2192, centerX: 849 },
+  { src: require("../../assets/welten/welt6.jpg"), w: 1672, h: 3968, binW: 314, binBottom: 2168, centerX: 849 },
 ];
 
 const cache = new Map<number, THREE.Texture>();
