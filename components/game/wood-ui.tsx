@@ -6,13 +6,14 @@
 
 import { FontAwesome } from "@expo/vector-icons";
 import { Image } from "expo-image";
-import type { ComponentProps } from "react";
+import { type ComponentProps, useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { getBinByCategory } from "@/game/bins";
 import type { Item } from "@/constants/items";
 import { tapHaptic } from "@/components/ui/press";
 import { useI18n } from "@/providers/app-settings";
+import { getSeenTips, markTipSeen } from "@/utils/storage";
 
 /** Schrift auf Holz (wie result-screen). */
 export const WOOD_INK = "#4A2B14";
@@ -28,6 +29,22 @@ const EMOJI = /(?:[←-⇿⌀-⏿①-➿⤀-⯿〰〽]|[\uD83C-\uD83E][\uDC00-\u
 /** Text ohne Emojis, doppelte Leerzeichen zusammengezogen. */
 export function noEmoji(s: string) {
   return s.replace(EMOJI, "").replace(/ {2,}/g, " ").replace(/^ +| +$/gm, "");
+}
+
+/** Regeln nur beim ersten Mal (Nutzer, 16.12.): danach zeigt die Startkarte nur Titel, grüne Zeile und Knopf.
+ *  `show` ist erst true, wenn feststeht, dass die Erklärung noch nie gezeigt wurde; `seen()` beim Start aufrufen. */
+export function useIntroOnce(id: string) {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    getSeenTips()
+      .then((list) => alive && setShow(!list.includes(`intro.${id}`)))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [id]);
+  return { show, seen: () => markTipSeen(`intro.${id}`).catch(() => undefined) };
 }
 
 export function WoodTitle({ text }: { text: string }) {

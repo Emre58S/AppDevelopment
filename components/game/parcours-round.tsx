@@ -56,7 +56,7 @@ import { ItemPill } from "./backyard-hud";
 import { GRAB_LAYOUT, type GrabSpin, useGrabThrow, useSkyCover } from "./grab-throw";
 import { spinStage } from "./hit-juice";
 import { ResultScreen } from "./result-screen";
-import { noEmoji, WoodButton, WoodRules, WoodText, WoodTitle, WOOD_INK } from "./wood-ui";
+import { noEmoji, WoodButton, WoodRules, WoodText, WoodTitle, WOOD_INK, useIntroOnce } from "./wood-ui";
 import { learnCardMs, useLater } from "./round-hooks";
 import { type TipId, useTips } from "./tips";
 import {
@@ -148,6 +148,7 @@ export function ParcoursRound({
   const ids = useRef(0);
   /** Schon einmal geworfen – dann verschwindet der Hinweis unter dem Gegenstand. */
   const [hasThrown, setHasThrown] = useState(false);
+  const intro = useIntroOnce("parcours");
   const [points, setPoints] = useState(0);
   const pointsRef = useRef(0);
   const counts = useRef({ right: 0, tricks: 0, wrong: 0 });
@@ -287,6 +288,7 @@ export function ParcoursRound({
 
   const start = () => {
     if (phaseRef.current !== "ready") return;
+    intro.seen();
     phaseRef.current = "play";
     setPhase("play");
     sfx("comboUp");
@@ -614,7 +616,7 @@ export function ParcoursRound({
                 <Image source={PLANK} contentFit="fill" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
                 <WoodTitle text={title} />
                 <WoodText text={t(level.task)} />
-                <WoodRules text={t("parcours.rules")} />
+                {intro.show && <WoodRules text={t("parcours.rules")} />}
                 <WoodText
                   small
                   muted

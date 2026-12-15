@@ -8,13 +8,13 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { router, useFocusEffect } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
-import { type ImageStyle, Pressable, StyleSheet, Text, View } from "react-native";
+import { type ImageStyle, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { tapHaptic } from "@/components/ui/press";
 import { useI18n } from "@/providers/app-settings";
 import { sfx } from "@/utils/sfx";
-import { getCampaignStars, getFlame, getLevelProgress, getNumber, StorageKeys } from "@/utils/storage";
+import { getCampaignStars, getFlame, getLevelProgress, getMissionDay, getNumber, StorageKeys } from "@/utils/storage";
 import { type FlameStatus } from "@/utils/streak";
 
 const WOOD_BUTTON = require("@/assets/online/entwurf/knopf-holz.png");
@@ -57,6 +57,9 @@ export function WoodTopBar() {
   const [xp, setXp] = useState(0);
   const [stars, setStars] = useState(0);
   const [flame, setFlame] = useState<{ count: number; status: FlameStatus }>({ count: 0, status: "none" });
+  /** Tagesmissionen: geschafft / alle (Nutzer, 16.12.: klein sichtbar in der Kopfleiste). */
+  const [missions, setMissions] = useState<{ done: number; total: number } | null>(null);
+  const { width } = useWindowDimensions();
   useFocusEffect(
     useCallback(() => {
       let active = true;
@@ -68,6 +71,9 @@ export function WoodTopBar() {
         .catch(() => undefined);
       getFlame()
         .then((f) => active && setFlame(f))
+        .catch(() => undefined);
+      getMissionDay()
+        .then((d) => active && setMissions({ done: d.done.length, total: d.missions.length }))
         .catch(() => undefined);
       return () => {
         active = false;
@@ -91,7 +97,7 @@ export function WoodTopBar() {
       <Plank
         label={`${t("header.level.title", { n: level })}, ${number(xpIntoLevel)} / ${number(span)} XP`}
         onPress={() => router.push("/belohnungen")}
-        style={styles.level}
+        style={[styles.level, { width: Math.max(104, Math.min(142, width - 16 - 64 - 54 - 64 - 46 - 20)) }]}
       >
         <View style={styles.levelInside}>
           <Text allowFontScaling={false} numberOfLines={1} style={styles.levelText}>
@@ -127,6 +133,23 @@ export function WoodTopBar() {
           {flame.count}
         </Text>
       </Plank>
+      {missions && missions.total > 0 && (
+        <Plank
+          label={`${t("mission.title")}: ${missions.done} / ${missions.total}`}
+          onPress={() => router.push("/missionen")}
+          style={styles.chipMission}
+        >
+          <MaterialCommunityIcons
+            name={missions.done >= missions.total ? "check-circle" : "bullseye-arrow"}
+            size={19}
+            color={missions.done >= missions.total ? "#56C23F" : "#D9462B"}
+            style={styles.iconShadow}
+          />
+          <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={styles.chipText}>
+            {missions.done}/{missions.total}
+          </Text>
+        </Plank>
+      )}
       <Plank label={t("home.settings")} onPress={() => router.push("/einstellung")} style={styles.gear}>
         <MaterialCommunityIcons name="cog" size={24} color={INK} />
       </Plank>
@@ -152,9 +175,10 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 1,
   },
-  chip: { width: 70, height: 48 },
-  chipSmall: { width: 60, height: 48 },
-  gear: { width: 48, height: 48 },
+  chip: { width: 64, height: 48 },
+  chipSmall: { width: 54, height: 48 },
+  chipMission: { width: 64, height: 48 },
+  gear: { width: 46, height: 46 },
   chipText: { flexShrink: 1, fontFamily: "Fredoka_700Bold", fontSize: 16, color: INK },
   iconShadow: { textShadowColor: "rgba(74,43,20,0.55)", textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 1 },
   down: { transform: [{ scale: 0.93 }] },

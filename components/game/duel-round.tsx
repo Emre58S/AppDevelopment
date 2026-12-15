@@ -27,7 +27,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { createFx, shake } from "@/components/game/fx";
 import { SceneCanvas } from "@/components/game/game-round";
 import { ResultScreen } from "@/components/game/result-screen";
-import { noEmoji, WoodButton, WoodLearn, WoodText, WoodTitle } from "@/components/game/wood-ui";
+import { noEmoji, WoodButton, WoodLearn, WoodText, WoodTitle, useIntroOnce } from "@/components/game/wood-ui";
 import { ONLINE_SCENE } from "@/components/game/world-scene";
 import { Banner, FloatingText, type FloatText, ItemCard } from "@/components/game/hud";
 import {
@@ -116,6 +116,7 @@ export function DuelRound({ onAgain, onExit }: { onAgain: () => void; onExit: ()
   const later = useLater();
 
   const [phase, setPhase] = useState<Phase>("ready");
+  const intro = useIntroOnce("duel");
   const phaseRef = useRef<Phase>("ready");
   const [count, setCount] = useState(3);
   const [duel, setDuelState] = useState<DuelState>(createDuel);
@@ -223,6 +224,7 @@ export function DuelRound({ onAgain, onExit }: { onAgain: () => void; onExit: ()
   const start = () => {
     // Doppelt getippt? Nur ein Countdown
     if (phaseRef.current !== "ready") return;
+    intro.seen();
     goPhase("countdown");
     setCount(3);
     sfx("tick");
@@ -471,12 +473,12 @@ export function DuelRound({ onAgain, onExit }: { onAgain: () => void; onExit: ()
           <View style={styles.card}>
             <Image source={PLANK} contentFit="fill" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
             <WoodTitle text={t("duel.title")} />
-            <WoodText text={t("duel.rules")} />
+            {intro.show && <WoodText text={t("duel.rules")} />}
             <View style={styles.rulesRow}>
               <RulePill p={0} text={t("duel.leftSide", { name: t(nameKey(0)) })} />
               <RulePill p={1} text={t("duel.rightSide", { name: t(nameKey(1)) })} />
             </View>
-            <WoodText small muted text={t("duel.rulesWrong")} />
+            {intro.show && <WoodText small muted text={t("duel.rulesWrong")} />}
             <WoodButton blue title={t("duel.start")} icon="play" onPress={start} />
           </View>
         </View>

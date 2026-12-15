@@ -36,7 +36,7 @@ import { SceneCanvas } from "@/components/game/game-round";
 import { GRAB_LAYOUT, type GrabSpin, useGrabThrow, useSkyCover } from "@/components/game/grab-throw";
 import { spinStage } from "@/components/game/hit-juice";
 import { ResultScreen } from "@/components/game/result-screen";
-import { noEmoji, WoodButton, WoodLearn, WoodPill, WoodRules, WoodText, WoodTitle } from "@/components/game/wood-ui";
+import { noEmoji, WoodButton, WoodLearn, WoodPill, WoodRules, WoodText, WoodTitle, useIntroOnce } from "@/components/game/wood-ui";
 import { ONLINE_SCENE } from "@/components/game/world-scene";
 import { Banner, FloatingText, type FloatText, HudPill, ScoreBadge } from "@/components/game/hud";
 import {
@@ -205,6 +205,7 @@ function GhostRace({
   const ghostName = friendName ?? (best ? t("ghost.name") : t("ghost.practiceName"));
 
   const [phase, setPhase] = useState<Phase>("ready");
+  const intro = useIntroOnce("ghost");
   const phaseRef = useRef<Phase>("ready");
   const goPhase = useCallback((p: Phase) => {
     phaseRef.current = p;
@@ -268,6 +269,7 @@ function GhostRace({
 
   const start = () => {
     if (phaseRef.current !== "ready") return;
+    intro.seen();
     goPhase("countdown");
     setCount(3);
     sfx("tick");
@@ -547,7 +549,7 @@ function GhostRace({
           >
             <Image source={PLANK} contentFit="fill" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
             <WoodTitle text={t("ghost.title")} />
-            <WoodRules text={friendRun ? t("ghost.rulesFriend", { name: ghostName }) : t("ghost.rules")} />
+            {(intro.show || !!friendRun) && <WoodRules text={friendRun ? t("ghost.rulesFriend", { name: ghostName }) : t("ghost.rules")} />}
             <WoodPill
               text={
                 friendRun
@@ -578,7 +580,7 @@ function GhostRace({
                 }
               />
             )}
-            {!friendRun && (
+            {!friendRun && intro.show && (
               <WoodText small muted text={t("ghost.codeWhere")} />
             )}
             {friendRun && day !== today && (

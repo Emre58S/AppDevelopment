@@ -44,7 +44,7 @@ import { MATERIAL_BURST, MATERIAL_SPARKS, SceneCanvas } from "@/components/game/
 import { GRAB_LAYOUT, type GrabSpin, useGrabThrow, useSkyCover } from "@/components/game/grab-throw";
 import { spinStage } from "@/components/game/hit-juice";
 import { ResultScreen } from "@/components/game/result-screen";
-import { noEmoji, WoodButton, WoodLearn, WoodPill, WoodRules, WoodText, WoodTitle } from "@/components/game/wood-ui";
+import { noEmoji, WoodButton, WoodLearn, WoodPill, WoodRules, WoodText, WoodTitle, useIntroOnce } from "@/components/game/wood-ui";
 import { ONLINE_SCENE } from "@/components/game/world-scene";
 import { Banner, FloatingText, type FloatText, HudPill, ScoreBadge } from "@/components/game/hud";
 import {
@@ -266,6 +266,7 @@ export function SprintRound({
   const flying = useRef(new Map<number, { hit: boolean; bin: number; item: Item; ghost: boolean; at?: number }>());
   /** Deckel zu nach der Landung (vom Greif-Wurf, der erst weiter unten entsteht). */
   const closeLids = useRef(() => {});
+  const intro = useIntroOnce(kind);
   /** Eigener Gegenstand in der Luft – erst nach der Landung zählt er (danach kommt der nächste). */
   const inAir = useRef<Item | null>(null);
   const [hasThrown, setHasThrown] = useState(false);
@@ -377,6 +378,7 @@ export function SprintRound({
 
   const start = () => {
     if (phaseRef.current !== "ready") return;
+    intro.seen();
     goPhase("countdown");
     setCount(3);
     sfx("tick");
@@ -679,7 +681,7 @@ export function SprintRound({
           <View style={styles.card}>
             <Image source={PLANK} contentFit="fill" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
             <WoodTitle text={t(`${kind}.title`)} />
-            <WoodRules text={t(`${kind}.rules`)} />
+            {intro.show && <WoodRules text={t(`${kind}.rules`)} />}
             <WoodPill
               text={
                 vsRival
