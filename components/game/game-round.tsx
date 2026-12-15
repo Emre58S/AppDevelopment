@@ -134,6 +134,7 @@ import {
   useLater,
 } from "./round-hooks";
 import { WORLD_BACKDROPS } from "./backyard";
+import { WORLD_SCENES } from "./world-scene";
 import { nextScene } from "./stage";
 import { playMusic } from "@/utils/music";
 import {
@@ -523,7 +524,7 @@ export function GameRound({
   const bossWon = showEnd && bossNew && station?.kind === "boss" && stationStars(station, stats) >= 1;
   const worldAt = station ? WORLDS.findIndex((w) => w.stations.some((s) => s.id === station.id)) : -1;
   /** Pfad-Level mit eigener gemalter Kulisse: Hof wie im Hauptmenü (Holzzaun, Wiese), Tonnen unverändert. */
-  const paintedWorld = worldAt >= 0 && WORLD_BACKDROPS[worldAt] !== undefined;
+  const paintedWorld = worldAt >= 0 && (WORLD_BACKDROPS[worldAt] !== undefined || WORLD_SCENES[worldAt] !== undefined);
   const unlockedBins = bossWon
     ? (WORLDS[worldAt + 1]?.newBins ?? []).flatMap((key) => ALL_BINS.filter((b) => b.key === key))
     : [];

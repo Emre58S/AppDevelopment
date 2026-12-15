@@ -239,7 +239,7 @@ export const GameScene = memo(function GameScene({
             openLid={openLids}
             emblem={scene === "hinterhof"}
             soft={!labels || world !== undefined}
-            look={world}
+            look={world !== undefined && WORLD_SCENES[world] ? undefined : world}
             flap={flapOf(trick?.binSlide, i)}
           />
         );

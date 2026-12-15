@@ -14,11 +14,14 @@ type FullScene = { src: number; w: number; h: number; binW: number; binBottom: n
 
 /** Index = Pfad-Welt (0 = Welt 1). */
 export const WORLD_SCENES: (FullScene | undefined)[] = [
-  { src: require("../../assets/start/welt1-voll.jpg"), w: 756, h: 2144, binW: 150, binBottom: 1215, centerX: 378 },
-  // Welt 2 (Scheune) und 3 (Blumenwiese), tools/welt-voll.ps1: Tonnenmaß wie in Welt 1 aus dem (entfernten) Korb
-  // abgeleitet – Brettbreite ≙ 0,87 Tonnen, Mastfuß 1,63 Tonnen über deren Unterkante. Welt 4: Kulisse + Waldboden.
-  { src: require("../../assets/start/welt2-voll.jpg"), w: 768, h: 1976, binW: 168, binBottom: 1066, centerX: 384 },
-  { src: require("../../assets/start/welt3-voll.jpg"), w: 768, h: 1976, binW: 138, binBottom: 1038, centerX: 384 },
+  // Die sechs Welten 1:1 aus der Vorlage des Nutzers (15.12., tools/welten-sechs.ps1): gemalte Tonnen 178 px breit,
+  // Reihe bei x 514 (Bild seitlich je 120 px gespiegelt verbreitert); Unterkante oben 1562, unten 1486 (zweite Bildreihe der Vorlage)
+  { src: require("../../assets/welten/welt1.jpg"), w: 1012, h: 2380, binW: 178, binBottom: 1562, centerX: 514 },
+  { src: require("../../assets/welten/welt2.jpg"), w: 1012, h: 2380, binW: 178, binBottom: 1562, centerX: 514 },
+  { src: require("../../assets/welten/welt3.jpg"), w: 1012, h: 2380, binW: 178, binBottom: 1562, centerX: 514 },
+  { src: require("../../assets/welten/welt4.jpg"), w: 1012, h: 2380, binW: 178, binBottom: 1486, centerX: 514 },
+  { src: require("../../assets/welten/welt5.jpg"), w: 1012, h: 2380, binW: 178, binBottom: 1486, centerX: 514 },
+  { src: require("../../assets/welten/welt6.jpg"), w: 1012, h: 2380, binW: 178, binBottom: 1486, centerX: 514 },
 ];
 
 const cache = new Map<number, THREE.Texture>();
