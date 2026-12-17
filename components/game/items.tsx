@@ -755,7 +755,7 @@ export const ThrowLayer = memo(function ThrowLayer({
     const origin = spec.from ? new THREE.Vector3(spec.from.x, spec.from.y, spec.from.z) : start;
     // Parallel statt zur Mitte: Wer den Gegenstand seitlich zieht, wirft von dort aus in Wischrichtung
     // (das Ziel wandert mit), statt zurück zur Mitte gelenkt zu werden
-    if (JUICE_PARALLEL_THROW && spec.from && spec.land) s.target.x += origin.x - start.x;
+    if (JUICE_PARALLEL_THROW && spec.from && spec.land) s.target.x += origin.x - start.x + (spec.aimShift ?? 0);
     s.trail.forEach((v) => v.copy(origin));
     s.head = 0;
     s.trailShown = true;

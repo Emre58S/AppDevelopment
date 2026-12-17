@@ -18,6 +18,8 @@ const PITCH = THREE.MathUtils.degToRad(17);
 const BINS_NDC_Y = 0.12;
 /** Wo das Item vor dem Wurf schwebt (NDC). */
 const ITEM_NDC_Y = -0.56;
+/** So weit auf dem Weg zur Szene schwebt der Gegenstand vor dem Wurf (Anteil der Kamera-Entfernung). */
+export const ITEM_DEPTH = 0.38;
 
 export type ScreenRect = { x: number; y: number; w: number; h: number };
 
@@ -97,7 +99,7 @@ export function computeLayout(
 
   // Item: auf dem Sichtstrahl durch (0, ITEM_NDC_Y), 38 % des Weges zur Szene.
   const ray = new THREE.Vector3(0, itemNdcY, 0.5).unproject(cam).sub(position).normalize();
-  const itemDistance = distance * 0.38;
+  const itemDistance = distance * ITEM_DEPTH;
   const itemPos = position.clone().add(ray.multiplyScalar(itemDistance));
   // Item soll ~30 % (bzw. itemWidth) der Bildschirmbreite einnehmen (Modelle sind ~0.55 groß).
   const visibleWidth = 2 * itemDistance * tanH;

@@ -27,7 +27,7 @@ import { JUICE_AIM_RING, JUICE_CURVE_HOOK, JUICE_PARALLEL_THROW, JUICE_SPIN_STEE
 import { type GameLayout } from "@/game/layout";
 import { adaptiveIdeal, driftShot, flickShot, type FreeShot, FULL_SWIPE_SHARE } from "@/game/logic";
 
-import { fingerPoint } from "./finger-point";
+import { edgeShift, fingerPoint } from "./finger-point";
 import { type AimGrade, AimRing, SpinMeter, spinStage } from "./hit-juice";
 import { sfx } from "@/utils/sfx";
 import { type BusRef, queueBurst, setHeld, type ThrowSpec } from "./scene-bus";
@@ -36,7 +36,7 @@ import { beginThrow, createThrowInput, releaseShot } from "./throw-input";
 /** Kamera wie im Testlevel: weiter weg, damit man die Kulisse sieht. */
 export const GRAB_LAYOUT = { sideMargin: 0.9, itemNdcY: -0.66, itemWidth: 0.2 };
 
-export type GrabSpin = Pick<ThrowSpec, "from" | "curve" | "snap" | "long">;
+export type GrabSpin = Pick<ThrowSpec, "from" | "curve" | "snap" | "long" | "aimShift">;
 
 type Options = {
   layout: GameLayout;
@@ -108,7 +108,7 @@ export function useGrabThrow(options: Options) {
       const aimX = sh0 ? sh0.x - layout.item.position.x : 0;
       const drift = JUICE_SPIN_STEERS ? spun * CURVE_STEER_REACH : JUICE_CURVE_HOOK ? hookOf(spun, snapOf(fl.vy), longOf(strokeLength(s)), aimX) : 0;
       const last = s.samples[s.samples.length - 1];
-      const shift = JUICE_PARALLEL_THROW ? fingerPoint(layout, width, height, last.x, last.y).x - layout.item.position.x : 0;
+      const shift = JUICE_PARALLEL_THROW ? fingerPoint(layout, width, height, last.x, last.y).x - layout.item.position.x + edgeShift(layout, width, height, last.x - fl.dx) : 0;
       const sh = sh0 && (drift || shift) ? driftShot(sh0, drift + shift, binXs) : sh0;
       const bin = sh ? (sh.binIndex ?? sh.rimIndex) : null;
       // weiß = irgendeine Tonne, gold = Mitte, grau = daneben – nie „richtig/falsch“
@@ -194,7 +194,8 @@ export function useGrabThrow(options: Options) {
       // Abwurf dort, wo losgelassen wurde (nicht höher als die Bildmitte)
       const from = fingerPoint(layout, width, height, last.x, Math.max(last.y, height * 0.58));
       const curve = (JUICE_SPIN_STEERS ? curveOf(s, Date.now()) : spinBoost(curveOf(s, Date.now()), flick.dx, flick.dy)) || undefined;
-      onThrow(shot, { from, curve, snap: snapOf(flick.vy), long: longOf(strokeLength(s)) });
+      const aimShift = JUICE_PARALLEL_THROW ? edgeShift(layout, width, height, last.x - flick.dx) : 0;
+      onThrow(shot, { from, curve, snap: snapOf(flick.vy), long: longOf(strokeLength(s)), aimShift });
     };
 
     return Gesture.Pan()

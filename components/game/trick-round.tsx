@@ -71,7 +71,7 @@ import {
   TrickHud,
   TrickResult,
 } from "./hud";
-import { fingerPoint } from "./finger-point";
+import { edgeShift, fingerPoint } from "./finger-point";
 import { BackyardHud, HitSign, ItemPill } from "./backyard-hud";
 import { type AimGrade, AimRing, SpinMeter, spinStage, HitRings, type HitTier, hitTier, MissRing } from "./hit-juice";
 import { JUICE_AIM_RING, JUICE_CRISP, JUICE_CURVE_DEBUG, JUICE_CURVE_HOOK, JUICE_HIT_TIERS, JUICE_PARALLEL_THROW, JUICE_SOFT_RIM, JUICE_SPIN_STEERS, JUICE_THROW_FX } from "@/game/juice";
@@ -329,7 +329,7 @@ export function TrickRound({
     return Math.min(Math.max(first.x + k * (last.x - first.x), 60), screenW - 60);
   };
 
-  const throwShot = (shot: FreeShot, spin?: Pick<ThrowSpec, "from" | "curve" | "snap" | "long">) => {
+  const throwShot = (shot: FreeShot, spin?: Pick<ThrowSpec, "from" | "curve" | "snap" | "long" | "aimShift">) => {
     const current = itemRef.current;
     if (!current || busy.current || done.current) return;
     busy.current = true;
@@ -549,7 +549,7 @@ export function TrickRound({
     const drift = JUICE_SPIN_STEERS ? spun * CURVE_STEER_REACH : JUICE_CURVE_HOOK ? hookOf(spun, snapOf(fl.vy), longOf(strokeLength(s)), aimX) : 0;
     // Seitlich gezogen wandert das Ziel mit (Parallelwurf)
     const last = s.samples[s.samples.length - 1];
-    const shift = JUICE_PARALLEL_THROW ? fingerPoint(layout, screenW, screenH, last.x, last.y).x - layout.item.position.x : 0;
+    const shift = JUICE_PARALLEL_THROW ? fingerPoint(layout, screenW, screenH, last.x, last.y).x - layout.item.position.x + edgeShift(layout, screenW, screenH, last.x - fl.dx) : 0;
     const sh = sh0 && (drift || shift) ? driftShot(sh0, drift + shift, binXs) : sh0;
     const bin = sh ? (sh.binIndex ?? sh.rimIndex) : null;
     // Serie: der Ring darf nicht verraten, welche Tonne richtig ist – nur wie mittig der Wurf ginge
@@ -720,7 +720,7 @@ export function TrickRound({
         if (curve && JUICE_CURVE_DEBUG) {
           float(`Tempo ${Math.round(-flick.vy)} · Länge ${Math.round(stroke)} · Haken ${Math.round(powerOf(snapOf(flick.vy), longOf(stroke)) * 100)} %`, screenW / 2, screenH * 0.3, "#FFFFFF");
         }
-        throwShot(shot, { from, curve, snap: snapOf(flick.vy), long: longOf(stroke) });
+        throwShot(shot, { from, curve, snap: snapOf(flick.vy), long: longOf(stroke), aimShift: JUICE_PARALLEL_THROW ? edgeShift(layout, screenW, screenH, last.x - flick.dx) : 0 });
       },
       begin: () => {
         if (backyard && !done.current) setLidsUp(true);

@@ -75,6 +75,8 @@ export type ThrowSpec = {
   from?: { x: number; y: number; z: number };
   /** Test-Level: Drall −1 … 1 (+ = Kurve nach rechts). */
   curve?: number;
+  /** Wurf vom Rand (finger-point.ts, edgeShift): so weit wandert das Ziel zusätzlich nach außen. */
+  aimShift?: number;
   /** Test-Level: wie schnell geschnippt wurde, 0 … 1 (schneller = früher eindrehen). */
   snap?: number;
   /** Test-Level: wie lang gewischt wurde, 0 … 1 (länger = weiterer Bogen). */
