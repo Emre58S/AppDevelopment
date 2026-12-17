@@ -708,8 +708,91 @@ function fenceModel(f: SignCollider): THREE.Object3D {
   return baked;
 }
 
-const Fence = memo(function Fence({ fence }: { fence: SignCollider }) {
-  const model = useMemo(() => fenceModel(fence), [fence]);
+/** Hinterhof: Holzgerüst der Reifenschaukel – zwei Pfosten an den Seiten, oben der Balken, an dem das Seil hängt. */
+function swingFrame(top: number): THREE.Object3D {
+  const g = new THREE.Group();
+  const wood = lowpoly("#9A6536");
+  const dark = lowpoly("#7A4A26");
+  const half = 2.15;
+  for (const side of [-1, 1]) {
+    for (const z of [-0.35, 0.35]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, top + 0.08, 6), wood);
+      leg.position.set(side * half, top / 2, z / 2);
+      leg.rotation.x = -Math.atan2(z, top);
+      g.add(leg);
+    }
+    const brace = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.62), dark);
+    brace.position.set(side * half, top * 0.45, 0);
+    g.add(brace);
+  }
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, half * 2 + 0.3, 8), dark);
+  beam.rotation.z = Math.PI / 2;
+  beam.position.y = top;
+  g.add(beam);
+  const hook = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.025, 6, 10), lowpoly("#8E949C"));
+  hook.position.y = top - 0.12;
+  g.add(hook);
+  const baked = bake(g);
+  g.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+  return baked;
+}
+
+const SwingFrame = memo(function SwingFrame({ top, z }: { top: number; z: number }) {
+  const model = useMemo(() => swingFrame(top), [top]);
+  useEffect(() => () => model.traverse((o) => (o as THREE.Mesh).geometry?.dispose()), [model]);
+  return (
+    <group position={[0, 0, z]}>
+      <primitive object={model} />
+    </group>
+  );
+});
+
+/** Hinterhof: hohes Rankgitter aus Holz mit etwas Grün – luftig, die Tonnen bleiben sichtbar. */
+function trellisModel(f: SignCollider): THREE.Object3D {
+  const g = new THREE.Group();
+  const top = f.halfH * 2;
+  const wood = lowpoly("#A9713F");
+  const slat = lowpoly("#C08A55");
+  const posts = 4;
+  for (let i = 0; i <= posts; i++) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.09, top + 0.08, 0.09), wood);
+    post.position.set(-f.halfW + (i * f.halfW * 2) / posts, (top + 0.08) / 2, 0);
+    g.add(post);
+  }
+  for (const y of [0.18, top - 0.04]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(f.halfW * 2 + 0.1, 0.08, 0.07), wood);
+    rail.position.set(0, y, 0);
+    g.add(rail);
+  }
+  for (let x = -f.halfW + 0.3; x < f.halfW; x += 0.3) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.02, top - 0.2, 0.02), slat);
+    bar.position.set(x, top / 2 + 0.05, 0);
+    g.add(bar);
+  }
+  for (let y = 0.6; y < top - 0.2; y += 0.45) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(f.halfW * 2, 0.025, 0.02), slat);
+    bar.position.set(0, y, 0.015);
+    g.add(bar);
+  }
+  // Ranken: Blätter und ein paar Blüten auf dem oberen Balken
+  for (let i = 0; i < 22; i++) {
+    const x = -f.halfW + 0.12 + (i * (f.halfW * 2 - 0.24)) / 21;
+    const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.085, 0), lowpoly(i % 2 ? "#5FAE3C" : "#4A9430"));
+    leaf.position.set(x, top + 0.03 + (i % 3) * 0.025, 0.04);
+    g.add(leaf);
+    if (i % 4 === 1) {
+      const bloom = new THREE.Mesh(new THREE.IcosahedronGeometry(0.05, 0), lowpoly(i % 8 === 1 ? "#FFD54A" : "#F4F1EA"));
+      bloom.position.set(x + 0.04, top + 0.02, 0.13);
+      g.add(bloom);
+    }
+  }
+  const baked = bake(g);
+  g.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+  return baked;
+}
+
+const Fence = memo(function Fence({ fence, garden }: { fence: SignCollider; garden?: boolean }) {
+  const model = useMemo(() => (garden ? trellisModel(fence) : fenceModel(fence)), [fence, garden]);
   useEffect(() => () => model.traverse((o) => (o as THREE.Mesh).geometry?.dispose()), [model]);
   return (
     <group position={[fence.x, 0, fence.z]}>
@@ -900,8 +983,11 @@ export const TrickProps = memo(function TrickProps({
   office,
   yard,
   street,
+  garden,
 }: {
   props: PropCollider[];
+  /** Hinterhof: Holzgerüst an der Reifenschaukel, Rankgitter statt Bauzaun. */
+  garden?: boolean;
   /** Straßen-Optik: Reifenschaukel = hängende Glasscheibe, die beim Durchwurf zerspringt. */
   street?: boolean;
   /** Hof-Optik: Wind mit Wäscheleine und Laub. */
@@ -917,11 +1003,14 @@ export const TrickProps = memo(function TrickProps({
     <>
       {props.map((prop) =>
         prop.kind === "ring" ? (
-          <Ring key={prop.id} ring={prop} bus={bus} kitchen={kitchen} office={office} street={street} />
+          <group key={prop.id}>
+            <Ring ring={prop} bus={bus} kitchen={kitchen} office={office} street={street} />
+            {garden && prop.motion?.kind === "swing" && <SwingFrame top={prop.y + prop.motion.length} z={prop.z} />}
+          </group>
         ) : prop.kind === "windmill" ? (
           <Windmill key={prop.id} mill={prop} bus={bus} />
         ) : prop.kind === "sign" && prop.look === "fence" ? (
-          <Fence key={prop.id} fence={prop} />
+          <Fence key={prop.id} fence={prop} garden={garden} />
         ) : prop.kind === "sign" ? (
           <Sign key={prop.id} sign={prop} bus={bus} />
         ) : prop.kind === "lamp" ? (

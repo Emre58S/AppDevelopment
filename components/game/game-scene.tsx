@@ -277,7 +277,7 @@ export const GameScene = memo(function GameScene({
         binSlide={trick?.binSlide}
       />
 
-      {trick && <TrickProps props={trick.colliders} bus={bus} calm={calm} kitchen={scene === "kueche"} office={scene === "buero"} yard={scene === "hof"} street={scene === "strasse"} />}
+      {trick && <TrickProps props={trick.colliders} bus={bus} calm={calm} kitchen={scene === "kueche"} office={scene === "buero"} yard={scene === "hof"} street={scene === "strasse"} garden={scene === "hinterhof"} />}
 
       {/* Straße: Ampel zeigt den Deckel-Takt (Grün = offen) */}
       {scene === "strasse" && trick?.binSlide?.flap && <TrafficLight flap={trick.binSlide.flap} bus={bus} x={1.7} z={-10.5} scale={1.5} />}

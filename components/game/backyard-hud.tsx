@@ -32,8 +32,11 @@ export function BackyardHud({
   onExit,
   total,
   streak = 0,
+  task,
 }: {
   title: string;
+  /** Aufgabe eines Hinterhof-Levels unter dem Titel. */
+  task?: string;
   attempt: number;
   /** Serie (Test-Level 2): Zahl der Würfe insgesamt – statt „höchstens 3 Versuche“. */
   total?: number;
@@ -67,6 +70,15 @@ export function BackyardHud({
           {title}
         </Text>
       </Wood>
+      {task ? (
+        <View pointerEvents="none" style={styles.streakPos}>
+          <Wood style={styles.streak}>
+            <Text allowFontScaling={false} numberOfLines={2} adjustsFontSizeToFit style={styles.taskText}>
+              {task}
+            </Text>
+          </Wood>
+        </View>
+      ) : null}
       {streak >= 2 && (
         <View pointerEvents="none" style={styles.streakPos}>
           <Wood style={styles.streak}>
@@ -127,6 +139,7 @@ export function HitSign() {
 }
 
 const styles = StyleSheet.create({
+  taskText: { fontFamily: "Fredoka_600SemiBold", fontSize: 14, lineHeight: 18, color: "#4A2B14", textAlign: "center", maxWidth: 200 },
   row: { flex: 1, flexDirection: "row", alignItems: "flex-start", gap: 10 },
   close: { width: 56, height: 50, alignItems: "center", justifyContent: "center", paddingBottom: 3 },
   pressed: { transform: [{ scale: 0.94 }] },

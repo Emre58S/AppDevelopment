@@ -22,6 +22,7 @@ import { useShell } from "@/components/nav/shell-context";
 import { Outlined } from "@/components/ui/outlined-text";
 import { tapHaptic } from "@/components/ui/press";
 import { BACKYARD_BINS } from "@/game/bins";
+import { BACKYARD_LEVELS } from "@/game/trick-levels";
 import { computeLayout } from "@/game/layout";
 import { getPreviewBest } from "@/game/preview-best";
 import { type TranslationKey } from "@/i18n";
@@ -49,9 +50,9 @@ const GREEN = "#56C23F";
 const SKY = "#8CCBEF";
 
 /** `streak`: eigener Akzent (Flamme) für die Serien-Variante. */
-type Place = { name: TranslationKey; image: number; streak?: boolean; href?: "/runde?mode=trick&level=99" | "/runde?mode=trick&level=98" };
+type Place = { name: TranslationKey; image: number; streak?: boolean; /** Öffnet die Level-Auswahl (Hinterhof-Level 1…12). */ levels?: boolean; href?: "/runde?mode=trick&level=99" | "/runde?mode=trick&level=98" };
 const PLACES: Place[] = [
-  { name: "world.backyard", image: require("../assets/tricks/hinterhof-neu.jpg"), href: "/runde?mode=trick&level=99" },
+  { name: "world.backyard", image: require("../assets/tricks/hinterhof-neu.jpg"), levels: true, href: "/runde?mode=trick&level=99" },
   { name: "world.backyardSeries", image: require("../assets/tricks/hinterhof-neu.jpg"), streak: true, href: "/runde?mode=trick&level=98" },
   { name: "world.kitchen", image: require("../assets/tricks/kueche.png") },
   { name: "world.school", image: require("../assets/tricks/schulhof.png") },
@@ -86,7 +87,7 @@ function Enter({ x = 0, y = 0, delay = 0, style, children }: { x?: number; y?: n
   );
 }
 
-function PlaceCard({ place, got, onOpen, onLocked }: { place: Place; got: number; onOpen: (event: GestureResponderEvent) => void; onLocked: () => void }) {
+function PlaceCard({ place, got, max, onOpen, onLocked }: { place: Place; got: number; max: number; onOpen: (event: GestureResponderEvent) => void; onLocked: () => void }) {
   const { t } = useI18n();
   const { reduceMotion } = useAppSettings();
   const open = !!place.href;
@@ -108,7 +109,7 @@ function PlaceCard({ place, got, onOpen, onLocked }: { place: Place; got: number
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ disabled: !open }}
-        accessibilityLabel={`${t(place.name)}, ${got} / ${PER_PLACE} ${t("common.stars")}${open ? "" : `, ${t("tricks.locked")}`}`}
+        accessibilityLabel={`${t(place.name)}, ${got} / ${max} ${t("common.stars")}${open ? "" : `, ${t("tricks.locked")}`}`}
         onHoverIn={() => highlight(1)}
         onHoverOut={() => highlight(0)}
         onPressIn={() => {
@@ -147,7 +148,7 @@ function PlaceCard({ place, got, onOpen, onLocked }: { place: Place; got: number
           <View style={styles.count}>
             {open && <FontAwesome name="star" size={18} color={GOLD} />}
             <Text style={styles.countText}>
-              {got} / {PER_PLACE}
+              {got} / {max}
             </Text>
           </View>
         </View>
@@ -161,6 +162,48 @@ function PlaceCard({ place, got, onOpen, onLocked }: { place: Place; got: number
         <Animated.View pointerEvents="none" style={[styles.shine, { opacity: Animated.multiply(lift, 0.22) }]} />
       </Pressable>
     </Animated.View>
+  );
+}
+
+/** Auswahl der Hinterhof-Level: Holzbrett mit 12 Feldern (alle offen), darunter die Sterne. */
+function LevelPicker({ stars, onPick, onClose }: { stars: Record<string, number>; onPick: (id: number) => void; onClose: () => void }) {
+  const { t } = useI18n();
+  return (
+    <View style={[StyleSheet.absoluteFill, styles.pickerVeil]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t("common.close")} style={StyleSheet.absoluteFill} onPress={onClose} />
+      <View style={styles.pickerBoard}>
+        <Image source={ART.plank} contentFit="fill" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
+        <Text style={styles.pickerTitle} accessibilityRole="header">
+          {t("trick.hof.pick")}
+        </Text>
+        <View style={styles.pickerGrid}>
+          {BACKYARD_LEVELS.map((level, i) => {
+            const got = stars[level.id] ?? 0;
+            return (
+              <Pressable
+                key={level.id}
+                accessibilityRole="button"
+                accessibilityLabel={`${t("tricks.level", { n: i + 1 })}, ${got} / 3 ${t("common.stars")}`}
+                onPress={() => {
+                  sfx("tap");
+                  tapHaptic();
+                  onPick(level.id);
+                }}
+                style={({ pressed }) => [styles.pickerButton, pressed && styles.pressed]}
+              >
+                <Image source={ART.wood} contentFit="fill" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
+                <Text allowFontScaling={false} style={styles.pickerNumber}>
+                  {i + 1}
+                </Text>
+                <Text allowFontScaling={false} style={styles.pickerStars}>
+                  {[1, 2, 3].map((n) => (n <= got ? "★" : "☆")).join("")}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+    </View>
   );
 }
 
@@ -198,6 +241,9 @@ export default function TrickModeScreen() {
   const zoomX = zoom.interpolate({ inputRange: [0, 1], outputRange: [zoomed ? zoomed.width / window.width : 1, 1] });
   const zoomY = zoom.interpolate({ inputRange: [0, 1], outputRange: [zoomed ? zoomed.height / window.height : 1, 1] });
   const [stars, setStars] = useState(0);
+  /** Sterne je Hinterhof-Level und die offene Auswahl. */
+  const [yardStars, setYardStars] = useState<Record<string, number>>({});
+  const [picker, setPicker] = useState(false);
   const [best, setBest] = useState(getPreviewBest);
   /** Zählt Tipps auf gesperrte Orte; 0 = Hinweis aus. */
   const [soon, setSoon] = useState(0);
@@ -213,7 +259,11 @@ export default function TrickModeScreen() {
       void preloadWorldScene(TRICK_SCENE);
       setBest(getPreviewBest());
       getTrickStars()
-        .then((all) => active && setStars(Object.values(all).reduce((a, b) => a + b, 0)))
+        .then((all) => {
+          if (!active) return;
+          setStars(Object.values(all).reduce((a, b) => a + b, 0));
+          setYardStars(all as Record<string, number>);
+        })
         .catch(() => undefined);
       return () => {
         active = false;
@@ -224,6 +274,10 @@ export default function TrickModeScreen() {
   const openPlace = (place: Place, event: GestureResponderEvent) => {
     const href = place.href;
     if (!href || zoomed) return;
+    if (place.levels) {
+      setPicker(true);
+      return;
+    }
     if (reduceMotion) {
       router.push(href);
       return;
@@ -289,7 +343,11 @@ export default function TrickModeScreen() {
         <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
           {PLACES.map((place, i) => (
             <Enter key={place.name} x={window.width} delay={140 + i * 90}>
-              <PlaceCard place={place} got={place.href ? best : 0} onOpen={(event) => openPlace(place, event)} onLocked={showSoon} />
+              <PlaceCard
+                place={place}
+                got={place.levels ? BACKYARD_LEVELS.reduce((n, l) => n + (yardStars[l.id] ?? 0), 0) : place.href ? best : 0}
+                max={place.levels ? BACKYARD_LEVELS.length * 3 : PER_PLACE}
+                onOpen={(event) => openPlace(place, event)} onLocked={showSoon} />
             </Enter>
           ))}
         </ScrollView>
@@ -302,6 +360,17 @@ export default function TrickModeScreen() {
           </View>
         </Enter>
       </View>
+
+      {picker && (
+        <LevelPicker
+          stars={yardStars}
+          onClose={() => setPicker(false)}
+          onPick={(id) => {
+            setPicker(false);
+            router.push({ pathname: "/runde", params: { mode: "trick", level: String(id) } });
+          }}
+        />
+      )}
 
       {zoomed && (
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -357,6 +426,13 @@ export default function TrickModeScreen() {
 }
 
 const styles = StyleSheet.create({
+  pickerVeil: { backgroundColor: "rgba(40,26,12,0.55)", alignItems: "center", justifyContent: "center", padding: 16, zIndex: 20 },
+  pickerBoard: { width: "100%", maxWidth: 360, paddingHorizontal: 22, paddingTop: 22, paddingBottom: 26, gap: 14 },
+  pickerTitle: { fontFamily: "Fredoka_700Bold", fontSize: 22, color: "#4A2B14", textAlign: "center" },
+  pickerGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 10 },
+  pickerButton: { width: 88, height: 66, alignItems: "center", justifyContent: "center", paddingBottom: 4 },
+  pickerNumber: { fontFamily: "Fredoka_700Bold", fontSize: 22, color: "#4A2B14" },
+  pickerStars: { fontSize: 14, color: "#C77D00" },
   fill: { width: "100%", height: "100%" },
   shine: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, borderRadius: 19, backgroundColor: "#FFFFFF" },
   screen: { flex: 1, overflow: "hidden", backgroundColor: "#8FD0F0" },

@@ -271,6 +271,29 @@ export const BACKYARD_SERIES: TrickLevel = {
   series: 10,
 };
 
+/** Kurzes Seil: der Balken der Holzschaukel ist im Bild (nichts hängt „aus dem Nichts“). Ausschlag ±1 m. */
+const gardenSwing = (period: number): TrickProp =>
+  ring(0, 2.8, 1.5, 0.62, { kind: "swing", length: 2.6, amp: Math.asin(1.0 / 2.6), period });
+
+const yard = (id: number, rest: Omit<TrickLevel, "id" | "scene">): TrickLevel => ({ id, ...rest, scene: "hinterhof" });
+
+/** Die 12 Hinterhof-Level (Trickwurf-Reiter): Hindernisse, die in den Garten gehören – leicht nach schwer.
+ *  Tonnen im Hinterhof: 0 = Bio, 1 = Papier, 2 = Gelber Sack. */
+export const BACKYARD_LEVELS: TrickLevel[] = [
+  yard(101, { target: 1, props: [gardenSwing(4.8)], requires: [0], bonus: "firstTry", task: "trick.task.swing" }),
+  yard(102, { target: 1, props: [trampoline(0)], requires: [0], bonus: "swish", task: "trick.task.trampoline" }),
+  yard(103, { target: 1, props: [fence()], requires: [], bonus: "firstTry", task: "trick.task.garden" }),
+  yard(104, { target: 0, props: [gardenSwing(4.2)], requires: [0], bonus: "firstTry", task: "trick.task.swing" }),
+  yard(105, { target: 1, props: [windmill(-0.95, 2.8, 1.5, 4.5)], requires: [], bonus: "firstTry", task: "trick.task.windmill" }),
+  yard(106, { target: 0, props: goalWall(0.45), requires: [0], bonus: "swish", task: "trick.task.board" }),
+  yard(107, { target: 2, props: [fan(0.6, 9)], requires: [], bonus: "firstTry", task: "trick.task.wind" }),
+  yard(108, { target: 1, props: [], requires: [], binSlide: ROLL, bonus: "swish", task: "trick.task.movingBin" }),
+  yard(109, { target: 2, props: [trampoline(0.64, { amp: 0.9, period: 3.6 })], requires: [0], bonus: "firstTry", task: "trick.task.trampolineMoving" }),
+  yard(110, { target: 2, props: [gardenSwing(4.0)], requires: [0], bonus: "firstTry", task: "trick.task.swing" }),
+  yard(111, { target: 1, props: [fence()], requires: [], binFlap: { period: 2.8 }, bonus: "firstTry", task: "trick.task.fenceFlap" }),
+  yard(112, { target: 0, props: [trampoline(-TRAMP_SIDE)], requires: [0], binFlap: { period: 2.8 }, bonus: "firstTry", task: "trick.task.trampolineFlap" }),
+];
+
 export const TRICK_LEVELS: TrickLevel[] = [
   // ── Leicht ──
   // Einstieg: ein großer Reifen kurz vor der mittleren Tonne

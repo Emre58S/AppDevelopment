@@ -17,7 +17,7 @@ import { ParcoursRound } from "@/components/game/parcours-round";
 import { SprintRound } from "@/components/game/sprint-round";
 import { TrickRound } from "@/components/game/trick-round";
 import { getStation, nextStation, parseFreeBins, stationMode } from "@/game/campaign";
-import { BACKYARD_PREVIEW, BACKYARD_SERIES, dailyTrick, KITCHEN_PARCOURS_WIP, PARCOURS, randomTrick, TRICK_LEVELS } from "@/game/trick-levels";
+import { BACKYARD_LEVELS, BACKYARD_PREVIEW, BACKYARD_SERIES, dailyTrick, KITCHEN_PARCOURS_WIP, PARCOURS, randomTrick, TRICK_LEVELS } from "@/game/trick-levels";
 import { type GameMode } from "@/constants/modes";
 import { useAppTheme } from "@/providers/app-settings";
 import { goHome } from "@/utils/nav";
@@ -128,7 +128,7 @@ export default function GameScreen() {
   const level = xp !== null ? getLevelFromXP(xp) : null;
   const nextTrick = useCallback(() => {
     if (isRandom) setRandomSeed(Math.floor(Math.random() * 1e9));
-    else setTrickLevel((n) => Math.min(n + 1, TRICK_LEVELS.length));
+    else setTrickLevel((n) => Math.min(n + 1, n > 100 ? BACKYARD_LEVELS[BACKYARD_LEVELS.length - 1].id : TRICK_LEVELS.length));
     setRound((r) => r + 1);
   }, [isRandom]);
   const retryTrick = useCallback(() => {
@@ -153,7 +153,7 @@ export default function GameScreen() {
     ? randomTrick(randomSeed)
     : isTrick && daily
       ? dailyTrick(trickDay)
-      : ([...TRICK_LEVELS, BACKYARD_PREVIEW, BACKYARD_SERIES].find((l) => l.id === trickLevel) ?? TRICK_LEVELS[0]);
+      : ([...TRICK_LEVELS, ...BACKYARD_LEVELS, BACKYARD_PREVIEW, BACKYARD_SERIES].find((l) => l.id === trickLevel) ?? TRICK_LEVELS[0]);
   return (
     <GestureHandlerRootView
       style={[styles.root, { backgroundColor: colors.bg }]}

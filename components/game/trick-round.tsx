@@ -26,7 +26,7 @@ import {
   levelColliders,
   meetsRequirement,
   starsFor,
-  TRICK_LEVELS,
+  BACKYARD_LEVELS, TRICK_LEVELS,
   type TrickLevel,
 } from "@/game/trick-levels";
 import { type Item } from "@/constants/items";
@@ -117,7 +117,10 @@ export function TrickRound({
   /** Zufalls-Trick: zählt nicht für Sterne, Belohnungen oder Rangliste. */
   random?: boolean;
 }) {
-  const isLast = !random && (daily || level.id === TRICK_LEVELS[TRICK_LEVELS.length - 1].id);
+  const isLast =
+    !random && (daily || level.id === TRICK_LEVELS[TRICK_LEVELS.length - 1].id || level.id === BACKYARD_LEVELS[BACKYARD_LEVELS.length - 1].id);
+  /** Nummer 1…12 eines Hinterhof-Levels (0 = keins). */
+  const yardNo = BACKYARD_LEVELS.findIndex((l) => l.id === level.id) + 1;
   const insets = useSafeAreaInsets();
   const { scheme } = useAppTheme();
   const { t, lang, itemName, itemFact } = useI18n();
@@ -861,7 +864,8 @@ export function TrickRound({
             >
               {backyard ? (
                 finished ? null : <BackyardHud
-                  title={series > 0 ? t("juice.series.title") : t("trick.title.backyard")}
+                  title={series > 0 ? t("juice.series.title") : yardNo ? `${t("world.backyard")} ${yardNo}/${BACKYARD_LEVELS.length}` : t("trick.title.backyard")}
+                  task={yardNo ? t(level.task) : undefined}
                   attempt={attempt}
                   total={series > 0 ? series : undefined}
                   streak={streak}
