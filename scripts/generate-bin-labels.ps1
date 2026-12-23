@@ -31,13 +31,14 @@ $bins = @(
   @{ key = "sonder"; dot = "#B3261E"; ink = "#6E1712"; de = "Sonderm$([char]0x00FC)ll"; en = "Hazardous" }
 )
 
-$W = 512; $H = 256
+$W = 648; $H = 256
 # Schild: Holzrahmen fast über die ganze Textur, innen Pergament
-$pillW = 500; $pillH = 224
+$pillW = 636; $pillH = 224
 $pillX = ($W - $pillW) / 2; $pillY = ($H - $pillH) / 2
-$frame = 14
-$dotD = 72
-$textMaxW = $pillW - 2 * $frame - 24 - $dotD - 14
+$frame = 12
+$dotD = 66
+# Platz für den Text: innen 20 px Rand je Seite (nicht an Schraube/Rahmen), 14 px Abstand zum Farbkreis
+$textMaxW = $pillW - 2 * $frame - 40 - $dotD - 14
 
 # Kleines weißes Symbol im Farbkreis (Mitte cx/cy, Kreisdurchmesser d)
 function Draw-Glyph($g, [string]$key, [float]$cx, [float]$cy, [float]$d) {
@@ -128,19 +129,29 @@ $format = New-Object System.Drawing.StringFormat
 $format.Alignment = [System.Drawing.StringAlignment]::Near
 $format.LineAlignment = [System.Drawing.StringAlignment]::Near
 
+# Einheitliche Schrifthöhe (Feedback 23.12.): eine Größe je Sprache – die größte, bei der auch der
+# längste Name in eine Zeile passt. Vorher bekam jeder Name seine eigene Größe („Glas“ riesig,
+# „Sondermüll“ klein) und wurde nach seinen Umrissen zentriert (das „p“ zog „Papier“ nach oben).
+$sizes = @{}
+foreach ($lang in @("de", "en")) {
+  $size = 100
+  while ($size -gt 40) {
+    $fits = $true
+    foreach ($bin in $bins) {
+      $probe = New-Object System.Drawing.Drawing2D.GraphicsPath
+      $probe.AddString($bin[$lang], $family, [int][System.Drawing.FontStyle]::Regular, $size, (New-Object System.Drawing.PointF(0, 0)), $format)
+      if ($probe.GetBounds().Width -gt $textMaxW) { $fits = $false; break }
+    }
+    if ($fits) { break }
+    $size -= 2
+  }
+  $sizes[$lang] = $size
+}
+
 foreach ($bin in $bins) {
   foreach ($lang in @("de", "en")) {
     $label = $bin[$lang]
-
-    # Größte Schrift, bei der der Name in eine Zeile passt
-    $size = 100
-    while ($size -gt 40) {
-      $probe = New-Object System.Drawing.Drawing2D.GraphicsPath
-      $probe.AddString($label, $family, [int][System.Drawing.FontStyle]::Regular, $size, (New-Object System.Drawing.PointF(0, 0)), $format)
-      $b = $probe.GetBounds()
-      if ($b.Width -le $textMaxW -and $b.Height -le $pillH - 2 * $frame - 30) { break }
-      $size -= 2
-    }
+    $size = $sizes[$lang]
 
     $bmp = New-Object System.Drawing.Bitmap($W, $H, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
     $g = [System.Drawing.Graphics]::FromImage($bmp)
@@ -165,7 +176,14 @@ foreach ($bin in $bins) {
     # Inhalt (Punkt + Text) mittig im Aufkleber
     $text = New-Object System.Drawing.Drawing2D.GraphicsPath
     $text.AddString($label, $family, [int][System.Drawing.FontStyle]::Regular, $size, (New-Object System.Drawing.PointF(0, 0)), $format)
+    # Fredoka setzt Buchstaben aus überlappenden Formen zusammen; im Standard-Füllmodus
+    # (Alternate) werden Überlappungen zu Löchern – daher die Kerbe im „P“. Winding füllt alles.
+    $text.FillMode = [System.Drawing.Drawing2D.FillMode]::Winding
     $tb = $text.GetBounds()
+    # Grundlinie für alle gleich: Großbuchstaben-Höhe aus einem festen Muster („H“) statt Umrissen
+    $capPath = New-Object System.Drawing.Drawing2D.GraphicsPath
+    $capPath.AddString("H", $family, [int][System.Drawing.FontStyle]::Regular, $size, (New-Object System.Drawing.PointF(0, 0)), $format)
+    $cap = $capPath.GetBounds()
     $contentW = $dotD + 14 + $tb.Width
     $left = ($W - $contentW) / 2
     $cy = $H / 2
@@ -174,7 +192,7 @@ foreach ($bin in $bins) {
     Draw-Glyph $g $bin.key ([float]($left + $dotD / 2)) ([float]$cy) ([float]$dotD)
 
     $move = New-Object System.Drawing.Drawing2D.Matrix
-    $move.Translate([float]($left + $dotD + 14 - $tb.X), [float]($cy - $tb.Height / 2 - $tb.Y))
+    $move.Translate([float]($left + $dotD + 14 - $tb.X), [float]($cy - $cap.Height / 2 - $cap.Y))
     $text.Transform($move)
     # Einheitlich dunkles Holzbraun: höchster Kontrast auf Pergament
     $ink = [System.Drawing.ColorTranslator]::FromHtml("#3E220C")

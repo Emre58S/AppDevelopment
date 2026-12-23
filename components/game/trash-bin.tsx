@@ -55,7 +55,8 @@ const GEO = {
   pad: new THREE.CircleGeometry(0.8, 8),
   blob: new THREE.CircleGeometry(0.62, 16),
   ring: new THREE.RingGeometry(0.72, 0.86, 8),
-  label: new THREE.PlaneGeometry(0.6, 0.3),
+  // Breiter als früher (0.6): alle Namen in gleicher, großer Schrift (Textur 648×256)
+  label: new THREE.PlaneGeometry(0.76, 0.3),
 };
 
 /** Startschirm im Stil der gemalten Kulissen (Nutzer, 13.12.): gleiche Maße, aber weich gerundete Kanten

@@ -5,6 +5,21 @@ Die alte Roadmap (R1–R10, mit allen Commit-Kürzeln) liegt unverändert in
 und in welcher Reihenfolge wir dahin kommen. Aufgaben heißen jetzt **F1…**; übernommene
 alte Punkte stehen mit ihrer alten Nummer (z. B. „← R6b“).
 
+## Feedback 23.12. (Testerin/Tester „app philipp“)
+
+- [x] Schrift auf den Tonnen deutlicher, einheitliche Höhe, „P“-Glitch (Kerbe im P: GDI+-Füllmodus
+      Alternate bei überlappenden Fredoka-Formen → Winding). Schild 0,6 → 0,76 breit, eine Größe je Sprache.
+- [ ] **Pfad hat zu viel los, Level schwer zu erkennen:** Karte sehr unruhig (Autos, Reifen, Hütten), Level-Schilder
+      klein und braun auf braunem Weg. Ideen: Stationen als große runde, farbige Knöpfe mit Zahl (aktuelles Level
+      hervorgehoben, erledigte mit Haken/Sternen), Hintergrund ruhiger/abgedunkelt. Erst Bild an den Nutzer.
+- [ ] **Text schimmert hinter der Kopfleiste durch** (Pfad, zwischen Level-Chip und Sternen „2 U … hin … W“, blau) – Quelle suchen.
+- [ ] **„Pixel-Schrift sieht unorganisiert aus“ / „zu viele verschiedene Schriftarten“:** im Code nur Fredoka (Titel/Knöpfe)
+      + Atkinson Hyperlegible (Fließtext, `FontFamily` in constants/theme.ts) – dazu Schrift in Bildern (Schilder, Karten).
+      Klären, welche Schrift als „Pixel“ wirkt (evtl. kleine, unscharfe Schrift in Bildern wie den Pfad-Schildern).
+      Ziel: eine Schriftfamilie (Fredoka) überall, Atkinson nur, wenn Lesbarkeit es verlangt.
+- [ ] **Musik fröhlicher (wie Mario Kart):** assets/sounds/music/menu.wav, game.wav, endspurt.wav – schneller, Dur, hüpfender
+      Bass. Neue Stücke nötig (selbst erzeugt oder freie Lizenz, in Lizenzen eintragen). Material-Klänge bleiben unverändert.
+
 ## Letzter Lauf (7.11., bis 15 Uhr) – erledigt und noch offen
 
 Erledigt (alle auf auto-improve, sdk-58, EAS auto + preview): Tagesmissionen mit Kacheln/XP/Truhe, Truhen-Fenster
