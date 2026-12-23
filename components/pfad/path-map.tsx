@@ -36,7 +36,7 @@ const SIGN = require("@/assets/pfad/schild.png");
 const SIGN_RATIO = 418 / 360;
 const SIGN_FOOT = 0.93;
 /** Schilder etwas größer als die Steine der Karte (Feedback 23.12.: Level schwer zu erkennen). */
-const SIGN_GROW = 1.2;
+const SIGN_GROW = 1.4;
 
 /** Wolkenband (tools/wolken.ps1), 1000 × 330 Karten-Einheiten; Unterkante der Bausche bei CLOUD_EDGE. */
 const CLOUDS = require("@/assets/pfad/wolken.png");
@@ -330,19 +330,13 @@ function Spot({
         {/* Gesperrt: Schild im Schatten */}
         {!unlocked && <Image source={SIGN} contentFit="fill" tintColor="#1E1308" style={[StyleSheet.absoluteFill, styles.shade]} accessibilityIgnoresInvertColors />}
         {/* Auf dem Brett: Nummer oben, darunter Sterne / Schloss / Krone */}
-        <View pointerEvents="none" style={[styles.board, { top: h * 0.079, height: h * 0.306 }]}>
-          <Text
-            allowFontScaling={false}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            style={[styles.number, { fontSize: w * (number > 99 ? 0.3 : 0.36), lineHeight: w * 0.42 }, boss && styles.numberBoss, !unlocked && styles.numberLocked]}
-          >
-            {number}
-          </Text>
+        {/* Große Zahl mit fester dunkler Kontur (Feedback 23.12.: Zahlen klar erkennbar) – füllt die obere Tafel */}
+        <View pointerEvents="none" style={[styles.board, { top: h * 0.08, height: h * 0.32 }]}>
+          <SignNumber value={number} size={w * (number > 99 ? 0.34 : 0.48)} outline={Math.max(1.5, w * 0.035)} boss={boss} locked={!unlocked} />
         </View>
         <Animated.View
           pointerEvents="none"
-          style={[styles.board, styles.row, { top: h * 0.374, height: h * 0.17, opacity: pop, transform: [{ scale: pop }] }]}
+          style={[styles.board, styles.row, { top: h * 0.4, height: h * 0.16, opacity: pop, transform: [{ scale: pop }] }]}
         >
           {boss ? (
             <MaterialCommunityIcons name="crown" size={w * 0.24} color={unlocked ? "#FFD23E" : "#9C8A6A"} />
@@ -354,6 +348,34 @@ function Spot({
         </Animated.View>
       </Pressable>
     </Animated.View>
+  );
+}
+
+/** Zahl auf dem Schild: helle Füllung, rundum gleich dicke dunkle Kontur (8 versetzte Kopien, feste Größe). */
+function SignNumber({ value, size, outline, boss, locked }: { value: number; size: number; outline: number; boss: boolean; locked: boolean }) {
+  const text = String(value);
+  // Zeilenhöhe = Schriftgröße: Ziffern bleiben sicher unter der oberen Holzkante
+  const lh = Math.round(size);
+  const d = outline;
+  const offsets: [number, number][] = [[-d, 0], [d, 0], [0, -d], [0, d], [-d * 0.7, -d * 0.7], [d * 0.7, -d * 0.7], [-d * 0.7, d * 0.7], [d * 0.7, d * 0.7]];
+  return (
+    <View>
+      {offsets.map(([x, y], i) => (
+        <Text
+          key={i}
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+          allowFontScaling={false}
+          numberOfLines={1}
+          style={[styles.number, styles.numberEdge, { fontSize: size, lineHeight: lh, transform: [{ translateX: x }, { translateY: y }] }]}
+        >
+          {text}
+        </Text>
+      ))}
+      <Text allowFontScaling={false} numberOfLines={1} style={[styles.number, { fontSize: size, lineHeight: lh }, boss && styles.numberBoss, locked && styles.numberLocked]}>
+        {text}
+      </Text>
+    </View>
   );
 }
 
@@ -371,6 +393,7 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 1.5 },
     textShadowRadius: 1.5,
   },
+  numberEdge: { position: "absolute", left: 0, right: 0, color: "#2E1A0B", textShadowColor: "transparent" },
   numberBoss: { color: "#FFE07A" },
   numberLocked: { color: "#D9CBB0" },
   star: { textShadowColor: "#3B2210", textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 1 },
