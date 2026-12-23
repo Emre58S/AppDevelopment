@@ -370,7 +370,7 @@ const styles = StyleSheet.create({
   scene: { borderRadius: 26, overflow: "hidden", backgroundColor: "#8CCBEF", padding: 10, gap: 10 },
   plain: { gap: 10 },
   stage: { alignItems: "center", paddingTop: 34, paddingBottom: 40, paddingHorizontal: 34, gap: 10 },
-  stageTitle: { color: "#FFF3D6", fontSize: 22, lineHeight: 28, fontWeight: "900", textAlign: "center" },
+  stageTitle: { color: "#FFF3D6", fontSize: 22, lineHeight: 28, fontFamily: "Fredoka_700Bold", textAlign: "center" },
   gems: { flexDirection: "row", gap: 14 },
   gem: { width: 30, height: 30, borderRadius: 9, backgroundColor: "#EBD2A6", borderWidth: 2, borderColor: "#C99A62", alignItems: "center", justifyContent: "center", transform: [{ rotate: "45deg" }] },
   gemOn: { backgroundColor: "#FFC83A", borderColor: "#D99A10" },

@@ -622,7 +622,7 @@ export function SprintRound({
         />
       )}
       {sky.element}
-      {ready && <BinNameTags bins={bins} fronts={layout.binFronts} pitch={layout.binPitch} />}
+      {ready && <BinNameTags bins={bins} fronts={layout.binFronts} width={layout.binFrontW} />}
       {phase === "play" && grabThrow.overlay}
 
       <GestureDetector gesture={grabThrow.gesture}>

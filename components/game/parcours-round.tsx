@@ -51,7 +51,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cancelSlowMotion, createFx } from "./fx";
 import { MATERIAL_BURST, MATERIAL_SPARKS, SceneCanvas } from "./game-round";
 import { TRICK_SCENE } from "@/components/game/world-scene";
-import { FloatingText, type FloatText, LearnCard, ParcoursHud, TipCard } from "./hud";
+import { BinNameTags, FloatingText, type FloatText, LearnCard, ParcoursHud, TipCard } from "./hud";
+import { slideOf } from "./items";
 import { ItemPill } from "./backyard-hud";
 import { GRAB_LAYOUT, type GrabSpin, useGrabThrow, useSkyCover } from "./grab-throw";
 import { spinStage } from "./hit-juice";
@@ -561,9 +562,11 @@ export function ParcoursRound({
             trick={trick}
             warmItems={queue}
             onShown={backyard ? sky.onShown : undefined}
+            nameTags
           />
         )}
         {sky.element}
+        {ready && <BinNameTags bins={bins} fronts={layout.binFronts} width={layout.binFrontW} skip={(i) => !!slideOf(trick?.binSlide, i)} />}
         {playing && grabThrow.overlay}
         <GestureDetector gesture={grabThrow.gesture}>
           <View style={StyleSheet.absoluteFill} pointerEvents={playing ? "auto" : "none"} accessible accessibilityLabel={t("ghost.swipe")} />

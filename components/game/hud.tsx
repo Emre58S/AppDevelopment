@@ -92,6 +92,11 @@ function usePulse(value: unknown, amount = 0.18) {
 
 /** Holz-Look (Nutzer, 14.12.): Pergament mit Holzrand wie die Karten im Menü. */
 const HUD_INK = "#5A3517";
+/** Einheitlicher Spiel-Look (Feedback 23.12.): Einblendungen wie Banner/Fieber/Namensschilder in
+ *  Pergament mit Holzrand und dunkelbrauner Fredoka – wie Startkarten und Kopfzeile. */
+const GAME_INK = "#3E220C";
+const GAME_PARCHMENT = "#FBEBCB";
+const GAME_WOOD = "#7A4A24";
 
 function HudSurface({ children, style }: { children: ReactNode; style?: object }) {
   return (
@@ -206,7 +211,7 @@ export function FeverBanner({ seconds, paused = false }: { seconds: number; paus
 
   return (
     <Animated.View style={[styles.fever, { transform: [{ scale: enter }] }]}>
-      <AppText variant="caption" color="#3A2500" center style={styles.bold}>
+      <AppText variant="caption" color={GAME_INK} center style={styles.bold}>
         🔥 {t("game.fever")}
       </AppText>
       <View style={styles.feverTrack}>
@@ -259,11 +264,15 @@ export function TimerBar({ timeLeft, total }: { timeLeft: number; total: number 
 export function BinNameTags({
   bins,
   fronts,
-  pitch,
+  width,
+  skip,
 }: {
   bins: BinDef[];
   fronts: { x: number; y: number }[];
-  pitch: number;
+  /** Breite des Tonnenkörpers auf Schildhöhe (layout.binFrontW) – Schild ragt nicht seitlich heraus. */
+  width: number;
+  /** Rollende Tonnen (Trick/Parcours) behalten ihr aufgedrucktes Schild – dort kein Text-Schild. */
+  skip?: (i: number) => boolean;
 }) {
   const { t } = useI18n();
   const { reduceMotion } = useAppSettings();
@@ -275,25 +284,29 @@ export function BinNameTags({
     anim.start();
     return () => anim.stop();
   }, [fade, reduceMotion]);
-  // Breite: Abstand der Tonnen minus etwas Luft, damit sich Nachbarschilder nie berühren
-  const tagW = Math.max(60, pitch - 6);
+  const tagW = Math.max(40, width);
   // Eine Schriftgröße für alle Schilder (gleich hoch): passend für den längsten Namen.
   // Fredoka Bold ist im Mittel ~0,52 em breit (gemessen an „Gelber Sack“); 2 × 6 px Innenrand + Rahmen.
-  const avail = tagW - 15;
-  const names = bins.map((b) => t(b.labelKey));
-  const longest = Math.max(...names.map((n) => n.length), 4);
+  const avail = tagW - 9;
+  const full = bins.map((b) => t(b.labelKey));
+  const longest = Math.max(...full.map((n) => n.length), 4);
   const oneLine = avail / (0.52 * longest);
   // Wird es zu klein (viele Tonnen), brechen Namen um („Gelber / Sack“) – dann alle Schilder zweizeilig hoch
   const twoLines = oneLine < 12;
-  const longestWord = Math.max(...names.flatMap((n) => n.split(/[\s-]/).map((w) => w.length)), 4);
-  const fontSize = Math.max(10, Math.min(twoLines ? 14 : 16, twoLines ? avail / (0.52 * longestWord) : oneLine));
+  const wordLen = (list: string[]) => Math.max(...list.flatMap((n) => n.split(/[\s-]/).map((w) => w.length)), 4);
+  // Sehr schmale Tonnen (5–6 nebeneinander): lange „…müll“-Wörter mit Bindestrich trennen („Sonder- / müll“)
+  const hyphenate = twoLines && avail / (0.6 * wordLen(full)) < 10;
+  const names = hyphenate ? full.map((n) => n.replace(/(\S{3,})(müll)\b/i, "$1-\n$2")) : full;
+  const longestWord = wordLen(names.map((n) => n.replace("\n", " ")));
+  // Einzelwort etwas strenger gerechnet (0,6 em): ein Wort darf nie mitten durch umbrechen („Restmü / ll“)
+  const fontSize = Math.max(8, Math.min(twoLines ? 14 : 16, twoLines ? avail / (0.6 * longestWord) : oneLine));
   const lineHeight = Math.round(fontSize * 1.2);
   const tagH = (twoLines ? 2 * lineHeight : lineHeight) + 6;
   return (
     <>
       {names.map((name, i) => {
         const p = fronts[i];
-        if (!p) return null;
+        if (!p || skip?.(i)) return null;
         return (
           <Animated.View
             key={`tag-${bins[i].key}`}
@@ -581,7 +594,6 @@ export function FloatingText({ item, onDone }: { item: FloatText; onDone: (id: n
 }
 
 export function Banner({ text }: { text: string }) {
-  const { colors } = useAppTheme();
   const enter = useEnter(320, Easing.out(Easing.quad));
   return (
     <Animated.View
@@ -589,13 +601,12 @@ export function Banner({ text }: { text: string }) {
       style={[
         styles.banner,
         {
-          backgroundColor: colors.primary,
           opacity: enter,
           transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [-12, 0] }) }],
         },
       ]}
     >
-      <AppText variant="label" tone="onPrimary" center>
+      <AppText variant="label" color={GAME_INK} center>
         {text}
       </AppText>
     </Animated.View>
@@ -986,7 +997,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     paddingVertical: 4,
     borderRadius: Radius.pill,
-    backgroundColor: "#FFD54A",
+    backgroundColor: GAME_PARCHMENT,
+    borderWidth: 2,
+    borderColor: GAME_WOOD,
     gap: 3,
     ...shadow,
   },
@@ -1007,12 +1020,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     // Alle Schilder gleich breit (Abstand der Tonnen) – wirkt ruhiger als Inhaltsbreite
     alignSelf: "stretch",
-    paddingHorizontal: 6,
-    backgroundColor: "#FBEBCB",
+    paddingHorizontal: 3,
+    backgroundColor: GAME_PARCHMENT,
     borderWidth: 1.5,
-    borderColor: "#7A4A24",
+    borderColor: GAME_WOOD,
   },
-  binTagText: { flexShrink: 1, fontFamily: "Fredoka_700Bold", color: "#3E220C", textAlign: "center" },
+  binTagText: { flexShrink: 1, fontFamily: "Fredoka_700Bold", color: GAME_INK, textAlign: "center" },
 
   itemWrap: { alignItems: "center", gap: 6 },
   // Plastischer: Blase links, dicker Rand unten wie ein Knopf
@@ -1065,9 +1078,13 @@ const styles = StyleSheet.create({
 
   banner: {
     alignSelf: "center",
+    maxWidth: "92%",
     paddingVertical: 6,
     paddingHorizontal: Spacing.md,
     borderRadius: Radius.pill,
+    backgroundColor: GAME_PARCHMENT,
+    borderWidth: 2,
+    borderColor: GAME_WOOD,
     ...shadow,
   },
 

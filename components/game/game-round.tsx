@@ -1359,7 +1359,7 @@ export function GameRound({
               />
             )}
             {!swapping && (
-              <BinNameTags bins={bins} fronts={layout.binFronts} pitch={layout.binPitch} />
+              <BinNameTags bins={bins} fronts={layout.binFronts} width={layout.binFrontW} />
             )}
             {floats.map((f) => (
               <FloatingText key={f.id} item={f} onDone={onFloatDone} />

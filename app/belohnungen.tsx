@@ -320,7 +320,7 @@ const styles = StyleSheet.create({
   chipText: { fontFamily: "Fredoka_700Bold", fontSize: 15, color: INK },
   stage: { borderRadius: 26, backgroundColor: NIGHT, paddingVertical: 18, paddingHorizontal: 12, alignItems: "center", gap: 10, boxShadow: "0px 6px 16px rgba(20,30,70,0.28)" },
   stageText: { fontFamily: "Fredoka_700Bold", fontSize: 16, color: "#FFFFFF", textAlign: "center" },
-  section: { color: "#FFF3D6", fontSize: 22, lineHeight: 28, fontWeight: "900", textAlign: "center" },
+  section: { color: "#FFF3D6", fontSize: 22, lineHeight: 28, fontFamily: "Fredoka_700Bold", textAlign: "center" },
   grid: { flexDirection: "row", flexWrap: "wrap", rowGap: 6, paddingBottom: 18 },
   cell: { width: "33.333%", alignItems: "center", paddingVertical: 4 },
   cellLow: { transform: [{ translateY: 16 }] },

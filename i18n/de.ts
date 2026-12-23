@@ -528,7 +528,7 @@ export const de = {
   "settings.licenses.desc": "Bausteine, auf denen die App aufbaut",
   "licenses.title": "Lizenzen",
   "licenses.subtitle": "Diese freien Bausteine stecken in der App.",
-  "licenses.own": "Töne, Musik, Modelle und Bilder der App sind selbst gemacht. Schrift: Atkinson Hyperlegible Next (SIL Open Font License 1.1).",
+  "licenses.own": "Töne, Musik, Modelle und Bilder der App sind selbst gemacht. Schrift: Fredoka (SIL Open Font License 1.1).",
   "settings.privacyPolicy": "Datenschutzerklärung",
   "settings.privacyPolicy.desc": "Welche Daten die App nutzt",
   "settings.imprint": "Impressum",

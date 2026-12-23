@@ -13,7 +13,13 @@ alte Punkte stehen mit ihrer alten Nummer (z. B. „← R6b“).
       (hud.tsx BinNameTags, Pergament-Schild, gleich hoch/breit, bei vielen Tonnen zweizeilig) in Üben/Pfad, Sprint,
       Ghost, Duell. Trick/Parcours behalten das aufgedruckte Schild (Tonnen bewegen sich dort).
 - [x] Pfad-Schilder 20 % größer (path-map.tsx SIGN_GROW).
-- [ ] **Einheitliches Spiel-Design (Nutzer 23.12.):** Einblendungen wie „Neue Wurfspur“ (hud.tsx Banner: Grundfarbe +
+- [x] Namensschilder genau tonnenbreit (layout.binFrontW), jetzt auch Trick/Parcours (rollende Tonnen: aufgedruckt),
+      „Sonder-/müll“-Trennung bei 5–6 Tonnen. Offen: Englisch bei 6 Tonnen sehr klein („Hazardous“).
+- [x] Eine Schrift: Fredoka überall (FontFamily), Lizenztext angepasst. Offen: Fehlerschirm (_layout errorButtonText) und
+      Symbol-Texte (★ ↻ ×) noch ohne fontFamily.
+- [x] Pfad: Schilder 40 % größer, Zahlen groß mit Kontur. Offen: Wolken-Hinweis scheint zwischen den Kopfleisten-Knöpfen durch.
+- [ ] **Online: „zwei Hintergründe überlappen“ (Nutzer 23.12.)** – Screenshot vom Nutzer steht aus.
+- [ ] **Einheitliches Spiel-Design (Nutzer 23.12.):** Banner + Fieber umgestellt; weitere Einblendungen prüfen. Einblendungen wie „Neue Wurfspur“ (hud.tsx Banner: Grundfarbe +
       Atkinson) weichen ab – alle Einblendungen im Pergament-/Holz-Stil mit Fredoka, gleiche Farben, Größen, Plätze.
 - [ ] **Pfad hat zu viel los, Level schwer zu erkennen:** Karte sehr unruhig (Autos, Reifen, Hütten), Level-Schilder
       klein und braun auf braunem Weg. Ideen: Stationen als große runde, farbige Knöpfe mit Zahl (aktuelles Level

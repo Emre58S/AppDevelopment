@@ -137,17 +137,17 @@ export const BinColors: Record<
   sonder: { fill: "#B3261E", on: "#FFFFFF", icon: "🔋" },
 };
 
-// ── Schrift: Atkinson Hyperlegible Next ───────────────────────────────
-// Vom Braille Institute für maximale Unterscheidbarkeit der Zeichen
-// entwickelt (I/l/1, O/0, Umlaute) – hilft Menschen, die Deutsch oder das
-// lateinische Alphabet noch lernen. Eine Familie, wenige Stärken.
+// ── Schrift: Fredoka – eine Familie für die ganze App ─────────────────
+// Feedback 23.12. („zu viele verschiedene Schriftarten“, alles einheitlich): früher Atkinson
+// Hyperlegible für Fließtext und Fredoka für Titel/Knöpfe/Schilder – jetzt überall die runde
+// Fredoka (gut lesbar, klare Umlaute). Fredoka hat kein ExtraBold → Bold.
 
 export const FontFamily = {
-  regular: "AtkinsonHyperlegibleNext_400Regular",
-  medium: "AtkinsonHyperlegibleNext_500Medium",
-  semibold: "AtkinsonHyperlegibleNext_600SemiBold",
-  bold: "AtkinsonHyperlegibleNext_700Bold",
-  extrabold: "AtkinsonHyperlegibleNext_800ExtraBold",
+  regular: "Fredoka_400Regular",
+  medium: "Fredoka_500Medium",
+  semibold: "Fredoka_600SemiBold",
+  bold: "Fredoka_700Bold",
+  extrabold: "Fredoka_700Bold",
 } as const;
 
 export type TypeVariant =

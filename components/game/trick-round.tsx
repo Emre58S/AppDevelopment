@@ -64,6 +64,7 @@ import { cancelSlowMotion, createFx, hitStop, punch, shake } from "./fx";
 import { MATERIAL_BURST, MATERIAL_SPARKS, SceneCanvas } from "./game-round";
 import { preloadWorldScene, TRICK_LAYOUT, TRICK_SCENE, WorldSceneCover } from "./world-scene";
 import {
+  BinNameTags,
   FloatingText,
   type FloatText,
   ItemCard,
@@ -71,6 +72,7 @@ import {
   TrickHud,
   TrickResult,
 } from "./hud";
+import { slideOf } from "./items";
 import { edgeShift, fingerPoint } from "./finger-point";
 import { BackyardHud, HitSign, ItemPill } from "./backyard-hud";
 import { type AimGrade, AimRing, SpinMeter, spinStage, HitRings, type HitTier, hitTier, MissRing } from "./hit-juice";
@@ -834,8 +836,10 @@ export function TrickRound({
             trick={trick}
             warmItems={warmItems}
             onShown={backyard ? showScene : undefined}
+            nameTags
           />
         )}
+        {ready && <BinNameTags bins={bins} fronts={layout.binFronts} width={layout.binFrontW} skip={(i) => !!slideOf(trick?.binSlide, i)} />}
         {covered && (
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: "#8CCBEF", opacity: cover }]}>
             <WorldSceneCover world={TRICK_SCENE} layout={layout} width={screenW} />

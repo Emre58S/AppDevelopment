@@ -59,7 +59,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.94)",
   },
   swatch: { width: 10, height: 10, borderRadius: 5 },
-  text: { fontSize: 13, lineHeight: 17, fontWeight: "800" },
+  text: { fontSize: 13, lineHeight: 17, fontFamily: "Fredoka_700Bold" },
   arrow: {
     width: 0,
     height: 0,

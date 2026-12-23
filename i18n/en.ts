@@ -529,7 +529,7 @@ export const en: Translations = {
   "settings.licenses.desc": "Building blocks the app is made of",
   "licenses.title": "Licenses",
   "licenses.subtitle": "These free building blocks are inside the app.",
-  "licenses.own": "Sounds, music, models and pictures in the app are self-made. Font: Atkinson Hyperlegible Next (SIL Open Font License 1.1).",
+  "licenses.own": "Sounds, music, models and pictures in the app are self-made. Font: Fredoka (SIL Open Font License 1.1).",
   "settings.privacyPolicy": "Privacy policy",
   "settings.privacyPolicy.desc": "What data the app uses",
   "settings.imprint": "Legal notice",

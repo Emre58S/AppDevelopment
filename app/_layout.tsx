@@ -1,13 +1,8 @@
 // Datei: app/_layout.tsx
 
-import {
-  AtkinsonHyperlegibleNext_400Regular,
-  AtkinsonHyperlegibleNext_500Medium,
-  AtkinsonHyperlegibleNext_600SemiBold,
-  AtkinsonHyperlegibleNext_700Bold,
-  AtkinsonHyperlegibleNext_800ExtraBold,
-  useFonts,
-} from "@expo-google-fonts/atkinson-hyperlegible-next";
+import { Fredoka_400Regular } from "@expo-google-fonts/fredoka/400Regular";
+import { useFonts } from "expo-font";
+import { Fredoka_500Medium } from "@expo-google-fonts/fredoka/500Medium";
 import { Fredoka_600SemiBold } from "@expo-google-fonts/fredoka/600SemiBold";
 import { Fredoka_700Bold } from "@expo-google-fonts/fredoka/700Bold";
 import { type ErrorBoundaryProps, Stack } from "expo-router";
@@ -96,12 +91,9 @@ function RootStack({ fontsDone }: { fontsDone: boolean }) {
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
-    AtkinsonHyperlegibleNext_400Regular,
-    AtkinsonHyperlegibleNext_500Medium,
-    AtkinsonHyperlegibleNext_600SemiBold,
-    AtkinsonHyperlegibleNext_700Bold,
-    AtkinsonHyperlegibleNext_800ExtraBold,
-    // runde Spielschrift des neuen Entwurfs
+    // Eine Schrift für alles (constants/theme.ts FontFamily)
+    Fredoka_400Regular,
+    Fredoka_500Medium,
     Fredoka_600SemiBold,
     Fredoka_700Bold,
   });
@@ -121,7 +113,7 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   error: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 32 },
   errorEmoji: { fontSize: 56 },
-  errorTitle: { fontSize: 22, fontWeight: "800", textAlign: "center" },
+  errorTitle: { fontSize: 22, fontFamily: "Fredoka_700Bold", textAlign: "center" },
   errorText: { fontSize: 16, textAlign: "center" },
   errorButton: { marginTop: 12, minHeight: 52, paddingHorizontal: 32, borderRadius: 16, backgroundColor: "#1E7A4C", alignItems: "center", justifyContent: "center" },
   errorButtonText: { color: "#FFFFFF", fontSize: 18, fontWeight: "700" },

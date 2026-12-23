@@ -404,7 +404,7 @@ export function DuelRound({ onAgain, onExit }: { onAgain: () => void; onExit: ()
           nameTags
         />
       )}
-      {ready && <BinNameTags bins={bins} fronts={layout.binFronts} pitch={layout.binPitch} />}
+      {ready && <BinNameTags bins={bins} fronts={layout.binFronts} width={layout.binFrontW} />}
 
       {/* Zwei Wisch-Hälften, je über die ganze Höhe */}
       <View style={styles.halves} pointerEvents={phase === "play" ? "auto" : "none"}>

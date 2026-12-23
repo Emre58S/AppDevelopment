@@ -29,9 +29,9 @@ export type GameLayout = {
   binRects: ScreenRect[];
   /** Bildschirmpunkt über der Öffnung jeder Tonne (für „+10“). */
   binTops: { x: number; y: number }[];
-  /** Bildschirmpunkt auf der Tonnenfront (Höhe des Namensschilds) und Abstand der Tonnen in Pixeln. */
+  /** Bildschirmpunkt auf der Tonnenfront (Höhe des Namensschilds) und Breite des Tonnenkörpers dort in Pixeln. */
   binFronts: { x: number; y: number }[];
-  binPitch: number;
+  binFrontW: number;
   item: { position: THREE.Vector3; scale: number; screen: { x: number; y: number } };
   /** Wurf-Winkel (Grad, 0 = gerade hoch) vom Item zu jeder Tonne. */
   binAngles: number[];
@@ -102,7 +102,9 @@ export function computeLayout(
 
   // Namensschild als Text (hud.tsx BinLabels): Mitte der Front, wo das aufgedruckte Schild im Hinterhof-Look sitzt (trash-bin.tsx emblem)
   const binFronts = bins.map((b) => toScreen(new THREE.Vector3(b.x, 0.55, b.z + 0.48)));
-  const binPitch = binCount > 1 ? binFronts[1].x - binFronts[0].x : width / 3;
+  // Körperbreite auf Schildhöhe (trash-bin.tsx: unten 0,9, oben 1,06 bei 1,42 Höhe) – Schild genau so breit wie die Tonne
+  const FRONT_HALF = (0.9 + (0.16 * 0.55) / 1.42) / 2;
+  const binFrontW = toScreen(new THREE.Vector3(FRONT_HALF, 0.55, 0.48)).x - toScreen(new THREE.Vector3(-FRONT_HALF, 0.55, 0.48)).x;
 
   // Item: auf dem Sichtstrahl durch (0, ITEM_NDC_Y), 38 % des Weges zur Szene.
   const ray = new THREE.Vector3(0, itemNdcY, 0.5).unproject(cam).sub(position).normalize();
@@ -123,7 +125,7 @@ export function computeLayout(
     binRects,
     binTops,
     binFronts,
-    binPitch,
+    binFrontW,
     item: { position: itemPos, scale: itemScale, screen: itemScreen },
     binAngles,
   };

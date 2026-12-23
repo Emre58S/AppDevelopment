@@ -210,7 +210,7 @@ export const GameScene = memo(function GameScene({
   world?: number;
   /** Beschriftung auf den Tonnen (Startschirm: aus, dort hängen Holzschilder davor). */
   labels?: boolean;
-  /** Namen stehen als Text über der Szene (hud.tsx BinLabels) – dann kein aufgedrucktes Schild. */
+  /** Namen stehen als Text über der Szene (hud.tsx BinNameTags) – dann kein aufgedrucktes Schild (außer rollende Tonnen). */
   nameTags?: boolean;
 }) {
   const openings = useMemo(
@@ -238,7 +238,7 @@ export const GameScene = memo(function GameScene({
             index={i}
             fx={fx}
             bus={bus}
-            label={labels && !nameTags ? binLabelTexture(bin.key, lang) : null}
+            label={labels && !(nameTags && !slideOf(trick?.binSlide, i)) ? binLabelTexture(bin.key, lang) : null}
             openLid={openLids}
             emblem={scene === "hinterhof"}
             soft={!labels || world !== undefined}

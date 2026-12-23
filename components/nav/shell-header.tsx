@@ -196,7 +196,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     zIndex: 1,
   },
-  badgeText: { fontWeight: "800", fontSize: 17, lineHeight: 22 },
+  badgeText: { fontFamily: "Fredoka_700Bold", fontSize: 17, lineHeight: 22 },
   // Balken schiebt sich unter das Abzeichen
   xp: {
     flexShrink: 1,
