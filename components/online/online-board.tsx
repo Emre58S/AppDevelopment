@@ -77,13 +77,17 @@ export function useBoardLayout(height: number | null) {
     width: w * k,
     height: h * k,
   });
-  /** Kulisse (mit Himmel oben und Wiese unten) genau unter den Karten. */
+  /** Kulisse (mit Himmel oben und Wiese unten) unter den Karten. Ist die Höhe knapp (hohe Kopfleiste), wird `k`
+   *  kleiner als die Breite verlangt – dann wäre die Kulisse schmaler als der Bildschirm und rechts schaute ein
+   *  zweiter Hintergrund heraus (Nutzer 23.12.). Daher nie schmaler als der Bildschirm, um die Kartenmitte vergrößert. */
+  const ks = Math.max(k, (window.width + 2) / W);
+  const midY = origin + ((TOP + BOTTOM) / 2 - TOP) * k;
   const scene = {
     position: "absolute" as const,
-    left: window.width / 2 - (W / 2) * k,
-    top: origin - (TOP + SCENE_PAD) * k,
-    width: W * k,
-    height: (1344 + 2 * SCENE_PAD) * k,
+    left: window.width / 2 - (W / 2) * ks,
+    top: midY - ((TOP + BOTTOM) / 2 + SCENE_PAD) * ks,
+    width: W * ks,
+    height: (1344 + 2 * SCENE_PAD) * ks,
   };
   /** Unterkante des Kopfes (Zurück-Knopf, Schild). */
   const headerBottom = origin + (150 - TOP) * k;

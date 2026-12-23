@@ -18,7 +18,7 @@ alte Punkte stehen mit ihrer alten Nummer (z. B. „← R6b“).
 - [x] Eine Schrift: Fredoka überall (FontFamily), Lizenztext angepasst. Offen: Fehlerschirm (_layout errorButtonText) und
       Symbol-Texte (★ ↻ ×) noch ohne fontFamily.
 - [x] Pfad: Schilder 40 % größer, Zahlen groß mit Kontur. Offen: Wolken-Hinweis scheint zwischen den Kopfleisten-Knöpfen durch.
-- [ ] **Online: „zwei Hintergründe überlappen“ (Nutzer 23.12.)** – Screenshot vom Nutzer steht aus.
+- [x] Online: Kulisse war bei hoher Kopfleiste schmaler als der Bildschirm (rechts Streifen) – jetzt immer volle Breite (online-board.tsx ks).
 - [ ] **Einheitliches Spiel-Design (Nutzer 23.12.):** Banner + Fieber umgestellt; weitere Einblendungen prüfen. Einblendungen wie „Neue Wurfspur“ (hud.tsx Banner: Grundfarbe +
       Atkinson) weichen ab – alle Einblendungen im Pergament-/Holz-Stil mit Fredoka, gleiche Farben, Größen, Plätze.
 - [ ] **Pfad hat zu viel los, Level schwer zu erkennen:** Karte sehr unruhig (Autos, Reifen, Hütten), Level-Schilder
