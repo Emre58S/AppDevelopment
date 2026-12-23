@@ -29,7 +29,7 @@ import { SceneCanvas } from "@/components/game/game-round";
 import { ResultScreen } from "@/components/game/result-screen";
 import { noEmoji, WoodButton, WoodLearn, WoodText, WoodTitle, useIntroOnce } from "@/components/game/wood-ui";
 import { ONLINE_SCENE } from "@/components/game/world-scene";
-import { Banner, FloatingText, type FloatText, ItemCard } from "@/components/game/hud";
+import { Banner, BinNameTags, FloatingText, type FloatText, ItemCard } from "@/components/game/hud";
 import {
   createBus,
   queueBinEvent,
@@ -401,8 +401,10 @@ export function DuelRound({ onAgain, onExit }: { onAgain: () => void; onExit: ()
           world={ONLINE_SCENE}
           guide={false}
           warmItems={queue}
+          nameTags
         />
       )}
+      {ready && <BinNameTags bins={bins} fronts={layout.binFronts} pitch={layout.binPitch} />}
 
       {/* Zwei Wisch-Hälften, je über die ganze Höhe */}
       <View style={styles.halves} pointerEvents={phase === "play" ? "auto" : "none"}>

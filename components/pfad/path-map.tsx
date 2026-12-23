@@ -35,6 +35,8 @@ const TILES: number[] = [
 const SIGN = require("@/assets/pfad/schild.png");
 const SIGN_RATIO = 418 / 360;
 const SIGN_FOOT = 0.93;
+/** Schilder etwas größer als die Steine der Karte (Feedback 23.12.: Level schwer zu erkennen). */
+const SIGN_GROW = 1.2;
 
 /** Wolkenband (tools/wolken.ps1), 1000 × 330 Karten-Einheiten; Unterkante der Bausche bei CLOUD_EDGE. */
 const CLOUDS = require("@/assets/pfad/wolken.png");
@@ -55,7 +57,7 @@ export function pathReveal(stars: CampaignStars): Reveal {
   let top = worldTop(open);
   for (const st of open.stations) {
     const stone = STONES[stationNumber(st.id) - 1];
-    if (stone) top = Math.min(top, stone.y - stone.w * 1.25 * SIGN_RATIO * SIGN_FOOT - 20);
+    if (stone) top = Math.min(top, stone.y - stone.w * SIGN_GROW * 1.25 * SIGN_RATIO * SIGN_FOOT - 20);
   }
   return { world: open.index, edge: top, cut: Math.max(0, top - CLOUD_EDGE + 40) };
 }
@@ -290,7 +292,7 @@ function Spot({
     : `${name}, ${t("campaign.locked")}`;
 
   /** Schild: Breite aus der Karte (Boss etwas größer), Fußpunkt auf dem Weg. */
-  const w = stone.w * scale * (boss ? 1.25 : 1);
+  const w = stone.w * scale * SIGN_GROW * (boss ? 1.25 : 1);
   const h = w * SIGN_RATIO;
   const rotate = tilt.interpolate({ inputRange: [-1, 1], outputRange: ["-9deg", "9deg"] });
   return (

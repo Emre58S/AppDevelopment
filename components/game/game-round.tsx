@@ -18,6 +18,7 @@ import { GameScene } from "@/components/game/game-scene";
 import {
   Banner,
   BinLabels,
+  BinNameTags,
   FeverBanner,
   FloatingText,
   type FloatText,
@@ -1341,6 +1342,7 @@ export function GameRound({
             openLids={mode === "aim" || grabThrow.lidsUp}
             onShown={GRAB_EVERYWHERE ? sky.onShown : undefined}
             warmItems={warmItems}
+            nameTags
           />
         )}
         {sky.element}
@@ -1355,6 +1357,9 @@ export function GameRound({
                 rects={layout.binRects}
                 onActivate={onActivateBin}
               />
+            )}
+            {!swapping && (
+              <BinNameTags bins={bins} fronts={layout.binFronts} pitch={layout.binPitch} />
             )}
             {floats.map((f) => (
               <FloatingText key={f.id} item={f} onDone={onFloatDone} />

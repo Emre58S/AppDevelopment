@@ -46,7 +46,7 @@ import { spinStage } from "@/components/game/hit-juice";
 import { ResultScreen } from "@/components/game/result-screen";
 import { noEmoji, WoodButton, WoodLearn, WoodPill, WoodRules, WoodText, WoodTitle, useIntroOnce } from "@/components/game/wood-ui";
 import { ONLINE_SCENE } from "@/components/game/world-scene";
-import { Banner, FloatingText, type FloatText, HudPill, ScoreBadge } from "@/components/game/hud";
+import { Banner, BinNameTags, FloatingText, type FloatText, HudPill, ScoreBadge } from "@/components/game/hud";
 import {
   createBus,
   queueBinEvent,
@@ -618,9 +618,11 @@ export function SprintRound({
           openLids={grabThrow.lidsUp}
           warmItems={queue}
           onShown={sky.onShown}
+          nameTags
         />
       )}
       {sky.element}
+      {ready && <BinNameTags bins={bins} fronts={layout.binFronts} pitch={layout.binPitch} />}
       {phase === "play" && grabThrow.overlay}
 
       <GestureDetector gesture={grabThrow.gesture}>

@@ -183,6 +183,7 @@ export const GameScene = memo(function GameScene({
   dirt,
   world,
   labels = true,
+  nameTags = false,
 }: {
   layout: GameLayout;
   bins: BinDef[];
@@ -209,6 +210,8 @@ export const GameScene = memo(function GameScene({
   world?: number;
   /** Beschriftung auf den Tonnen (Startschirm: aus, dort hängen Holzschilder davor). */
   labels?: boolean;
+  /** Namen stehen als Text über der Szene (hud.tsx BinLabels) – dann kein aufgedrucktes Schild. */
+  nameTags?: boolean;
 }) {
   const openings = useMemo(
     () =>
@@ -235,7 +238,7 @@ export const GameScene = memo(function GameScene({
             index={i}
             fx={fx}
             bus={bus}
-            label={labels ? binLabelTexture(bin.key, lang) : null}
+            label={labels && !nameTags ? binLabelTexture(bin.key, lang) : null}
             openLid={openLids}
             emblem={scene === "hinterhof"}
             soft={!labels || world !== undefined}

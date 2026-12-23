@@ -6,7 +6,7 @@
 
 import { Feather } from "@expo/vector-icons";
 import { type ReactNode, useEffect, useState } from "react";
-import { Animated, Easing, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { JUICE_FLY_POINTS } from "@/game/juice";
@@ -253,8 +253,74 @@ export function TimerBar({ timeLeft, total }: { timeLeft: number; total: number 
 
 /* ── Tonnen als Tipp-Ziel für Screenreader ─────────────────── */
 
-/** Unsichtbare Flächen über den Tonnen: Screenreader können damit werfen.
- *  Die sichtbare Beschriftung ist auf die Tonnen aufgedruckt (3D-Szene). */
+/** Namen der Tonnen als echte Schrift auf der Tonnenfront (Feedback 23.12.: die aufgedruckte Textur war
+ *  auf dem Handy nur ~8 pt hoch und verwischt). Blendet nach dem Kamera-Einflug ein. Die Szene zeigt dann
+ *  kein aufgedrucktes Schild (GameScene `nameTags`). */
+export function BinNameTags({
+  bins,
+  fronts,
+  pitch,
+}: {
+  bins: BinDef[];
+  fronts: { x: number; y: number }[];
+  pitch: number;
+}) {
+  const { t } = useI18n();
+  const { reduceMotion } = useAppSettings();
+  // Erst nach dem Kamera-Einflug (~1,1 s, game-scene.tsx CameraRig) – ohne Einflug (weniger Bewegung) sofort
+  const [fade] = useState(() => new Animated.Value(reduceMotion ? 1 : 0));
+  useEffect(() => {
+    if (reduceMotion) return;
+    const anim = Animated.timing(fade, { toValue: 1, duration: 250, delay: 1150, useNativeDriver: true });
+    anim.start();
+    return () => anim.stop();
+  }, [fade, reduceMotion]);
+  // Breite: Abstand der Tonnen minus etwas Luft, damit sich Nachbarschilder nie berühren
+  const tagW = Math.max(60, pitch - 6);
+  // Eine Schriftgröße für alle Schilder (gleich hoch): passend für den längsten Namen.
+  // Fredoka Bold ist im Mittel ~0,52 em breit (gemessen an „Gelber Sack“); 2 × 6 px Innenrand + Rahmen.
+  const avail = tagW - 15;
+  const names = bins.map((b) => t(b.labelKey));
+  const longest = Math.max(...names.map((n) => n.length), 4);
+  const oneLine = avail / (0.52 * longest);
+  // Wird es zu klein (viele Tonnen), brechen Namen um („Gelber / Sack“) – dann alle Schilder zweizeilig hoch
+  const twoLines = oneLine < 12;
+  const longestWord = Math.max(...names.flatMap((n) => n.split(/[\s-]/).map((w) => w.length)), 4);
+  const fontSize = Math.max(10, Math.min(twoLines ? 14 : 16, twoLines ? avail / (0.52 * longestWord) : oneLine));
+  const lineHeight = Math.round(fontSize * 1.2);
+  const tagH = (twoLines ? 2 * lineHeight : lineHeight) + 6;
+  return (
+    <>
+      {names.map((name, i) => {
+        const p = fronts[i];
+        if (!p) return null;
+        return (
+          <Animated.View
+            key={`tag-${bins[i].key}`}
+            pointerEvents="none"
+            importantForAccessibility="no-hide-descendants"
+            accessibilityElementsHidden
+            style={[styles.binTagWrap, { left: p.x - tagW / 2, top: p.y - tagH / 2, width: tagW, opacity: fade }]}
+          >
+            <View style={[styles.binTag, { height: tagH, borderRadius: twoLines ? 10 : Radius.pill }]}>
+              <Text
+                allowFontScaling={false}
+                numberOfLines={twoLines ? 2 : 1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
+                style={[styles.binTagText, { fontSize, lineHeight }]}
+              >
+                {name}
+              </Text>
+            </View>
+          </Animated.View>
+        );
+      })}
+    </>
+  );
+}
+
+/** Unsichtbare Flächen über den Tonnen: Screenreader können damit werfen (sichtbar: BinNameTags). */
 export function BinLabels({
   bins,
   rects,
@@ -933,6 +999,20 @@ const styles = StyleSheet.create({
   timerText: { minWidth: 36, textAlign: "right", fontVariant: ["tabular-nums"] },
 
   binTarget: { position: "absolute" },
+  // Tonnen-Namen: gleiche Holz-/Pergament-Sprache wie die übrige Spielanzeige, aber deckend (Lesbarkeit)
+  binTagWrap: { position: "absolute", alignItems: "center" },
+  binTag: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    // Alle Schilder gleich breit (Abstand der Tonnen) – wirkt ruhiger als Inhaltsbreite
+    alignSelf: "stretch",
+    paddingHorizontal: 6,
+    backgroundColor: "#FBEBCB",
+    borderWidth: 1.5,
+    borderColor: "#7A4A24",
+  },
+  binTagText: { flexShrink: 1, fontFamily: "Fredoka_700Bold", color: "#3E220C", textAlign: "center" },
 
   itemWrap: { alignItems: "center", gap: 6 },
   // Plastischer: Blase links, dicker Rand unten wie ein Knopf

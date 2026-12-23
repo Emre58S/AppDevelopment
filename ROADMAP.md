@@ -9,6 +9,12 @@ alte Punkte stehen mit ihrer alten Nummer (z. B. „← R6b“).
 
 - [x] Schrift auf den Tonnen deutlicher, einheitliche Höhe, „P“-Glitch (Kerbe im P: GDI+-Füllmodus
       Alternate bei überlappenden Fredoka-Formen → Winding). Schild 0,6 → 0,76 breit, eine Größe je Sprache.
+- [x] Nutzer 23.12.: Schrift auf den Tonnen „kaum erkennbar, verwischt“ → Namen jetzt als echte Schrift
+      (hud.tsx BinNameTags, Pergament-Schild, gleich hoch/breit, bei vielen Tonnen zweizeilig) in Üben/Pfad, Sprint,
+      Ghost, Duell. Trick/Parcours behalten das aufgedruckte Schild (Tonnen bewegen sich dort).
+- [x] Pfad-Schilder 20 % größer (path-map.tsx SIGN_GROW).
+- [ ] **Einheitliches Spiel-Design (Nutzer 23.12.):** Einblendungen wie „Neue Wurfspur“ (hud.tsx Banner: Grundfarbe +
+      Atkinson) weichen ab – alle Einblendungen im Pergament-/Holz-Stil mit Fredoka, gleiche Farben, Größen, Plätze.
 - [ ] **Pfad hat zu viel los, Level schwer zu erkennen:** Karte sehr unruhig (Autos, Reifen, Hütten), Level-Schilder
       klein und braun auf braunem Weg. Ideen: Stationen als große runde, farbige Knöpfe mit Zahl (aktuelles Level
       hervorgehoben, erledigte mit Haken/Sternen), Hintergrund ruhiger/abgedunkelt. Erst Bild an den Nutzer.
