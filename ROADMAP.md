@@ -29,8 +29,8 @@ alte Punkte stehen mit ihrer alten Nummer (z. B. „← R6b“).
       + Atkinson Hyperlegible (Fließtext, `FontFamily` in constants/theme.ts) – dazu Schrift in Bildern (Schilder, Karten).
       Klären, welche Schrift als „Pixel“ wirkt (evtl. kleine, unscharfe Schrift in Bildern wie den Pfad-Schildern).
       Ziel: eine Schriftfamilie (Fredoka) überall, Atkinson nur, wenn Lesbarkeit es verlangt.
-- [ ] **Musik fröhlicher (wie Mario Kart):** assets/sounds/music/menu.wav, game.wav, endspurt.wav – schneller, Dur, hüpfender
-      Bass. Neue Stücke nötig (selbst erzeugt oder freie Lizenz, in Lizenzen eintragen). Material-Klänge bleiben unverändert.
+- [x] **Musik fröhlicher (wie Mario Kart):** neues, selbst erzeugtes Stück (scripts/generate-music.mjs): eigene Melodie, 140 BPM,
+      Schlagzeug, Oktav-Bass, Akkord-Tupfer, Wendung As–B–C; ungenutzte game/endspurt.wav entfernt. Material-Klänge unverändert.
 
 ## Letzter Lauf (7.11., bis 15 Uhr) – erledigt und noch offen
 
