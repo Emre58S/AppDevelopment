@@ -266,6 +266,7 @@ export function BinNameTags({
   fronts,
   width,
   skip,
+  instant,
 }: {
   bins: BinDef[];
   fronts: { x: number; y: number }[];
@@ -273,35 +274,29 @@ export function BinNameTags({
   width: number;
   /** Rollende Tonnen (Trick/Parcours) behalten ihr aufgedrucktes Schild – dort kein Text-Schild. */
   skip?: (i: number) => boolean;
+  /** Runde mit Vorhang (useSkyCover): Schilder sofort da – sie erscheinen mit allem anderen zugleich. */
+  instant?: boolean;
 }) {
   const { t } = useI18n();
   const { reduceMotion } = useAppSettings();
   // Erst nach dem Kamera-Einflug (~1,1 s, game-scene.tsx CameraRig) – ohne Einflug (weniger Bewegung) sofort
-  const [fade] = useState(() => new Animated.Value(reduceMotion ? 1 : 0));
+  const [fade] = useState(() => new Animated.Value(reduceMotion || instant ? 1 : 0));
   useEffect(() => {
-    if (reduceMotion) return;
+    if (reduceMotion || instant) return;
     const anim = Animated.timing(fade, { toValue: 1, duration: 250, delay: 1150, useNativeDriver: true });
     anim.start();
     return () => anim.stop();
-  }, [fade, reduceMotion]);
+  }, [fade, reduceMotion, instant]);
   const tagW = Math.max(40, width);
-  // Eine Schriftgröße für alle Schilder (gleich hoch): passend für den längsten Namen.
-  // Fredoka Bold ist im Mittel ~0,52 em breit (gemessen an „Gelber Sack“); 2 × 1 px Innenrand + Rahmen.
+  // Immer EINE Zeile, nie getrennt („Sondermüll“, nicht „Sonder- / müll“; Nutzer 24.12.) und eine Schriftgröße für
+  // alle Schilder (gleich hoch): passend für den längsten Namen. Fredoka Bold ~0,54 em je Zeichen (mit Umlauten);
+  // 2 × 1 px Innenrand + Rahmen. Bei vielen schmalen Tonnen verkleinert iOS notfalls weiter (adjustsFontSizeToFit).
   const avail = tagW - 5;
-  const full = bins.map((b) => t(b.labelKey));
-  const longest = Math.max(...full.map((n) => n.length), 4);
-  const oneLine = avail / (0.52 * longest);
-  // Wird es zu klein (viele Tonnen), brechen Namen um („Gelber / Sack“) – dann alle Schilder zweizeilig hoch
-  const twoLines = oneLine < 12;
-  const wordLen = (list: string[]) => Math.max(...list.flatMap((n) => n.split(/[\s-]/).map((w) => w.length)), 4);
-  // Sehr schmale Tonnen (5–6 nebeneinander): lange „…müll“-Wörter mit Bindestrich trennen („Sonder- / müll“)
-  const hyphenate = twoLines && avail / (0.6 * wordLen(full)) < 10;
-  const names = hyphenate ? full.map((n) => n.replace(/(\S{3,})(müll)\b/i, "$1-\n$2")) : full;
-  const longestWord = wordLen(names.map((n) => n.replace("\n", " ")));
-  // Einzelwort etwas strenger gerechnet (0,58 em): ein Wort darf nie mitten durch umbrechen („Restmü / ll“)
-  const fontSize = Math.max(8, Math.min(twoLines ? 14 : 16, twoLines ? avail / (0.58 * longestWord) : oneLine));
+  const names = bins.map((b) => t(b.labelKey));
+  const longest = Math.max(...names.map((n) => n.length), 4);
+  const fontSize = Math.max(7, Math.min(16, avail / (0.54 * longest)));
   const lineHeight = Math.round(fontSize * 1.2);
-  const tagH = (twoLines ? 2 * lineHeight : lineHeight) + 6;
+  const tagH = lineHeight + 6;
   return (
     <>
       {names.map((name, i) => {
@@ -315,12 +310,12 @@ export function BinNameTags({
             accessibilityElementsHidden
             style={[styles.binTagWrap, { left: p.x - tagW / 2, top: p.y - tagH / 2, width: tagW, opacity: fade }]}
           >
-            <View style={[styles.binTag, { height: tagH, borderRadius: twoLines ? 10 : Radius.pill }]}>
+            <View style={[styles.binTag, { height: tagH, borderRadius: 8 }]}>
               <Text
                 allowFontScaling={false}
-                numberOfLines={twoLines ? 2 : 1}
+                numberOfLines={1}
                 adjustsFontSizeToFit
-                minimumFontScale={0.8}
+                minimumFontScale={0.7}
                 style={[styles.binTagText, { fontSize, lineHeight }]}
               >
                 {name}

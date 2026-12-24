@@ -565,8 +565,7 @@ export function ParcoursRound({
             nameTags
           />
         )}
-        {sky.element}
-        {ready && <BinNameTags bins={bins} fronts={layout.binFronts} width={layout.binFrontW} skip={(i) => !!slideOf(trick?.binSlide, i)} />}
+        {ready && <BinNameTags bins={bins} fronts={layout.binFronts} width={layout.binFrontW} instant={backyard} skip={(i) => !!slideOf(trick?.binSlide, i)} />}
         {playing && grabThrow.overlay}
         <GestureDetector gesture={grabThrow.gesture}>
           <View style={StyleSheet.absoluteFill} pointerEvents={playing ? "auto" : "none"} accessible accessibilityLabel={t("ghost.swipe")} />
@@ -692,6 +691,8 @@ export function ParcoursRound({
             )}
           </ResultScreen>
         )}
+        {/* Vorhang zuletzt: deckt Szene UND Anzeigen, bis alles fertig ist */}
+        {sky.element}
       </View>
     </>
   );

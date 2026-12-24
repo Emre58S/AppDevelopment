@@ -222,7 +222,8 @@ export function TrickRound({
   }, [cover]);
   useEffect(() => {
     // Falls die Meldung der Szene ausbleibt, nie verdeckt hängen bleiben
-    const id = setTimeout(showScene, 1800);
+    // (die Szene wartet auf ihre Texturen – etwas Luft lassen)
+    const id = setTimeout(showScene, 3500);
     return () => clearTimeout(id);
   }, [showScene]);
   // Spin-Anzeiger (Stufe 0–3 + Richtung), nur bei Stufenwechsel neu gezeichnet
@@ -839,7 +840,7 @@ export function TrickRound({
             nameTags
           />
         )}
-        {ready && <BinNameTags bins={bins} fronts={layout.binFronts} width={layout.binFrontW} skip={(i) => !!slideOf(trick?.binSlide, i)} />}
+        {ready && <BinNameTags bins={bins} fronts={layout.binFronts} width={layout.binFrontW} instant={backyard} skip={(i) => !!slideOf(trick?.binSlide, i)} />}
         {covered && (
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: "#8CCBEF", opacity: cover }]}>
             <WorldSceneCover world={TRICK_SCENE} layout={layout} width={screenW} />

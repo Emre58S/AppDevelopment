@@ -104,8 +104,9 @@ export function computeLayout(
   // y 0,23–1,13), etwas über ihrer Mitte – liegt auf der Tonne, ragt weder seitlich noch unten heraus (Nutzer 24.12.)
   const TAG_Y = 0.76;
   const binFronts = bins.map((b) => toScreen(new THREE.Vector3(b.x, TAG_Y, b.z + 0.5)));
-  // Etwas breiter als die Platte (0,74), aber deutlich schmaler als der Körper (~0,98) – Rand der Tonne bleibt sichtbar
-  const binFrontW = toScreen(new THREE.Vector3(0.37, TAG_Y, 0.5)).x - toScreen(new THREE.Vector3(-0.37, TAG_Y, 0.5)).x;
+  // Etwa 90 % der sichtbaren Tonnenbreite (im Bild nachgemessen: Halbbreite 0,52) – schmaler Rand der Tonne bleibt
+  // sichtbar, Name passt einzeilig und groß
+  const binFrontW = toScreen(new THREE.Vector3(0.52, TAG_Y, 0.5)).x - toScreen(new THREE.Vector3(-0.52, TAG_Y, 0.5)).x;
 
   // Item: auf dem Sichtstrahl durch (0, ITEM_NDC_Y), 38 % des Weges zur Szene.
   const ray = new THREE.Vector3(0, itemNdcY, 0.5).unproject(cam).sub(position).normalize();

@@ -43,13 +43,16 @@ function CameraRig({
   layout,
   fx,
   calm,
+  noIntro = false,
 }: {
   layout: GameLayout;
   fx: FxRef;
   calm: boolean;
+  /** Ohne Einflug: Kamera steht sofort (Runde mit Vorhang – alles erscheint zugleich). */
+  noIntro?: boolean;
 }) {
   const rig = useRef({
-    intro: calm ? 1 : 0,
+    intro: calm || noIntro ? 1 : 0,
     zoom: 0,
     logged: false,
     look: layout.camera.target.clone(),
@@ -184,6 +187,7 @@ export const GameScene = memo(function GameScene({
   world,
   labels = true,
   nameTags = false,
+  noIntro = false,
 }: {
   layout: GameLayout;
   bins: BinDef[];
@@ -196,6 +200,8 @@ export const GameScene = memo(function GameScene({
   lang: Language;
   /** Szene dieser Runde (bestimmt auch die Tonnen). */
   scene: SceneKind;
+  /** Kein Kamera-Einflug (Runde mit Vorhang: Szene, Anzeigen und Schilder erscheinen zugleich, Nutzer 24.12.). */
+  noIntro?: boolean;
   /** Gepunktete Flugbahn zur anvisierten Tonne (aus im Zielwurf). */
   guide?: boolean;
   /** Zielwurf: Deckel stehen offen (und zählen für die Physik), Flugbahn-Vorschau beim Zurückziehen. */
@@ -224,7 +230,7 @@ export const GameScene = memo(function GameScene({
 
   return (
     <>
-      <CameraRig layout={layout} fx={fx} calm={calm} />
+      <CameraRig layout={layout} fx={fx} calm={calm} noIntro={noIntro} />
       <Stage fever={fever} calm={calm} kind={scene} dirt={dirt} world={world} />
       {world !== undefined && (WORLD_SCENES[world] ? <WorldScene world={world} layout={layout} /> : <WorldBackdrop world={world} camZ={layout.camera.position.z} />)}
 

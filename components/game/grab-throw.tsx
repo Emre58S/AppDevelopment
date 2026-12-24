@@ -239,10 +239,12 @@ export function useSkyCover(active: boolean) {
   }, [cover]);
   useEffect(() => {
     // Falls die Meldung der Szene ausbleibt, nie verdeckt hängen bleiben
-    const id = setTimeout(onShown, 3000);
+    // (die Szene wartet auf ihre Texturen – etwas Luft lassen)
+    const id = setTimeout(onShown, 3500);
     return () => clearTimeout(id);
   }, [onShown]);
   const element = covered ? (
+    // lässt Tipper durch – das X (Runde verlassen) muss immer gehen
     <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: "#8CCBEF", opacity: cover }]} />
   ) : null;
   return { element, onShown, revealed };

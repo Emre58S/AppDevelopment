@@ -11,6 +11,8 @@ import * as THREE from "three";
 
 import { type GameLayout } from "@/game/layout";
 
+import { loadTracked } from "./texture-tracker";
+
 /** Gemaltes Level-Bild: Größe, Breite einer gemalten Tonne, deren Unterkante (y) und die Mitte der Reihe (x). */
 type FullScene = { src: number; w: number; h: number; binW: number; binBottom: number; centerX: number; cover?: number };
 
@@ -54,8 +56,7 @@ function load(src: number) {
   if (!entry) {
     let done = () => {};
     const ready = new Promise<void>((resolve) => (done = resolve));
-    // R3F (native) lädt Asset-Module über expo-asset – Modul-ID als „URL“ (wie bin-label-textures.ts)
-    const tex = new THREE.TextureLoader().load(src as unknown as string, () => done(), undefined, () => done());
+    const tex = loadTracked(src, () => done());
     tex.colorSpace = THREE.SRGBColorSpace;
     // Bild wird kaum verkleinert gezeigt: ohne Mipmaps ein Drittel weniger Grafikspeicher und schnelleres Hochladen
     tex.generateMipmaps = false;

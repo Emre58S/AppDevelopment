@@ -491,8 +491,7 @@ function GhostRace({
           nameTags
         />
       )}
-      {sky.element}
-      {ready && <BinNameTags bins={bins} fronts={layout.binFronts} width={layout.binFrontW} />}
+      {ready && <BinNameTags bins={bins} fronts={layout.binFronts} width={layout.binFrontW} instant />}
       {phase === "play" && grabThrow.overlay}
 
       <GestureDetector gesture={grabThrow.gesture}>
@@ -648,6 +647,8 @@ function GhostRace({
           onMenu={onExit}
         />
       )}
+      {/* Vorhang zuletzt: deckt Szene UND Anzeigen, bis alles fertig ist */}
+      {sky.element}
     </View>
   );
 }

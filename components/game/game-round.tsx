@@ -11,6 +11,7 @@ import { cancelSlowMotion, createFx, hitStop, punch, shake } from "@/components/
 import { GRAB_EVERYWHERE, JUICE_PATH, JUICE_FLY_POINTS, JUICE_SOFT_RIM } from "@/game/juice";
 import { ItemPill } from "./backyard-hud";
 import { GRAB_LAYOUT, type GrabSpin, useGrabThrow, useSkyCover } from "./grab-throw";
+import { texturesPending } from "./texture-tracker";
 import { MissRing, spinStage } from "./hit-juice";
 import { BinHint, type Hint } from "./bin-hint";
 import { StarMeter } from "./star-meter";
@@ -1345,7 +1346,6 @@ export function GameRound({
             nameTags
           />
         )}
-        {sky.element}
         {ready && !showEnd && (
           <>
             {GRAB_EVERYWHERE && grabThrow.overlay}
@@ -1359,7 +1359,7 @@ export function GameRound({
               />
             )}
             {!swapping && (
-              <BinNameTags bins={bins} fronts={layout.binFronts} width={layout.binFrontW} />
+              <BinNameTags bins={bins} fronts={layout.binFronts} width={layout.binFrontW} instant={GRAB_EVERYWHERE} />
             )}
             {floats.map((f) => (
               <FloatingText key={f.id} item={f} onDone={onFloatDone} />
@@ -1503,18 +1503,26 @@ export function GameRound({
             online={!station && !daily ? (mode === "time" ? "sprint" : mode === "survival" ? "survival" : undefined) : undefined}
           />
         )}
+        {/* Vorhang zuletzt: deckt Szene UND Anzeigen, bis alles fertig ist – dann erscheint alles zugleich */}
+        {sky.element}
       </View>
     </GestureDetector>
   );
 }
 /** Die 3D-Fläche. Eigene memo-Komponente: Punkte, Lob, „+10“ und Timer
  *  rendern nur das HUD neu – die Canvas (und R3F) bleiben unberührt. */
-/** Meldet einmal, wenn die Szene ein paar Bilder gezeichnet hat (vorher baut sie sich sichtbar auf). */
+/** Meldet einmal, wenn die Szene fertig ist: ein paar Bilder gezeichnet (Shader, erste Modelle) und alle Texturen
+ *  geladen – dann erscheint alles auf einmal (Nutzer 24.12.). Die Kamera fliegt dabei nicht ein (noIntro). */
 function FirstFrames({ onShown }: { onShown: () => void }) {
   const frames = useRef(0);
+  const sent = useRef(false);
   useFrame(() => {
-    // Erst nach dem Aufbau aufdecken (Shader, erste Modelle) – das Haken passiert dahinter
-    if (frames.current < 24 && ++frames.current === 24) onShown();
+    if (sent.current) return;
+    frames.current++;
+    if (frames.current >= 24 && !texturesPending()) {
+      sent.current = true;
+      onShown();
+    }
   });
   return null;
 }
@@ -1543,7 +1551,7 @@ export const SceneCanvas = memo(function SceneCanvas({
         )
       }
     >
-      <GameScene {...scene} />
+      <GameScene {...scene} noIntro={scene.noIntro ?? !!onShown} />
       {onShown && <FirstFrames onShown={onShown} />}
     </Canvas>
   );

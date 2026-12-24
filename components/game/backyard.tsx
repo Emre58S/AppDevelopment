@@ -11,6 +11,7 @@ import * as THREE from "three";
 import { CAMERA_FOV } from "@/game/layout";
 
 import { lowpoly } from "./materials";
+import { loadTracked } from "./texture-tracker";
 
 const FENCE_Z = -2.5;
 
@@ -39,7 +40,7 @@ function paintedMap(src: number) {
   let tex = paintedTextures.get(src);
   if (!tex) {
     // R3F (native) lädt Asset-Module über expo-asset – Modul-ID als „URL“ (wie bin-label-textures.ts)
-    tex = new THREE.TextureLoader().load(src as unknown as string);
+    tex = loadTracked(src);
     tex.colorSpace = THREE.SRGBColorSpace;
     paintedTextures.set(src, tex);
   }
@@ -55,7 +56,7 @@ function groundMap(source: number, rx: number, ry: number) {
   const key = `${source}|${rx}|${ry}`;
   let tex = groundCache.get(key);
   if (!tex) {
-    tex = new THREE.TextureLoader().load(source as unknown as string);
+    tex = loadTracked(source);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.wrapS = tex.wrapT = THREE.MirroredRepeatWrapping;
     tex.repeat.set(rx, ry);
