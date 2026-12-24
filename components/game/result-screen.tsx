@@ -87,6 +87,8 @@ export function ResultScreen({
   nextLabel,
   nextIcon = "play",
   onNext,
+  onAgain,
+  againLabel,
 }: {
   title: string;
   /** 0–3; `null` = keine Sterne anzeigen. */
@@ -104,6 +106,9 @@ export function ResultScreen({
   nextLabel: string;
   nextIcon?: "play" | "rotate-ccw";
   onNext: () => void;
+  /** Zweiter Knopf (Holz, mit Pfeil): z. B. „Nochmal“, wenn der blaue Knopf „Weiter“ ist – ersetzt „Teilen“. */
+  onAgain?: () => void;
+  againLabel?: string;
 }) {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
@@ -183,7 +188,15 @@ export function ResultScreen({
               <Fill source={ART.wood} />
               <FontAwesome name="home" size={30} color={INK} />
             </Pressable>
-            {onShare && (
+            {onAgain && againLabel ? (
+              <Pressable accessibilityRole="button" onPress={tap(onAgain)} style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
+                <Fill source={ART.wood} />
+                <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.actionText, styles.woodText]}>
+                  {againLabel}
+                </Text>
+                <FontAwesome name="rotate-left" size={16} color={INK} />
+              </Pressable>
+            ) : onShare && (
               <Pressable accessibilityRole="button" onPress={tap(onShare)} style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
                 <Fill source={ART.wood} />
                 <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.actionText, styles.woodText]}>

@@ -279,7 +279,8 @@ const yard = (id: number, rest: Omit<TrickLevel, "id" | "scene">): TrickLevel =>
 
 /** Die 12 Hinterhof-Level (Trickwurf-Reiter): Hindernisse, die in den Garten gehören – leicht nach schwer.
  *  Tonnen im Hinterhof: 0 = Bio, 1 = Papier, 2 = Gelber Sack. */
-export const BACKYARD_LEVELS: TrickLevel[] = [
+/** Alle gebauten Hinterhof-Level (Fairness-Test prüft alle). */
+export const BACKYARD_LEVELS_ALL: TrickLevel[] = [
   yard(101, { target: 1, props: [gardenSwing(4.8)], requires: [0], bonus: "firstTry", task: "trick.task.swing" }),
   yard(102, { target: 1, props: [trampoline(0)], requires: [0], bonus: "swish", task: "trick.task.trampoline" }),
   yard(103, { target: 1, props: [fence()], requires: [], bonus: "firstTry", task: "trick.task.garden" }),
@@ -293,6 +294,9 @@ export const BACKYARD_LEVELS: TrickLevel[] = [
   yard(111, { target: 1, props: [fence()], requires: [], binFlap: { period: 2.8 }, bonus: "firstTry", task: "trick.task.fenceFlap" }),
   yard(112, { target: 0, props: [trampoline(-TRAMP_SIDE)], requires: [0], binFlap: { period: 2.8 }, bonus: "firstTry", task: "trick.task.trampolineFlap" }),
 ];
+
+/** Spielbar: erst einmal nur 3 Level pro Welt (Nutzer 24.12.) – die übrigen bleiben gebaut und getestet. */
+export const BACKYARD_LEVELS: TrickLevel[] = BACKYARD_LEVELS_ALL.slice(0, 3);
 
 export const TRICK_LEVELS: TrickLevel[] = [
   // ── Leicht ──

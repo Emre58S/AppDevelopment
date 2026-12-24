@@ -22,7 +22,7 @@ import {
   mirrorLevel,
   PARCOURS,
   parcoursLane,
-  BACKYARD_LEVELS,
+  BACKYARD_LEVELS_ALL,
   starsFor,
   TRICK_LEVELS,
   type TrickLevel,
@@ -94,7 +94,7 @@ function expectFair(level: Level, mass: Mass = "normal") {
 
 const cases: [string, Level][] = [
   ...TRICK_LEVELS.map((l): [string, Level] => [`Level ${l.id}`, l]),
-  ...BACKYARD_LEVELS.map((l): [string, Level] => [`Hof ${l.id}`, l]),
+  ...BACKYARD_LEVELS_ALL.map((l): [string, Level] => [`Hof ${l.id}`, l]),
   ...DAILY_TEMPLATES.map((l, i): [string, Level] => [`Tages-Vorlage ${i + 1}`, l]),
   // Parcours: Zieltonne kommt vom Gegenstand – fair für jede der 3 Tonnen
   ...PARCOURS.flatMap((p) =>

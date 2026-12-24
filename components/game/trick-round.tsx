@@ -121,8 +121,10 @@ export function TrickRound({
 }) {
   const isLast =
     !random && (daily || level.id === TRICK_LEVELS[TRICK_LEVELS.length - 1].id || level.id === BACKYARD_LEVELS[BACKYARD_LEVELS.length - 1].id);
-  /** Nummer 1…12 eines Hinterhof-Levels (0 = keins). */
+  /** Nummer 1…3 eines Hinterhof-Levels (0 = keins). */
   const yardNo = BACKYARD_LEVELS.findIndex((l) => l.id === level.id) + 1;
+  /** Hinterhof-Level mit Nachfolger: Ergebnis bietet „Weiter“. */
+  const canGoOn = yardNo > 0 && yardNo < BACKYARD_LEVELS.length && !daily && !random;
   const insets = useSafeAreaInsets();
   const { scheme } = useAppTheme();
   const { t, lang, itemName, itemFact } = useI18n();
@@ -930,9 +932,12 @@ export function TrickRound({
             onShare={() => {
               Share.share({ message: t("result.shareTrick", { stars: result.stars }) }).catch(() => undefined);
             }}
-            nextLabel={t("result.again")}
-            nextIcon="rotate-ccw"
-            onNext={onRetry}
+            // Geschafft und es gibt ein nächstes Level: blau „Weiter“, daneben „Nochmal“ (Nutzer 24.12.)
+            nextLabel={canGoOn ? t("result.next") : t("result.again")}
+            nextIcon={canGoOn ? "play" : "rotate-ccw"}
+            onNext={canGoOn ? onNext : onRetry}
+            onAgain={canGoOn ? onRetry : undefined}
+            againLabel={t("result.again")}
           />
         )}
         {result && !backyard && (
