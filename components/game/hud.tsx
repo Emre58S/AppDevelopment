@@ -269,7 +269,7 @@ export function BinNameTags({
 }: {
   bins: BinDef[];
   fronts: { x: number; y: number }[];
-  /** Breite des Tonnenkörpers auf Schildhöhe (layout.binFrontW) – Schild ragt nicht seitlich heraus. */
+  /** Breite der Frontplatte auf Schildhöhe (layout.binFrontW) – Schild liegt auf der Tonne, ragt nicht heraus. */
   width: number;
   /** Rollende Tonnen (Trick/Parcours) behalten ihr aufgedrucktes Schild – dort kein Text-Schild. */
   skip?: (i: number) => boolean;
@@ -286,8 +286,8 @@ export function BinNameTags({
   }, [fade, reduceMotion]);
   const tagW = Math.max(40, width);
   // Eine Schriftgröße für alle Schilder (gleich hoch): passend für den längsten Namen.
-  // Fredoka Bold ist im Mittel ~0,52 em breit (gemessen an „Gelber Sack“); 2 × 6 px Innenrand + Rahmen.
-  const avail = tagW - 9;
+  // Fredoka Bold ist im Mittel ~0,52 em breit (gemessen an „Gelber Sack“); 2 × 1 px Innenrand + Rahmen.
+  const avail = tagW - 5;
   const full = bins.map((b) => t(b.labelKey));
   const longest = Math.max(...full.map((n) => n.length), 4);
   const oneLine = avail / (0.52 * longest);
@@ -298,8 +298,8 @@ export function BinNameTags({
   const hyphenate = twoLines && avail / (0.6 * wordLen(full)) < 10;
   const names = hyphenate ? full.map((n) => n.replace(/(\S{3,})(müll)\b/i, "$1-\n$2")) : full;
   const longestWord = wordLen(names.map((n) => n.replace("\n", " ")));
-  // Einzelwort etwas strenger gerechnet (0,6 em): ein Wort darf nie mitten durch umbrechen („Restmü / ll“)
-  const fontSize = Math.max(8, Math.min(twoLines ? 14 : 16, twoLines ? avail / (0.6 * longestWord) : oneLine));
+  // Einzelwort etwas strenger gerechnet (0,58 em): ein Wort darf nie mitten durch umbrechen („Restmü / ll“)
+  const fontSize = Math.max(8, Math.min(twoLines ? 14 : 16, twoLines ? avail / (0.58 * longestWord) : oneLine));
   const lineHeight = Math.round(fontSize * 1.2);
   const tagH = (twoLines ? 2 * lineHeight : lineHeight) + 6;
   return (
@@ -1020,7 +1020,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     // Alle Schilder gleich breit (Abstand der Tonnen) – wirkt ruhiger als Inhaltsbreite
     alignSelf: "stretch",
-    paddingHorizontal: 3,
+    paddingHorizontal: 1,
     backgroundColor: GAME_PARCHMENT,
     borderWidth: 1.5,
     borderColor: GAME_WOOD,

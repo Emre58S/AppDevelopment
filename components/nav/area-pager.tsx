@@ -101,7 +101,8 @@ export function AreaPager({
           {children.map((render, i) => (
             <View
               key={i}
-              style={{ width }}
+              // Jede Seite schneidet ab: sonst ragte eine breite Kulisse (Regal) in die Nachbarseite (Online) hinein (Nutzer 24.12.)
+              style={{ width, overflow: "hidden" }}
               importantForAccessibility={i === index ? "auto" : "no-hide-descendants"}
               accessibilityElementsHidden={i !== index}
             >

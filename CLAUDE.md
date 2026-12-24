@@ -206,5 +206,9 @@ wenig Deutsch, nie strafend.
   Faltachse drehen (z-Drehung), nicht in der Ebene (y-Drehung) überlappen lassen.
 - Tester-Texte: beim Kürzen von Hinweisen bleiben Folgen/Anreize erhalten („kann neu hinzugefügt werden“, „mehr Sterne“) –
   Kürzen nur bei Füllwörtern; ein Vortest lehnte sonst ab.
+- AreaPager (Pfad/Trickwurf/Online/Regal) legt die Bereiche nebeneinander: breite Kulissen ragten in die Nachbarseite
+  (Regal → Online, erst nach dem ersten Regal-Besuch) – jede Seite schneidet jetzt ab (overflow hidden).
+- Tonnen-Namensschilder (BinNameTags) sitzen auf der Frontplatte (y 0,76, 0,74 breit) – Nutzer wollte sie „auf der Tonne“,
+  nicht tonnenbreit unten.
 - Web-Server für Bilder: ein mit `&` gestarteter Server hält Port 8095 und liefert nur leere Seiten – vor dem Neustart den
   Prozess auf dem Port beenden (TaskStop reicht nicht), dann mit run_in_background starten.

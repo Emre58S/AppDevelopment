@@ -100,11 +100,12 @@ export function computeLayout(
     toScreen(new THREE.Vector3(b.x, BIN_OPENING_Y + 0.1, b.z)),
   );
 
-  // Namensschild als Text (hud.tsx BinLabels): Mitte der Front, wo das aufgedruckte Schild im Hinterhof-Look sitzt (trash-bin.tsx emblem)
-  const binFronts = bins.map((b) => toScreen(new THREE.Vector3(b.x, 0.55, b.z + 0.48)));
-  // Körperbreite auf Schildhöhe (trash-bin.tsx: unten 0,9, oben 1,06 bei 1,42 Höhe) – Schild genau so breit wie die Tonne
-  const FRONT_HALF = (0.9 + (0.16 * 0.55) / 1.42) / 2;
-  const binFrontW = toScreen(new THREE.Vector3(FRONT_HALF, 0.55, 0.48)).x - toScreen(new THREE.Vector3(-FRONT_HALF, 0.55, 0.48)).x;
+  // Namensschild als Text (hud.tsx BinNameTags): auf der eingelassenen Frontplatte (trash-bin.tsx: 0,68 breit,
+  // y 0,23–1,13), etwas über ihrer Mitte – liegt auf der Tonne, ragt weder seitlich noch unten heraus (Nutzer 24.12.)
+  const TAG_Y = 0.76;
+  const binFronts = bins.map((b) => toScreen(new THREE.Vector3(b.x, TAG_Y, b.z + 0.5)));
+  // Etwas breiter als die Platte (0,74), aber deutlich schmaler als der Körper (~0,98) – Rand der Tonne bleibt sichtbar
+  const binFrontW = toScreen(new THREE.Vector3(0.37, TAG_Y, 0.5)).x - toScreen(new THREE.Vector3(-0.37, TAG_Y, 0.5)).x;
 
   // Item: auf dem Sichtstrahl durch (0, ITEM_NDC_Y), 38 % des Weges zur Szene.
   const ray = new THREE.Vector3(0, itemNdcY, 0.5).unproject(cam).sub(position).normalize();
