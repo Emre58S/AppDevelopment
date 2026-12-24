@@ -104,9 +104,12 @@ export function computeLayout(
   // y 0,23–1,13), etwas über ihrer Mitte – liegt auf der Tonne, ragt weder seitlich noch unten heraus (Nutzer 24.12.)
   const TAG_Y = 0.76;
   const binFronts = bins.map((b) => toScreen(new THREE.Vector3(b.x, TAG_Y, b.z + 0.5)));
-  // Etwa 90 % der sichtbaren Tonnenbreite (im Bild nachgemessen: Halbbreite 0,52) – schmaler Rand der Tonne bleibt
-  // sichtbar, Name passt einzeilig und groß
-  const binFrontW = toScreen(new THREE.Vector3(0.52, TAG_Y, 0.5)).x - toScreen(new THREE.Vector3(-0.52, TAG_Y, 0.5)).x;
+  // Breite des Tonnenkörpers GENAU auf Schildhöhe (trash-bin.tsx: unten 0,9, oben 1,06 breit, Körper ab y 0,08,
+  // 1,42 hoch – nach unten schmaler; Nutzer 24.12.): Schild minimal schmaler als die Tonne
+  const bodyW = 0.9 + 0.16 * ((TAG_Y - 0.08) / 1.42);
+  // (rechnerisch 99 % – im Bild wirkt das wie gut 90 %, die Front steht etwas vor)
+  const half = (bodyW * 0.99) / 2;
+  const binFrontW = toScreen(new THREE.Vector3(half, TAG_Y, 0.5)).x - toScreen(new THREE.Vector3(-half, TAG_Y, 0.5)).x;
 
   // Item: auf dem Sichtstrahl durch (0, ITEM_NDC_Y), 38 % des Weges zur Szene.
   const ray = new THREE.Vector3(0, itemNdcY, 0.5).unproject(cam).sub(position).normalize();

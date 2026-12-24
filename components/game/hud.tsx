@@ -287,17 +287,14 @@ export function BinNameTags({
     anim.start();
     return () => anim.stop();
   }, [fade, reduceMotion, instant]);
-  // Schild fast so breit wie die Tonne (~96 %, Nutzer 24.12.); die Schrift rechnet weiter mit der alten Breite –
-  // Größe und Höhe sollten bleiben, wie sie sind
-  const textW = Math.max(40, width);
-  const tagW = textW * 1.07;
+  const tagW = Math.max(40, width);
   // Immer EINE Zeile, nie getrennt („Sondermüll“, nicht „Sonder- / müll“; Nutzer 24.12.) und eine Schriftgröße für
-  // alle Schilder (gleich hoch): passend für den längsten Namen. Fredoka Bold ~0,54 em je Zeichen (mit Umlauten);
+  // alle Schilder (gleich hoch): passend für den längsten Namen. Fredoka Bold ~0,52 em je Zeichen (nachgemessen);
   // 2 × 1 px Innenrand + Rahmen. Bei vielen schmalen Tonnen verkleinert iOS notfalls weiter (adjustsFontSizeToFit).
-  const avail = textW - 5;
+  const avail = tagW - 5;
   const names = bins.map((b) => t(b.labelKey));
   const longest = Math.max(...names.map((n) => n.length), 4);
-  const fontSize = Math.max(7, Math.min(16, avail / (0.54 * longest)));
+  const fontSize = Math.max(7, Math.min(16, avail / (0.52 * longest)));
   const lineHeight = Math.round(fontSize * 1.2);
   const tagH = lineHeight + 6;
   return (
