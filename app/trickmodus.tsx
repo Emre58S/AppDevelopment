@@ -22,9 +22,8 @@ import { useShell } from "@/components/nav/shell-context";
 import { Outlined } from "@/components/ui/outlined-text";
 import { tapHaptic } from "@/components/ui/press";
 import { BACKYARD_BINS } from "@/game/bins";
-import { BACKYARD_LEVELS } from "@/game/trick-levels";
+import { BACKYARD_LEVELS, BACKYARD_SERIES } from "@/game/trick-levels";
 import { computeLayout } from "@/game/layout";
-import { getPreviewBest } from "@/game/preview-best";
 import { type TranslationKey } from "@/i18n";
 import { useAppSettings, useI18n } from "@/providers/app-settings";
 import { goHome } from "@/utils/nav";
@@ -58,8 +57,6 @@ const PLACES: Place[] = [
   { name: "world.school", image: require("../assets/tricks/schulhof.png") },
   { name: "world.park", image: require("../assets/tricks/stadtpark.png") },
 ];
-/** Sterne je Ort wie im Entwurf. */
-const PER_PLACE = 6;
 
 /** Fliegt beim Öffnen von `from` (Punkte) herein. */
 function Enter({ x = 0, y = 0, delay = 0, style, children }: { x?: number; y?: number; delay?: number; style?: object; children: ReactNode }) {
@@ -87,7 +84,8 @@ function Enter({ x = 0, y = 0, delay = 0, style, children }: { x?: number; y?: n
   );
 }
 
-function PlaceCard({ place, got, max, onOpen, onLocked }: { place: Place; got: number; max: number; onOpen: (event: GestureResponderEvent) => void; onLocked: () => void }) {
+/** Karte eines Orts. `count`: Fortschritt wie im Spiel („1 / 3 Level“, „★ 2 / 3 · 10 Würfe“, „Kommt bald“). */
+function PlaceCard({ place, count, icon, done, onOpen, onLocked }: { place: Place; count: string; icon?: "star" | "flag"; done: boolean; onOpen: (event: GestureResponderEvent) => void; onLocked: () => void }) {
   const { t } = useI18n();
   const { reduceMotion } = useAppSettings();
   const open = !!place.href;
@@ -109,7 +107,7 @@ function PlaceCard({ place, got, max, onOpen, onLocked }: { place: Place; got: n
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ disabled: !open }}
-        accessibilityLabel={`${t(place.name)}, ${got} / ${max} ${t("common.stars")}${open ? "" : `, ${t("tricks.locked")}`}`}
+        accessibilityLabel={`${t(place.name)}, ${count}${open ? "" : `, ${t("tricks.locked")}`}`}
         onHoverIn={() => highlight(1)}
         onHoverOut={() => highlight(0)}
         onPressIn={() => {
@@ -146,15 +144,13 @@ function PlaceCard({ place, got, max, onOpen, onLocked }: { place: Place; got: n
             {t(place.name)}
           </Text>
           <View style={styles.count}>
-            {open && <FontAwesome name="star" size={18} color={GOLD} />}
-            <Text style={styles.countText}>
-              {got} / {max}
-            </Text>
+            {open && icon && <FontAwesome name={icon} size={18} color={icon === "star" ? GOLD : "#3F8F3A"} />}
+            <Text style={styles.countText}>{count}</Text>
           </View>
         </View>
         {!open && <FontAwesome name="lock" size={28} color="#7A5434" />}
         {/* Haken erst, wenn der Ort geschafft ist – sonst tippt man einfach auf die Karte */}
-        {open && got > 0 && (
+        {open && done && (
           <View style={styles.badge}>
             <FontAwesome name="check" size={18} color="#FFFFFF" />
           </View>
@@ -244,7 +240,6 @@ export default function TrickModeScreen() {
   /** Sterne je Hinterhof-Level und die offene Auswahl. */
   const [yardStars, setYardStars] = useState<Record<string, number>>({});
   const [picker, setPicker] = useState(false);
-  const [best, setBest] = useState(getPreviewBest);
   /** Zählt Tipps auf gesperrte Orte; 0 = Hinweis aus. */
   const [soon, setSoon] = useState(0);
   useEffect(() => {
@@ -257,7 +252,6 @@ export default function TrickModeScreen() {
       let active = true;
       // Hinterhof-Bild schon jetzt laden: die Runde startet dann ohne Warten mit fertigem Hintergrund
       void preloadWorldScene(TRICK_SCENE);
-      setBest(getPreviewBest());
       getTrickStars()
         .then((all) => {
           if (!active) return;
@@ -270,6 +264,20 @@ export default function TrickModeScreen() {
       };
     }, []),
   );
+
+  /** Fortschritt auf der Karte – passend zum Spiel: Hinterhof zählt geschaffte Level, die Serie (1 Level, 10 Würfe)
+   *  ihre besten Sterne; nicht gebaute Orte „Kommt bald“ (Nutzer 24.12.). */
+  const placeCount = (place: Place): { count: string; icon?: "star" | "flag"; done: boolean } => {
+    if (place.levels) {
+      const doneLevels = BACKYARD_LEVELS.filter((l) => (yardStars[l.id] ?? 0) > 0).length;
+      return { count: t("world.levelsDone", { done: doneLevels, n: BACKYARD_LEVELS.length }), icon: "flag", done: doneLevels === BACKYARD_LEVELS.length };
+    }
+    if (place.streak) {
+      const got = yardStars[BACKYARD_SERIES.id] ?? 0;
+      return { count: t("world.seriesCount", { stars: got, n: BACKYARD_SERIES.series ?? 10 }), icon: "star", done: got > 0 };
+    }
+    return { count: t("world.soonShort"), done: false };
+  };
 
   const openPlace = (place: Place, event: GestureResponderEvent) => {
     const href = place.href;
@@ -343,11 +351,7 @@ export default function TrickModeScreen() {
         <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
           {PLACES.map((place, i) => (
             <Enter key={place.name} x={window.width} delay={140 + i * 90}>
-              <PlaceCard
-                place={place}
-                got={place.levels ? BACKYARD_LEVELS.reduce((n, l) => n + (yardStars[l.id] ?? 0), 0) : place.href ? best : 0}
-                max={place.levels ? BACKYARD_LEVELS.length * 3 : PER_PLACE}
-                onOpen={(event) => openPlace(place, event)} onLocked={showSoon} />
+              <PlaceCard place={place} {...placeCount(place)} onOpen={(event) => openPlace(place, event)} onLocked={showSoon} />
             </Enter>
           ))}
         </ScrollView>

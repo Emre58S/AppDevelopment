@@ -26,7 +26,7 @@ import {
   levelColliders,
   meetsRequirement,
   starsFor,
-  BACKYARD_LEVELS, TRICK_LEVELS,
+  BACKYARD_LEVELS, BACKYARD_PREVIEW, TRICK_LEVELS,
   type TrickLevel,
 } from "@/game/trick-levels";
 import { type Item } from "@/constants/items";
@@ -404,6 +404,8 @@ export function TrickRound({
     }
     done.current = true;
     const stars = s.hits >= 9 ? 3 : s.hits >= 7 ? 2 : s.hits >= 5 ? 1 : 0;
+    // Beste Sterne der Serie merken (mehr Sterne bei einem weiteren Versuch → überschreibt)
+    if (!random) saveTrickStars(level.id, stars).catch(() => undefined);
     setResult({ stars, attempts: s.hits, bonus: s.best >= 3 });
   };
 
@@ -497,8 +499,8 @@ export function TrickRound({
     const attempts = attemptsRef.current;
     const bonus = bonusMet(level.bonus, { attempts, clean, banked });
     const stars = starsFor(attempts, bonus);
-    // Beispiel-Level (Hinterhof) zählt nicht für Sterne und Belohnungen
-    const preview = level.scene === "hinterhof";
+    // Nur das alte Test-Level (99) zählt nicht; Hinterhof-Level 1–3 speichern ihre besten Sterne (Nutzer 24.12.)
+    const preview = level.id === BACKYARD_PREVIEW.id;
     if (preview) setPreviewBest(stars);
     if (!random && !preview) (daily ? saveTrickDaily(stars) : saveTrickStars(level.id, stars)).catch(() => undefined);
     // Tages-Trick: Rangliste (mehr Sterne, dann weniger Versuche)
