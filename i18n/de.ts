@@ -190,6 +190,7 @@ export const de = {
   "trick.task.sign": "Vom Schild abprallen lassen",
   "trick.task.bank": "Triff die Tonne – am besten übers Schild",
   "trick.task.trampoline": "Kurz werfen – aufs Trampolin!",
+  "trick.task.trampolineLids": "Aufs Trampolin – wenn die Deckel offen sind",
   "trick.task.board": "Durchs Loch vor deiner Tonne",
   "trick.task.trampolineLanes": "Aufs Trampolin vor deiner Tonne",
   "trick.task.flap": "Wirf, wenn der Deckel offen ist",

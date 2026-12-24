@@ -191,6 +191,7 @@ export const en: Translations = {
   "trick.task.sign": "Bounce it off the sign",
   "trick.task.bank": "Hit the bin – best off the sign",
   "trick.task.trampoline": "Short throw – onto the trampoline!",
+  "trick.task.trampolineLids": "Onto the trampoline – when the lids are open",
   "trick.task.board": "Through the hole in front of your bin",
   "trick.task.trampolineLanes": "Onto the trampoline in front of your bin",
   "trick.task.flap": "Throw when the lid is open",

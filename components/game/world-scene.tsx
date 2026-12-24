@@ -29,10 +29,10 @@ export const WORLD_SCENES: (FullScene | undefined)[] = [
   // Welt 7 (Boss-Welt) behält ihre eigene Kulisse
   undefined,
   // Trickwürfe-Hinterhof (Nutzer 15.12.), gleiche Tonnenreihe wie Welt 6 – Index TRICK_SCENE
-  // cover: dasselbe Bild mit unseren Tonnen (tools/trick-tonnen.ps1) – Abdeckung beim Laden, Tonnen sind sofort da
+  // Abdeckung beim Laden: das Bild OHNE Tonnen (Nutzer 24.12.) – das frühere Bild mit gemalten Tonnen zeigte kurz die alte
+  // Tonnen-Schrift; jetzt erscheinen Tonnen, Namensschilder und Anzeigen zusammen, wenn die Szene fertig ist
   {
     src: require("../../assets/welten/trick-hinterhof.jpg"),
-    cover: require("../../assets/welten/trick-hinterhof-tonnen.jpg"),
     w: 1672,
     h: 3968,
     binW: 314,

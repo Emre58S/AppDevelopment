@@ -794,7 +794,8 @@ export function TrickRound({
   const gesture = useMemo(() => {
     if (backyard)
       return Gesture.Pan()
-        .enabled(!finished)
+        // nicht blind werfen, solange der Lade-Vorhang liegt
+        .enabled(!finished && !covered)
         .runOnJS(true)
         .minDistance(0)
         .onBegin((e) => onGrab(e.x, e.y))
@@ -808,7 +809,7 @@ export function TrickRound({
       .onUpdate((e) => onAim(e.translationX, e.translationY, e.velocityY))
       .onEnd((e) => onRelease(e.translationX, e.translationY, e.velocityY))
       .onFinalize(onCancel);
-  }, [onBegin, onAim, onRelease, onCancel, onGrab, onMove, onDrop, backyard, finished]);
+  }, [onBegin, onAim, onRelease, onCancel, onGrab, onMove, onDrop, backyard, finished, covered]);
   /* eslint-enable react-hooks/refs */
   const onFloatDone = useCallback((id: number) => {
     setFloats((f) => f.filter((x) => x.id !== id));
@@ -845,11 +846,6 @@ export function TrickRound({
           />
         )}
         {ready && <BinNameTags bins={bins} fronts={layout.binFronts} width={layout.binFrontW} instant={backyard} skip={(i) => !!slideOf(trick?.binSlide, i)} />}
-        {covered && (
-          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: "#8CCBEF", opacity: cover }]}>
-            <WorldSceneCover world={TRICK_SCENE} layout={layout} width={screenW} />
-          </Animated.View>
-        )}
         {ready && (
           <>
             {backyard && hit && !finished && (JUICE_HIT_TIERS && tier ? (
@@ -957,6 +953,12 @@ export function TrickRound({
             onRetry={onRetry}
             onLevels={onExit}
           />
+        )}
+        {/* Vorhang zuletzt: deckt Szene UND Anzeigen, bis alles fertig ist – dann erscheint alles zugleich */}
+        {covered && (
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: "#8CCBEF", opacity: cover }]}>
+            <WorldSceneCover world={TRICK_SCENE} layout={layout} width={screenW} />
+          </Animated.View>
         )}
       </View>
     </GestureDetector>

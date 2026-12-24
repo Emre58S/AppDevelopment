@@ -282,7 +282,8 @@ const yard = (id: number, rest: Omit<TrickLevel, "id" | "scene">): TrickLevel =>
 /** Alle gebauten Hinterhof-Level (Fairness-Test prüft alle). */
 export const BACKYARD_LEVELS_ALL: TrickLevel[] = [
   yard(101, { target: 1, props: [gardenSwing(4.8)], requires: [0], bonus: "firstTry", task: "trick.task.swing" }),
-  yard(102, { target: 1, props: [trampoline(0)], requires: [0], bonus: "swish", task: "trick.task.trampoline" }),
+  // Deckel klappen von selbst ständig auf und zu (Nutzer 24.12.: beim Greifen-Wurf schlossen sie, bevor der Trampolin-Wurf ankam)
+  yard(102, { target: 1, props: [trampoline(0)], requires: [0], binFlap: { period: 2.8 }, flapAll: true, bonus: "swish", task: "trick.task.trampolineLids" }),
   yard(103, { target: 1, props: [fence()], requires: [], bonus: "firstTry", task: "trick.task.garden" }),
   yard(104, { target: 0, props: [gardenSwing(4.2)], requires: [0], bonus: "firstTry", task: "trick.task.swing" }),
   yard(105, { target: 1, props: [windmill(-0.95, 2.8, 1.5, 4.5)], requires: [], bonus: "firstTry", task: "trick.task.windmill" }),
