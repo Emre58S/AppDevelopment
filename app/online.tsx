@@ -49,6 +49,7 @@ import {
   getParcoursBest,
   getSprintBest,
   getSurvivalBest,
+  getSurvivalRecord,
   StorageKeys,
   todayKey,
 } from "@/utils/storage";
@@ -146,6 +147,8 @@ export default function OnlineScreen() {
   /** Richtige Treffer im besten Lauf von heute (null = heute noch nicht gespielt). */
   const [sprintToday, setSprintToday] = useState<number | null>(null);
   const [survivalToday, setSurvivalToday] = useState<number | null>(null);
+  /** Survival-Allzeit-Rekord (0 = noch keiner). */
+  const [survivalRecord, setSurvivalRecord] = useState(0);
   /** 10er-Rennen: richtige im besten Lauf von heute. */
   const [ghostToday, setGhostToday] = useState<number | null>(null);
   /** Spitzname für die Pille in der Kopfleiste. */
@@ -178,6 +181,9 @@ export default function OnlineScreen() {
         .catch(() => undefined);
       getSurvivalBest()
         .then((raw) => active && setSurvivalToday(parseSprint(raw, now)?.correct ?? null))
+        .catch(() => undefined);
+      getSurvivalRecord()
+        .then((n) => active && setSurvivalRecord(n))
         .catch(() => undefined);
       getGhostBest()
         .then((raw) => active && setGhostToday(parseRun(raw, now)?.correct ?? null))
@@ -247,6 +253,10 @@ export default function OnlineScreen() {
   /** Symbol je Modus (Startblatt). */
   const modeIcon = { sprint: ONLINE_ICONS.uhr, survival: ONLINE_ICONS.schild, parcours: ONLINE_ICONS.ziel, ghost: ONLINE_ICONS.geist }[lastMode];
   const todayText = (n: number | null) => (n === null ? t("online.todayNone") : t("online.today", { n }));
+  // Survival: Rekord mindestens so hoch wie der beste Lauf von heute (ältere Stände kannten noch keinen Rekord)
+  const survivalRec = Math.max(survivalRecord, survivalToday ?? 0);
+  const recordText = survivalRec > 0 ? t("survival.recordShort", { n: survivalRec }) : null;
+  const survivalStand = [survivalToday === null ? null : t("online.today", { n: survivalToday }), recordText].filter(Boolean).join(" · ") || null;
   const headerTitle = (tab === "duel" || tab === "compete" ? t("hub.online.title") : tab === "friends" ? t("friends.title") : t("home.rank")).toUpperCase();
   // Bisheriger Look: Zeilen wie im übrigen Hub
   const Row = ModeRow;
@@ -422,7 +432,7 @@ export default function OnlineScreen() {
           onFriends={() => setTab("friends")}
           rows={[
             { title: t("sprint.title"), desc: todayText(sprintToday), onPress: () => start("sprint") },
-            { title: t("survival.title"), desc: todayText(survivalToday), onPress: () => start("survival") },
+            { title: t("survival.title"), desc: [todayText(survivalToday), recordText].filter(Boolean).join(" · "), onPress: () => start("survival") },
             {
               title: t("home.ghostShort"),
               desc: ghostToday === null ? t("online.ghostShort") : t("online.bestOf", { n: ghostToday, total: GHOST_ITEMS }),
@@ -466,7 +476,7 @@ export default function OnlineScreen() {
             accent="#C9433A"
             title={t("survival.title")}
             desc={t("online.tag.survival")}
-            stand={survivalToday === null ? null : t("online.today", { n: survivalToday })}
+            stand={survivalStand}
             onPress={() => openSheet("survival")}
           />
           <Row

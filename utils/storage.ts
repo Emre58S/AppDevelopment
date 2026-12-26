@@ -59,6 +59,8 @@ export const StorageKeys = {
   GHOST_BEST: "muell_ghost_best",
   SPRINT_BEST: "muell_sprint_best",
   SURVIVAL_BEST: "muell_survival_best",
+  /** Survival: Allzeit-Rekord (richtige Würfe, Zahl als Text). */
+  SURVIVAL_RECORD: "muell_survival_record",
   /** Kampagne: Sterne je Station (game/campaign.ts). */
   CAMPAIGN_STARS: "muell_campaign_stars",
   /** Kampagne: Vorsprung nach Level schon vergeben (einmalig, „1“). */
@@ -862,4 +864,16 @@ export function getSurvivalBest(): Promise<string | null> {
 
 export function saveSurvivalBest(run: string): Promise<void> {
   return enqueue(() => setItem(StorageKeys.SURVIVAL_BEST, run));
+}
+
+/** Survival-Allzeit-Rekord (0 = noch keiner). */
+export function getSurvivalRecord(): Promise<number> {
+  return enqueue(async () => {
+    const n = Number(await getItem(StorageKeys.SURVIVAL_RECORD));
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  });
+}
+
+export function saveSurvivalRecord(n: number): Promise<void> {
+  return enqueue(() => setItem(StorageKeys.SURVIVAL_RECORD, String(Math.floor(n))));
 }

@@ -720,6 +720,7 @@ export const en: Translations = {
   "online.tag.sprint": "30 seconds · against a player",
   "online.tag.survival": "No mistakes · against a player",
   "online.today": "Today: {n}",
+  "survival.recordShort": "Record: {n}",
   "online.todayNone": "Today: –",
   "online.ghostShort": "Race your best run or a friend",
   "online.play": "Play",

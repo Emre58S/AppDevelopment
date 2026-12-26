@@ -95,9 +95,11 @@ import {
   getMissionDay,
   getSprintBest,
   getSurvivalBest,
+  getSurvivalRecord,
   queueOnlineMission,
   saveSprintBest,
   saveSurvivalBest,
+  saveSurvivalRecord,
   todayKey,
 } from "@/utils/storage";
 
@@ -182,6 +184,15 @@ export function SprintRound({
       .catch(() => undefined)
       .finally(() => setLoaded(true));
   }, [day, kind]);
+  // Survival: Allzeit-Rekord – dezent oben in der Runde (Nutzer 26.12.)
+  const [record, setRecord] = useState(0);
+  useEffect(() => {
+    if (!survival) return;
+    getSurvivalRecord()
+      .then(setRecord)
+      .catch(() => undefined);
+  }, [survival]);
+  const recordNow = Math.max(record, best?.correct ?? 0);
   const phaseRef = useRef<Phase>("ready");
   // Tagesmissionen: ist „1 Online-Runde“ heute noch offen? (fürs Ende)
   const missionDay = useRef<MissionDay | null>(null);
@@ -324,6 +335,10 @@ export function SprintRound({
     const run = survival ? survivalRun(day, myThrows.current, outAt.current) : sprintRun(day, inOrder(myThrows.current, correctBins, bins.length));
     const newBest = !quitting.current && run.correct > 0 && (!best || run.correct > best.correct);
     if (newBest) KIND[kind].saveBest(JSON.stringify(run)).catch(() => undefined);
+    if (survival && !quitting.current && run.correct > recordNow) {
+      setRecord(run.correct);
+      saveSurvivalRecord(run.correct).catch(() => undefined);
+    }
     let mission: EndInfo["mission"] = null;
     if (!quitting.current) {
       submitOnlineRun(kind, day, encodeSprint(run), run.correct, run.ms).catch(() => undefined);
@@ -684,6 +699,11 @@ export function SprintRound({
             <HudPill label="VS" sub={`👻 ${ghostName}`} />
           )}
         </View>
+        {survival && recordNow > 0 && phase !== "end" && (
+          <Text allowFontScaling={false} style={[styles.record, me > recordNow && styles.recordBeaten]}>
+            {`🏆 ${t("survival.recordShort", { n: Math.max(recordNow, me) })}`}
+          </Text>
+        )}
       </View>
 
       {banner && (
@@ -1011,6 +1031,15 @@ const styles = StyleSheet.create({
   shadow: { textAlign: "center", textShadowColor: "rgba(0,0,0,0.6)", textShadowRadius: 4 },
   top: { position: "absolute", top: 0, left: Spacing.md, right: Spacing.md, gap: Spacing.sm },
   topRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: Spacing.sm },
+  record: {
+    alignSelf: "center",
+    fontSize: 12,
+    fontWeight: "700",
+    color: "rgba(255,255,255,0.85)",
+    textShadowColor: "rgba(0,0,0,0.45)",
+    textShadowRadius: 3,
+  },
+  recordBeaten: { color: "#FFE07A" },
   counter: { minWidth: 52, alignItems: "center" },
   bannerWrap: { position: "absolute", left: 0, right: 0 },
   overlayRow: { position: "absolute", left: Spacing.md, right: Spacing.md, alignItems: "center", gap: Spacing.xs },

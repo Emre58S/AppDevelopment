@@ -719,6 +719,7 @@ export const de = {
   "online.tag.sprint": "30 Sekunden · gegen einen Spieler",
   "online.tag.survival": "Kein Fehler · gegen einen Spieler",
   "online.today": "Heute: {n}",
+  "survival.recordShort": "Rekord: {n}",
   "online.todayNone": "Heute: –",
   "online.ghostShort": "Gegen deinen besten Lauf oder einen Freund",
   "online.play": "Spielen",
