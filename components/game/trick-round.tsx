@@ -62,7 +62,7 @@ import { setPreviewBest } from "@/game/preview-best";
 
 import { cancelSlowMotion, createFx, hitStop, punch, shake } from "./fx";
 import { MATERIAL_BURST, MATERIAL_SPARKS, SceneCanvas } from "./game-round";
-import { preloadWorldScene, TRICK_LAYOUT, TRICK_SCENE, WorldSceneCover } from "./world-scene";
+import { preloadWorldScene, TRICK_LAYOUT, TRICK_SCENE } from "./world-scene";
 import {
   BinNameTags,
   FloatingText,
@@ -956,9 +956,9 @@ export function TrickRound({
         )}
         {/* Vorhang zuletzt: deckt Szene UND Anzeigen, bis alles fertig ist – dann erscheint alles zugleich */}
         {covered && (
-          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: "#8CCBEF", opacity: cover }]}>
-            <WorldSceneCover world={TRICK_SCENE} layout={layout} width={screenW} />
-          </Animated.View>
+          // Schlichter Himmel wie im Pfad (Nutzer 25.12.): kein Hintergrundbild vorab – Hintergrund, Tonnen und Anzeigen
+          // erscheinen zusammen, wenn die Szene fertig ist
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: "#8CCBEF", opacity: cover }]} />
         )}
       </View>
     </GestureDetector>

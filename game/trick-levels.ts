@@ -197,13 +197,15 @@ export const trampoline = (
   slide?: { amp: number; period: number; phase?: number },
   z = 2.3,
   halfW = 0.6,
+  /** Größer/höher (Hinterhof-Level 2, Nutzer 25.12.: leichter zu treffen) – Modell wächst mit. */
+  size: { y?: number; halfD?: number } = {},
 ): TrickProp => ({
   kind: "trampoline",
   x,
-  y: 0.42,
+  y: size.y ?? 0.42,
   z,
   halfW,
-  halfD: 0.55,
+  halfD: size.halfD ?? 0.55,
   kick: 1.1,
   slide,
 });
@@ -283,7 +285,7 @@ const yard = (id: number, rest: Omit<TrickLevel, "id" | "scene">): TrickLevel =>
 export const BACKYARD_LEVELS_ALL: TrickLevel[] = [
   yard(101, { target: 1, props: [gardenSwing(4.8)], requires: [0], bonus: "firstTry", task: "trick.task.swing" }),
   // Deckel klappen von selbst ständig auf und zu (Nutzer 24.12.: beim Greifen-Wurf schlossen sie, bevor der Trampolin-Wurf ankam)
-  yard(102, { target: 1, props: [trampoline(0)], requires: [0], binFlap: { period: 2.8 }, flapAll: true, bonus: "swish", task: "trick.task.trampolineLids" }),
+  yard(102, { target: 1, props: [trampoline(0, undefined, 2.3, 0.85, { y: 0.65, halfD: 0.75 })], requires: [0], binFlap: { period: 2.8 }, flapAll: true, bonus: "swish", task: "trick.task.trampolineLids" }),
   yard(103, { target: 1, props: [fence()], requires: [], bonus: "firstTry", task: "trick.task.garden" }),
   yard(104, { target: 0, props: [gardenSwing(4.2)], requires: [0], bonus: "firstTry", task: "trick.task.swing" }),
   yard(105, { target: 1, props: [windmill(-0.95, 2.8, 1.5, 4.5)], requires: [], bonus: "firstTry", task: "trick.task.windmill" }),

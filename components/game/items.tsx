@@ -655,6 +655,8 @@ export const ThrowLayer = memo(function ThrowLayer({
   const sv = useMemo(() => new THREE.Vector3(), []);
   const tint = useMemo(() => new THREE.Color(), []);
   const colliders = useMemo(() => binColliders(openings, binSlide), [openings, binSlide]);
+  // Trampolin steht tiefer als die Tonnenkante: dort ist „unter der Kante“ noch kein Fehlwurf (Ball prallt noch hoch)
+  const lowBounce = useMemo(() => props.some((p) => p.kind === "trampoline"), [props]);
   const events = useMemo<BallEvent[]>(() => [], []);
   const vel = useMemo(() => new THREE.Vector3(), []);
   // Markierung „letzter Wurf“ (Zielwurf, nach einem Fehlwurf)
@@ -957,7 +959,7 @@ export const ThrowLayer = memo(function ThrowLayer({
 
     // Sicher daneben (fällt schon unterhalb der Tonnenkante, außerhalb): gleich melden, der Ball rollt
     // nebenbei aus und der nächste Gegenstand kommt sofort
-    if (spec.crisp && !s.landed && ball.inside === null && ball.v.y < 0 && ball.p.y < BIN_SHAPE.top - 0.35) {
+    if (spec.crisp && !lowBounce && !s.landed && ball.inside === null && ball.v.y < 0 && ball.p.y < BIN_SHAPE.top - 0.35) {
       s.landed = true;
       landThrow(bus.current, spec, { bin: null, clean: false, x: ball.p.x, near: ball.touched, props: s.touched.slice() });
       markerAt.current.set(s.target.x, 0.03, s.target.z);
