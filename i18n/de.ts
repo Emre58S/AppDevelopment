@@ -635,6 +635,7 @@ export const de = {
   "ghost.top.share": "👑 Teilen: Bester Lauf heute",
   "ghost.top.shareText": "👑 10er-Rennen (Mülltrennung): Ich habe heute den besten Lauf von allen – {correct} von {total} richtig in {time}. Schaffst du mehr?\nSo geht's: Spiel öffnen → Online → „Code von einem Freund eingeben“ → diese Nachricht einfügen.\n{code}",
   "sprint.title": "Zeit-Sprint",
+  "sprint.next": "Danach",
   "sprint.rules": "⏱️ 30 Sekunden\n✅ So viele richtig wie möglich\n👻 Ein echter Spieler von heute wirft mit (aufgezeichnet) – mehr richtig gewinnt",
   "sprint.practice": "Heute noch kein Sprint: Ein Übungs-Ghost wirft mit.",
   "sprint.best": "Dein bester Sprint heute: {correct} richtig",

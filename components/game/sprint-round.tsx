@@ -58,6 +58,7 @@ import {
   type ThrowSpec,
 } from "@/components/game/scene-bus";
 import { IconButton } from "@/components/ui/icon-button";
+import { ITEM_IMAGES } from "@/constants/item-images";
 import { type Item } from "@/constants/items";
 import { Radius, Spacing } from "@/constants/theme";
 import { getBinByCategory } from "@/game/bins";
@@ -113,6 +114,8 @@ const END_MS = 1100;
 const THROW_GAP_MS = 400;
 /** Survival: nur gegen Doppelwischen – die Zeit je Gegenstand ist ohnehin knapp (ms). */
 const SURVIVAL_GAP_MS = 150;
+/** Sprint: höchstens so viele eigene Würfe gleichzeitig in der Luft (Fehler bremsen sonst zu spät). */
+const MAX_OWN_IN_AIR = 2;
 /** Nach einem Fehlwurf: so lange bleibt Zeit für den Lern-Hinweis (ms). */
 const WRONG_PAUSE_MS = 1500;
 
@@ -263,7 +266,7 @@ export function SprintRound({
   const quitting = useRef(false);
   const ids = useRef(0);
   /** Eigene Würfe und Ghost-Würfe in der Luft (für die Landung). */
-  const flying = useRef(new Map<number, { hit: boolean; bin: number; item: Item; ghost: boolean; at?: number }>());
+  const flying = useRef(new Map<number, { hit: boolean; bin: number; item: Item; ghost: boolean; at?: number; i?: number }>());
   /** Deckel zu nach der Landung (vom Greif-Wurf, der erst weiter unten entsteht). */
   const closeLids = useRef(() => {});
   const intro = useIntroOnce(kind);
@@ -318,7 +321,7 @@ export function SprintRound({
   };
 
   const finish = () => {
-    const run = survival ? survivalRun(day, myThrows.current, outAt.current) : sprintRun(day, myThrows.current);
+    const run = survival ? survivalRun(day, myThrows.current, outAt.current) : sprintRun(day, inOrder(myThrows.current, correctBins, bins.length));
     const newBest = !quitting.current && run.correct > 0 && (!best || run.correct > best.correct);
     if (newBest) KIND[kind].saveBest(JSON.stringify(run)).catch(() => undefined);
     let mission: EndInfo["mission"] = null;
@@ -414,7 +417,8 @@ export function SprintRound({
 
   /** Greif-Wurf losgelassen: fliegt mit echter Physik – gewertet wird erst bei der Landung (resolveLand). */
   const handleThrow = (shot: FreeShot, spin: GrabSpin) => {
-    if (phaseRef.current !== "play" || !item || inAir.current || Date.now() < lockUntil.current) return;
+    // Sperre zählt nur beim Greifen (canGrab) – ein schon gegriffener Gegenstand wird nie still verschluckt
+    if (phaseRef.current !== "play" || !item || (survival && (inAir.current || Date.now() < lockUntil.current))) return;
     const current = item;
     const now = Date.now();
     // Der Zeit-um-Timer kann ein paar ms später kommen – solche Würfe zählen nicht
@@ -441,24 +445,44 @@ export function SprintRound({
     const stage = spinStage(spin.curve ?? 0);
     if (stage === 3) spec.fire = true;
     else if (stage > 0) spec.glow = true;
-    flying.current.set(spec.id, { hit: false, bin: -1, item: current, ghost: false, at: now - startRef.current });
+    flying.current.set(spec.id, { hit: false, bin: -1, item: current, ghost: false, at: now - startRef.current, i: index });
     inAir.current = current;
     setHasThrown(true);
-    setItem(null);
-    setPreview(bus.current, null);
     queueThrow(bus.current, spec);
+    // Zeit-Sprint (Nutzer 25.12.): der nächste Gegenstand liegt sofort unten bereit – nicht erst nach der Landung
+    if (!survival) showItem(index + 1, now - startRef.current);
+    else {
+      setItem(null);
+      setPreview(bus.current, null);
+    }
     sfx("throw");
     sfxTrail(bus.current.trail, "throw");
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
   };
 
-  /** Eigener Wurf gelandet: in einer Tonne → zählt (richtig/falsch); daneben → derselbe Gegenstand noch einmal. */
-  const resolveLand = (current: Item, at: number, outcome?: LandOutcome) => {
-    inAir.current = null;
-    closeLids.current();
+  /** Lernmoment: sagen, wohin es gehört, richtige Tonne hüpft. */
+  const showBelongs = (current: Item) => {
+    const right = binOf(current);
+    if (right >= 0) later(() => queueBinEvent(bus.current, right, "peek"), 250);
+    const binDef = getBinByCategory(current.category);
+    if (binDef) showBanner(t("duel.belongsIn", { item: itemName(current), bin: t(binDef.labelKey) }), survival ? OUT_MS : 1500);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => undefined);
+  };
+  /** Sprint nach Fehler oder daneben: Hinweis + kurze Greif-Sperre (kein wahlloses Dauerwischen). */
+  const teach = (current: Item) => {
+    showBelongs(current);
+    lockUntil.current = Math.max(lockUntil.current, Date.now() + WRONG_PAUSE_MS * 0.6);
+  };
+  /** Eigener Wurf gelandet: in einer Tonne → zählt (richtig/falsch); daneben → Survival vorbei, Sprint zählt es wie falsch. */
+  const resolveLand = (current: Item, at: number, outcome?: LandOutcome, thrownI = index) => {
+    // Deckel zu erst, wenn kein eigener Wurf mehr fliegt (Ghost-Würfe zählen nicht)
+    if (survival || ![...flying.current.values()].some((f) => !f.ghost)) {
+      inAir.current = null;
+      closeLids.current();
+    }
     if (phaseRef.current !== "play") return;
     if (!outcome || outcome.bin === null) {
-      // Daneben: kein Sortierfehler – kurz zeigen, wo, dann gleich nochmal
+      // Daneben: kurz zeigen, wo
       sfx("plop");
       const top0 = layout.binTops[0];
       const topN = layout.binTops[layout.binTops.length - 1];
@@ -471,32 +495,33 @@ export function SprintRound({
         out("miss", current);
         return;
       }
-      showItem(index, Date.now() - startRef.current);
+      // Sprint: der nächste liegt schon bereit – daneben zählt wie falsch (kein Punkt); im Lauf-Code als falsche Tonne
+      const right = binOf(current);
+      myThrows.current.push({ i: thrownI, ms: at, bin: (Math.max(right, 0) + 1) % bins.length, correct: false });
+      teach(current);
       return;
     }
     const bin = outcome.bin;
     const correct = bins[bin].category === current.category;
-    myThrows.current.push({ i: index, ms: at, bin, correct });
+    myThrows.current.push({ i: thrownI, ms: at, bin, correct });
     if (correct) {
       setMe((n) => n + 1);
       const top = layout.binTops[bin];
       setFloats((fl) => [...fl.slice(-5), { id: ++ids.current, x: top.x, y: top.y, text: "+1", color: "#FFE07A" }]);
-      showItem(index + 1, Date.now() - startRef.current);
+      if (survival) showItem(index + 1, Date.now() - startRef.current);
       return;
     }
-    // Lernmoment: sagen, wohin es gehört, richtige Tonne hüpft – weiter geht's
-    const right = binOf(current);
-    if (right >= 0) later(() => queueBinEvent(bus.current, right, "peek"), 250);
-    const binDef = getBinByCategory(current.category);
-    if (binDef) showBanner(t("duel.belongsIn", { item: itemName(current), bin: t(binDef.labelKey) }), survival ? OUT_MS : 1500);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => undefined);
     if (survival) {
+      showBelongs(current);
       out("wrong");
       return;
     }
-    // Kurz durchatmen: Hinweis lesen, dann kommt der nächste Gegenstand
-    const next = index + 1;
-    later(() => phaseRef.current === "play" && showItem(next, Date.now() - startRef.current), WRONG_PAUSE_MS);
+    teach(current);
+  };
+  const ownInAir = () => {
+    let n = 0;
+    for (const f of flying.current.values()) if (!f.ghost) n += 1;
+    return n;
   };
   const landRef = useRef(resolveLand);
   useLayoutEffect(() => {
@@ -520,7 +545,7 @@ export function SprintRound({
         return;
       }
       // Eigener Greif-Wurf: die Physik sagt, in welcher Tonne er liegt
-      landRef.current(it, thrown.at ?? 0, outcome);
+      landRef.current(it, thrown.at ?? 0, outcome, thrown.i);
       if (!outcome || outcome.bin === null) return;
       const bin = outcome.bin;
       const hit = bins[bin].category === it.category;
@@ -582,7 +607,11 @@ export function SprintRound({
     height: screenH,
     bus,
     enabled: phase === "play",
-    canGrab: () => phaseRef.current === "play" && !!item && !inAir.current && Date.now() >= lockUntil.current,
+    canGrab: () =>
+      phaseRef.current === "play" &&
+      !!item &&
+      (survival ? !inAir.current : ownInAir() < MAX_OWN_IN_AIR) &&
+      Date.now() >= lockUntil.current,
     assist: () => undefined,
     onThrow: (shot, spin) => throwRef.current(shot, spin),
   });
@@ -666,6 +695,9 @@ export function SprintRound({
       {item && phase === "play" && sky.revealed && (
         <>
           <ItemPill text={itemName(item)} hint={hasThrown ? undefined : t("trick.curveHint")} bottom={insets.bottom + Spacing.lg} />
+          {!survival && queue.length > 1 && (
+            <NextPreview item={queue[(index + 1) % queue.length]} label={t("sprint.next")} name={itemName(queue[(index + 1) % queue.length])} bottom={insets.bottom + Spacing.lg} />
+          )}
           {survival && limit > 0 && (
             <View pointerEvents="none" style={[styles.timerRow, { bottom: insets.bottom + Spacing.lg + 70 }]}>
               <ItemTimer key={`t${index}`} ms={limit} color="#56C23F" warn={TIMER_WARN} />
@@ -934,7 +966,42 @@ function SprintEnd({
   );
 }
 
+/** Zeit-Sprint: Würfe landen nicht immer in Wurf-Reihenfolge (der nächste fliegt schon). Der Lauf-Code
+ *  (game/sprint.ts) erwartet je Gegenstand einen Eintrag in Reihenfolge – sortieren, Lücken (noch in der Luft,
+ *  als die Zeit ablief) als falsch füllen, Zeiten nie rückwärts. */
+function inOrder(throws: GhostThrow[], correctBins: number[], binCount: number): GhostThrow[] {
+  const byI = new Map(throws.map((t) => [t.i, t]));
+  const last = Math.max(-1, ...throws.map((t) => t.i));
+  const out: GhostThrow[] = [];
+  let ms = 0;
+  for (let i = 0; i <= last; i++) {
+    const t = byI.get(i);
+    ms = Math.max(ms, t?.ms ?? ms);
+    const right = correctBins[i % correctBins.length] ?? 0;
+    out.push(t ? { ...t, ms } : { i, ms, bin: (right + 1) % binCount, correct: false });
+  }
+  return out;
+}
+
+/** Kleine Vorschau rechts unten: was als Nächstes kommt (Bild + Name). */
+function NextPreview({ item, label, name, bottom }: { item: Item | undefined; label: string; name: string; bottom: number }) {
+  if (!item) return null;
+  const src = ITEM_IMAGES[item.name];
+  return (
+    <View pointerEvents="none" style={[styles.nextWrap, { bottom: bottom + 64 }]} accessible accessibilityLabel={`${label}: ${name}`}>
+      <Text allowFontScaling={false} style={styles.nextLabel}>{label}</Text>
+      <View style={styles.nextThumb}>
+        {src ? <Image source={src} contentFit="cover" style={StyleSheet.absoluteFill} /> : <Text style={styles.nextEmoji}>{item.emoji}</Text>}
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  nextWrap: { position: "absolute", right: 14, alignItems: "center", gap: 3 },
+  nextLabel: { fontFamily: "Fredoka_700Bold", fontSize: 13, color: "#3E220C", backgroundColor: "#FBEBCB", borderColor: "#7A4A24", borderWidth: 1.5, borderRadius: 8, paddingHorizontal: 6, overflow: "hidden" },
+  nextThumb: { width: 52, height: 52, borderRadius: 12, borderWidth: 2, borderColor: "#7A4A24", backgroundColor: "#D9D5CA", overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  nextEmoji: { fontSize: 28 },
   root: { flex: 1 },
   rankLink: { minHeight: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: Spacing.md },
   rankText: { fontFamily: "Fredoka_700Bold", fontSize: 16, color: "#4A2B14", textDecorationLine: "underline" },

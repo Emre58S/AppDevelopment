@@ -636,6 +636,7 @@ export const en: Translations = {
   "ghost.top.share": "👑 Share: best run today",
   "ghost.top.shareText": "👑 10-item race (waste sorting): I have today's best run of all – {correct} of {total} correct in {time}. Can you beat it?\nHow: open the game → Online → “Enter a friend's code” → paste this message.\n{code}",
   "sprint.title": "Time sprint",
+  "sprint.next": "Next",
   "sprint.rules": "⏱️ 30 seconds\n✅ Sort as many right as you can\n👻 A real player from today throws along (recorded) – more right wins",
   "sprint.practice": "No sprint yet today: a practice ghost throws along.",
   "sprint.best": "Your best sprint today: {correct} correct",
